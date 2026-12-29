@@ -50,6 +50,9 @@ namespace ShipCoop
         // The dark inside of a suit, where its plates or its cloth broke.
         static Material sLining; public static Material Lining => sLining != null ? sLining : (sLining = Plain("lining", new Color(0.035f, 0.035f, 0.04f), 0.1f));
 
+        // What is under the paint of a plate, along its cracks. Without it nobody saw them from the front: the chest plate is as dark as what lies behind it (run 260).
+        static Material sBare; public static Material Bare => sBare != null ? sBare : (sBare = Plain("bare edge", new Color(0.74f, 0.75f, 0.77f), 0.45f));
+
         // It was a plain 0.30 red: almost black in the dock's shade, as that is only 7% of the light, and pale brown where a lamp shone on it, as it was too smooth (run 133).
         static Material Fleshy()
         {

@@ -199,7 +199,11 @@ namespace ShipCoop
 
         // How far the broken joints of a body are from where the blow bends them, in degrees, and how near is near enough: what is broken hangs only loosely around that.
         internal const float Near = 30;
-        internal static float Missed(LimpBody piece, Skeleton body) { var now = new Joints(body); now.Set(piece.Pose(out _, out _)); return Enumerable.Range(1, Limbs.Count - 1).Where(i => Limbs.Has(piece.Fate.Broken, i) && piece.Joint(i) != null).Select(i => (Limbs.Bent(now, i) - piece.Fate.Gives(i)).Length).DefaultIfEmpty(0).Max(); }
+        internal static float Missed(LimpBody piece, Skeleton body) { var now = new Joints(body); now.Set(piece.Pose(out _, out _)); return Enumerable.Range(1, Limbs.Count - 1).Where(i => Limbs.Has(piece.Fate.Broken, i) && piece.Joint(i) != null).Select(i => Off(Limbs.Bent(now, i), piece.Fate.Gives(i))).DefaultIfEmpty(0).Max(); }
+        // By the shortest turn from the one to the other. The plain difference of two such turns says up to a quarter more for an arm that is raised.
+        static float Off(P3 one, P3 other) => Q4.Apart(Q4.About(one.Unit, one.Length), Q4.About(other.Unit, other.Length));
+        // For each broken joint: how it is bent, how the blow bends it, about the line to the right, the one to the front and the one up, and how far apart those are.
+        internal static string Bent(LimpBody piece, Skeleton body) { var now = new Joints(body); now.Set(piece.Pose(out _, out _)); return string.Join(", ", Enumerable.Range(1, Limbs.Count - 1).Where(i => Limbs.Has(piece.Fate.Broken, i) && piece.Joint(i) != null).Select(i => { P3 is_ = Limbs.Bent(now, i), to = piece.Fate.Gives(i); string Say(P3 p) => p.X.ToString("F0") + "/" + p.Y.ToString("F0") + "/" + p.Z.ToString("F0"); return Bones.Names[Limbs.Bone[i]] + " " + Say(is_) + " for " + Say(to) + " (" + Off(is_, to).ToString("F0") + ")"; })); }
 
         static IEnumerator ByCause()
         {

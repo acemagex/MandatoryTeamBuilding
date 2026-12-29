@@ -10,7 +10,7 @@ namespace ShipCoop
     public sealed class ShapePart
     {
         public string Name; public SuitPart Kind;
-        public int Material;        // its number in the list of the suit's materials; -1 for flesh, Grey for a patch, Torn for the inside of the suit
+        public int Material;        // its number in the list of the suit's materials; -1 for flesh, Grey for a patch, Torn for the inside of the suit, Edge for where something hard broke
         public int First, Count;    // where its triangles are in Tri
         public int Wound = Never;   // for flesh: the number of the wound that laid it open. A patch kit closes all up to one number
         public float Since = Cold;  // for flesh: when a splitsaw laid it open, by the game's clock. Its end glows from then on (SawMarks.cs)
@@ -19,7 +19,7 @@ namespace ShipCoop
 
         public const int Never = int.MaxValue;   // no kit closes it
         public const float Cold = float.NegativeInfinity;   // nothing hot has made it
-        public const int Grey = -2, Torn = -3;
+        public const int Grey = -2, Torn = -3, Edge = -4;
 
         public ShapePart At(int first, int count) { return new ShapePart { Name = Name, Kind = Kind, Material = Material, Wound = Wound, Since = Since, Bone = Bone, Middle = Middle, Plane = Plane, First = first, Count = count }; }
     }
