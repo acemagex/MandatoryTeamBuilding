@@ -31,9 +31,6 @@ namespace ShipCoop
             public static readonly Dial Scrap = Dial.Rule("A body in the furnace is worth", 5, 0, 1000, "$", "For the whole team together, once more than half of it is in there. Nothing in Free Play.").By(1);
             public static readonly Dial Burns = Dial.Look("The dead burn on", 5, 0, 30, "s", "Whoever was on fire when they died.");
             public static readonly Dial Smokes = Dial.Look("The dead smoke", 20, 0, 120, "s", "The same ones, and whoever a blast has killed, from their death on.");
-            public static readonly Dial Thaws = Dial.Rule("A frozen body thaws after", 60, 5, 600, "s", "Until then it stays in the pose in which it froze.");
-            public static readonly Dial Flat = Dial.Rule("A crushed body keeps", 0, 0, 100, "%", "Of its thickness, between the two things that crushed it. Never less than 8 cm. 0: it isn't pressed flat, only limp.");
-            public static readonly Dial Dent = Dial.Rule("Crushed flat within", 0, 0, 100, "cm", "Of the middle of the trunk. Farther out the body keeps its thickness. 0: all of it is flat.").By(5);
             public static readonly Dial Gone = Dial.Rule("A reactor leaves nothing within", 0, 0, 10, "m", "Of whoever dies of its blast: only soot and a few burning bits of suit. 0: a burnt body is always left.");
         }
 

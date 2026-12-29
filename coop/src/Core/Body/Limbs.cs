@@ -39,9 +39,7 @@ namespace ShipCoop
     {
         public int Limb, Bone;   // Bone: whose shape it is. A forearm's limb has one for the forearm and one for the hand
         public P3 From, To; public float Radius;
-        public P3 Half; public Q4 Turn;   // of a body that was pressed flat (Pressed.cs): it is a box, so large to each side of its middle, and turned like this. Otherwise nothing
-        public bool IsBox => Half.X > 0;
-        public bool Same(LimpHull other) { return Limb == other.Limb && Bone == other.Bone && Radius == other.Radius && !IsBox && !other.IsBox && (From - other.From).Length < 1e-5f && (To - other.To).Length < 1e-5f; }
+        public bool Same(LimpHull other) { return Limb == other.Limb && Bone == other.Bone && Radius == other.Radius && (From - other.From).Length < 1e-5f && (To - other.To).Length < 1e-5f; }
     }
 
     // What a piece of a body is as a limp one.
@@ -73,15 +71,6 @@ namespace ShipCoop
             }
             for (var i = 0; i < Limbs.Count; i++) Tied[i] = Bone[i] < 0 || Limbs.Has(Joined, i) || held == null ? -1 : Enumerable.Range(0, i).Where(j => Bone[j] >= 0 && lump[Bone[j]] != lump[Bone[i]] && held[Bone[j]] == held[Bone[i]]).DefaultIfEmpty(-1).First();
             Shapes();
-        }
-
-        // Pressed flat: one limb, and all that is left goes with it.
-        public LimpPlan(Skeleton body, BodyPiece piece, Pressed flat)
-        {
-            mBody = body; mPiece = piece; Has = 1 << flat.Limb;
-            for (var b = 0; b < Bones.All; b++) Limb[b] = piece.Has(b) ? flat.Limb : -1;
-            for (var i = 0; i < Limbs.Count; i++) { Bone[i] = i == flat.Limb ? flat.On : -1; Tied[i] = -1; }
-            Mass[flat.Limb] = flat.Mass; Middle[flat.Limb] = flat.Middle; Hulls.AddRange(flat.Whole.Hulls.Select(flat.Box)); Lines.AddRange(flat.Whole.Lines.SelectMany(h => flat.Beams(h)));
         }
 
         // A bone between two limbs goes with the lower one when the one above was cut off right there: the lowest of the spine with the chest, a collarbone with its arm, the neck

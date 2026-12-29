@@ -116,7 +116,7 @@ namespace ShipCoop
             foreach (var piece in one.Of.Pieces) { if (piece.HasHead) head = piece; if (Has(piece, Bones.Spine2) && Has(piece, Bones.Pelvis)) whole = piece; }
 
             // Around the body as long as chest and hips hold together. The halves of a cut only smoke.
-            var burns = whole != null && one.Goes.Shows(since) && !(whole.Flat && one.Of.Watched);   // of a flat one nobody knows any more which flames start at the eyes
+            var burns = whole != null && one.Goes.Shows(since);
             var middle = whole?.Figure.Bone(Bones.Spine2);
             if (burns && one.Shown == null && !one.Stopped)
             {
@@ -138,8 +138,7 @@ namespace ShipCoop
 
             if (one.Goes.Pulls.Count > 0) Twitch(one, since);
 
-            // What was wrong with the helmet stays so. Whoever looks out of it sees it once they are back. On a flat one it would stand out in the air, where the round helmet was.
-            if (head != null && head.Flat) head = null;
+            // What was wrong with the helmet stays so. Whoever looks out of it sees it once they are back.
             if (one.Glass != null && (head == null || one.Of.Watched || !one.Glass.IsOn(head.Figure.Bone(Bones.Head)))) { one.Glass.Remove(); one.Glass = null; }
             if (head == null || one.Of.Watched || (one.Goes.Was.Visor == HelmetState.Whole && !one.Goes.Was.Fog)) return;
             var on = head.Figure.Bone(Bones.Head); VisorLook.Prepare(Coop.Kit); one.Glass ??= Taken(one.Of.Player, on) ?? new VisorLook(on); one.Glass.Step(one.Goes.Was.Visor, one.Goes.Was.Fog);
@@ -188,7 +187,7 @@ namespace ShipCoop
             // Limp again, with the suit's own spring. If the body has become something else meanwhile, its joints have been given their springs for that already.
             public void Ends()
             {
-                if (mJoint == null) return;   // cut off, or pressed flat
+                if (mJoint == null) return;   // cut off
                 mJoint.targetRotation = Quaternion.identity; if (ReferenceEquals(mPiece.Fate, mFate)) mJoint.slerpDrive = mSuit;
             }
         }

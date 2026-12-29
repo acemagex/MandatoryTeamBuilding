@@ -129,9 +129,6 @@ namespace ShipCoop
         // Limbs torn off at some of the joints in Wound.Tears. The first piece is the one with the pelvis.
         public void Torn(Func<PlayerBody> who, int[] joints, Action<BodyLook[]> ready) { mWaiting.Enqueue(MakePieces(who, "torn limbs", piece => piece.Torn(joints), shape => Wound.Torn(mKit.Body, shape, joints), ready)); }
 
-        // The suit of a body that was pressed flat (LimpBody.Become). Its bones and its shapes to touch are flat already, so until this is there its limbs lie in each other for a tenth of a second.
-        public void Flat(Func<PlayerBody> who, Pressed by) { mWaiting.Enqueue(MakeChange(who, "a body pressed flat", null, shape => new[] { by.Suit(shape) }, ShapePart.Never, null)); }
-
         // What is no cut, and yet has to come after those that were asked for before it.
         public void Then(Action act) { mWaiting.Enqueue(Once(act)); }
         static IEnumerator Once(Action act) { act(); yield break; }

@@ -18,9 +18,6 @@ namespace ShipCoop
         public LimpPlan Plan { get; private set; }
         public readonly Calming Calming = new Calming();
         public Fate Fate { get; private set; } = Fate.Whole;   // what has become of it (Become). Its halves have the same one
-        public Pressed Pressed { get; private set; }           // how it was pressed flat, or null
-        public bool Flat => mAwaited || Pressed != null;       // or it will be in a moment: it takes no more holes and cuts
-        bool mAwaited; public void Awaits(Fate fate) { mAwaited |= fate.Flat > 0; }
 
         readonly BodyKit mKit;
         readonly Rigidbody[] mLimbs = new Rigidbody[Limbs.Count]; readonly ConfigurableJoint[] mJoints = new ConfigurableJoint[Limbs.Count], mTies = new ConfigurableJoint[Limbs.Count], mLocks = new ConfigurableJoint[Limbs.Count]; readonly GameObject[] mHulls = new GameObject[Limbs.Count];
@@ -43,7 +40,7 @@ namespace ShipCoop
         // Makes what isn't there yet, and takes away what the figure doesn't have any more: at the beginning, and after a cut. A limb that is still there keeps its rigid body, so that a hand or a rope keeps its hold.
         void Build()
         {
-            var was = Plan; var touched = mTouch; Plan = Pressed != null ? new LimpPlan(mKit.Body, Figure.Look.Is, Pressed) : new LimpPlan(mKit.Body, Figure.Look.Is, Figure.Look.Lump); mTouch = new Collider[Plan.Hulls.Count]; var stays = new bool[Limbs.Count];
+            var was = Plan; var touched = mTouch; Plan = new LimpPlan(mKit.Body, Figure.Look.Is, Figure.Look.Lump); mTouch = new Collider[Plan.Hulls.Count]; var stays = new bool[Limbs.Count];
             for (var i = 0; i < Limbs.Count; i++) stays[i] = was != null && Limbs.Has(Plan.Has, i) && Plan.Bone[i] == was.Bone[i];
             for (var i = 1; i < Limbs.Count; i++) if (mJoints[i] != null && !(stays[i] && stays[Limbs.Up[i]] && Limbs.Has(Plan.Joined, i))) { UnityEngine.Object.DestroyImmediate(mJoints[i]); mJoints[i] = null; }   // now and not at the end of the frame: the physics may run before that
             for (var i = 1; i < Limbs.Count; i++) if (mLocks[i] != null && !(stays[i] && stays[Limbs.Up[i]] && Limbs.Has(Plan.Joined, i))) Unlock(i);
@@ -62,7 +59,7 @@ namespace ShipCoop
         }
 
         // Frozen: a second joint beside each one keeps it as it is bent now. The first one is made standing, so its spring would pull the body straight, and its limits would work against the second one without end where the pose lies outside them.
-        void Lock() { if (Fate.Stiff) for (var i = 1; i < Limbs.Count; i++) if (Limbs.Has(Plan.Joined, i) && mLocks[i] == null) mLocks[i] = Locked(i, Limbs.Up[i]); }
+        void Lock() { if (Fate.Stiff) for (var i = 1; i < Limbs.Count; i++) if (Limbs.Has(Plan.Joined, i) && mLocks[i] == null) { mLocks[i] = Locked(i, Limbs.Up[i]); mLocks[i].projectionDistance = 0.005f; mLocks[i].projectionAngle = 1; } }   // closer than cloth: also a hard pull bends nothing that anybody could see
         void Unlock(int limb) { if (mLocks[limb] != null) UnityEngine.Object.DestroyImmediate(mLocks[limb]); mLocks[limb] = null; }
 
         // Such a joint keeps two limbs as they lay when it was made. So once they were put somewhere else, those of the cloth and those of the frost are made anew.
@@ -102,8 +99,6 @@ namespace ShipCoop
         void Hang()
         {
             for (var i = 0; i < Limbs.Count; i++) if (Limbs.Has(Plan.Has, i)) Carries(i).SetParent(Figure.Root.transform, true);
-            // Flat: straight on the one that is left, also those that have carried a limb until now. How each is turned towards the next doesn't matter any more.
-            if (Pressed != null) { for (var b = 0; b < Bones.All; b++) if (Plan.Limb[b] >= 0 && b != Pressed.On) Figure.Bone(b).SetParent(Carries(Pressed.Limb), true); return; }
             for (var b = 1; b < Bones.All; b++)
             {
                 var limb = Plan.Limb[b]; if (limb < 0 || b == Plan.Bone[limb]) continue;
@@ -124,7 +119,7 @@ namespace ShipCoop
         {
             if (sSuit == null) sSuit = new PhysicMaterial("ShipCoop suit") { dynamicFriction = 0.5f, staticFriction = 0.6f, bounciness = 0.05f, hideFlags = HideFlags.HideAndDontSave };
             var one = new GameObject("shape") { layer = Layer }; one.transform.SetParent(mHulls[h.Limb].transform, false); var along = BodyMeshes.V(h.To - h.From);
-            one.transform.localPosition = BodyMeshes.V(P3.Mix(h.From, h.To, 0.5f)); if (h.IsBox) { var box = one.AddComponent<BoxCollider>(); box.size = BodyMeshes.V(h.Half * 2); one.transform.localRotation = BodyMeshes.V(h.Turn); box.sharedMaterial = sSuit; return box; }
+            one.transform.localPosition = BodyMeshes.V(P3.Mix(h.From, h.To, 0.5f));
             if (along.sqrMagnitude > 1e-6f) one.transform.localRotation = Quaternion.FromToRotation(Vector3.up, along);
             var c = one.AddComponent<CapsuleCollider>(); c.radius = h.Radius; c.height = along.magnitude + h.Radius * 2; c.sharedMaterial = sSuit; return c;
         }
@@ -244,26 +239,15 @@ namespace ShipCoop
             return pieces;
         }
 
-        // What has become of it (Fate.cs), until this is said again: a body that thaws gets another one. pose: it is put into that first, where it is, or null for as it lies now. Only what changes is touched, and nothing is
-        // worked out for it afterwards. The suit of a flat one is still to be made then (BodyCuts.Flat).
+        // What has become of it (Fate.cs), until this is said again. pose: it is put into that first, where it is, or null for as it lies now. Only what changes is touched, and nothing is
+        // worked out for it afterwards.
         public void Become(Fate fate, BodyPose pose = null)
         {
-            if (Pressed != null) { fate = new Fate(fate.Coat, false, 0, Fate.Flat, Fate.Press); pose = null; }   // it never bends again and never gets thicker
-            else if (fate.Flat > 0) { Press(fate, pose); return; }
             Fate = fate; if (!fate.Stiff) for (var i = 1; i < Limbs.Count; i++) Unlock(i);
             if (pose == null) Lock();
             else { Pose(out var place, out var facing); var stands = new Joints(mKit.Body); stands.Set(pose); stands.All(out var at, out var turned); Put(b => at[b], b => turned[b], place, facing); Relock(); }
             for (var i = 1; i < Limbs.Count; i++) if (mJoints[i] != null) Bends(i);
             Pairs(true); Figure.Wears(fate.Coat); Stir();   // one that sleeps doesn't notice that its joints have changed
-        }
-
-        // All limbs become one stiff piece, with flat boxes to touch. It goes on as fast as the whole body did.
-        void Press(Fate fate, BodyPose pose)
-        {
-            var now = Pose(out var place, out var facing); var speed = Vector3.zero; var spin = Vector3.zero; var mass = 0f;
-            for (var i = 0; i < Limbs.Count; i++) if (mLimbs[i] != null) { speed += mLimbs[i].velocity * Plan.Mass[i]; spin += mLimbs[i].angularVelocity * Plan.Mass[i]; mass += Plan.Mass[i]; }
-            Pressed = new Pressed(mKit.Body, Figure.Look.Is, pose ?? now, fate); Fate = fate; Build(); Put(Pressed.Bone, Pressed.Turned, place, facing); Figure.Flat(Plan); Figure.Wears(fate.Coat);
-            var on = mLimbs[Pressed.Limb]; on.velocity = speed / mass; on.angularVelocity = spin / mass; Stir();
         }
 
         // Its bones, as the body's own space has them. Those that carry a limb first, as the others go along with them.

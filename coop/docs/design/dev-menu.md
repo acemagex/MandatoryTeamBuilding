@@ -154,9 +154,8 @@ That is the design of damage and netcode anyway. The places where it matters:
 |---|---|
 | A throw | The message has the speed. The one who is thrown cuts it off at their own value, as today |
 | A stump | `Wound.Across` on the shooter's PC decides by `cutters.shoulder`. `Wound.Stump` on the others asks the same again. **It must ask by the dial's lowest limit,** or a change in between leaves the arm on for one player |
-| **What lasts carries its number.** A hole that was made 5 cm wide would be 8 cm wide for somebody who joins after a change. And bodies outlive the session: they lie in a file for the next shift, when the dials may stand elsewhere | One byte for how wide a hole is, in `Wound`, and in `Killed` for a stinger in the head, which sends no `Wound`. One for how flat a body is, as a share of its thickness, in `Killed`. There it can be the same byte, as no death has both. Both also in `Body change`, `Bodies` and the file, as the dead can be hit and crushed again |
+| **What lasts carries its number.** A hole that was made 5 cm wide would be 8 cm wide for somebody who joins after a change. And bodies outlive the session: they lie in a file for the next shift, when the dials may stand elsewhere | One byte for how wide a hole is, in `Wound`, and in `Killed` for a stinger in the head, which sends no `Wound`. Also in `Body change`, `Bodies` and the file, as the dead can be hit again |
 | How long a dying figure acts, how long its arms stay stretched | **Read when the host's message comes in,** and not when the death is shown. `Rules` and `Killed` both come from the host in order, so everybody reads the same. By the time it is shown there may be newer values |
-| When a frozen body thaws | One PC says so to all, the one that moves the body, with a `Body change`. Each for itself would have it stiff here and limp there |
 | How many limbs a blast tears off | `Killed` has the list of joints already |
 | Blood, bits, smoke | Each PC makes its own. A difference of a moment is not seen |
 
@@ -596,7 +595,6 @@ R14, B8, B10. The case is in brackets.
 | `deaths.current` | 2.5 s | 0 to 6 | R, next | (D5) |
 | `deaths.choke` | 4 s | 0 to 6 | R, next | (D7, D8) |
 | `deaths.twitch` | 4 s | 0 to 30 | R, next | It twitches on (D5) |
-| `deaths.thaw` | 60 s | 5 to 600 | R | Frozen for this long (D6) |
 | `deaths.shatter` | 5 m/s | 1 to 30 | R | A blow that breaks a frozen body |
 | `deaths.fog` | 30 health | 0 to 100 | L | The visor fogs up below this (D7) |
 | `deaths.drawn` | 100% | 0 to 1000 | R | How fast the furnace and the processor bring in a body, next to a part of the ship, which gets 0.6 m/s. At 0 nothing pulls it, and it still burns (D15) |
@@ -627,8 +625,6 @@ N6b, B7, B8. The feel of a limp body is what the owner will want to try most. Jo
 | `bodies.weight` | 100% | 25 to 300 | R | All limbs together: 112 kg |
 | `bodies.dragLate` | 1 | 0.1 ! to 3 | R | How much it slows down once nobody has touched it for a while. 0.1 is what every part has |
 | `bodies.dragAfter` | 5 s | 1 to 60 | R | and for how long |
-| `bodies.flat` | 0% | 0 to 100 | R | How much of its thickness a crushed one keeps (D14). 0: it isn't pressed. Lasts, so it has its byte |
-| `bodies.flatLeast` | 8 cm | 4 to 20 | R, next | but not thinner. The same byte |
 | `bodies.cuts` | 3 | 1 to 5 | R | A body can be cut so often |
 | `bodies.holes` | 6 | 1 to 10 | R | and holed |
 | `bodies.catchFire` | 2 s | 0 to 20 | R | So long near fire until it burns |

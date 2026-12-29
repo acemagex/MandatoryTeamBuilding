@@ -208,11 +208,11 @@ namespace ShipCoop
             foreach (var (name, fate, pose) in new[]
             {
                 ("charred", new Fate(Coat.Charred), null), ("broken", new Fate(broken: 1 << Limbs.LeftShin | 1 << Limbs.RightForearm), wrong.Pose), ("frozen", new Fate(Coat.Frosted, true), drawn.Pose),
-                ("frosted", new Fate(Coat.Frosted), null), ("flat", new Fate(flat: 0.33f, press: P3.Ahead), body.Standing)
+                ("frosted", new Fate(Coat.Frosted), null)
             })
             {
-                // From the side, or nobody would see how thin it is, and which way a joint bends. Each by the camera's own line to it: two that face the same way in the room are seen from two sides.
-                Quaternion View(Vector3 there) { return name != "flat" && name != "broken" ? facing : Quaternion.AngleAxis(90, up) * Quaternion.LookRotation(Vector3.ProjectOnPlane(from - there, up), up); }
+                // From the side, or nobody would see which way a joint bends. Each by the camera's own line to it: two that face the same way in the room are seen from two sides.
+                Quaternion View(Vector3 there) { return name != "broken" ? facing : Quaternion.AngleAxis(90, up) * Quaternion.LookRotation(Vector3.ProjectOnPlane(from - there, up), up); }
                 Vector3 left = beside - right * 0.55f, next = beside + right * 0.55f; DeadBody plain = Die(0, left, View(left)), one = Die(0, next, View(next)); if (plain == null || one == null) { sSay("BY CAUSE, " + name + ": no body. RESULT FAIL"); yield break; }
                 var piece = one.Pieces[0]; sCoop.Dead.Become(one, piece, fate, pose); yield return Cutting(); var frame = sSlowest;
                 for (var end = Time.time + 1.5f; Time.time < end; ) { BeamTest.Aim(sMe, from, place - up * 0.75f); yield return null; }
@@ -220,14 +220,10 @@ namespace ShipCoop
                 if (name == "broken") { float knee = Q4.Apart(lies.Turn[Bones.LeftKnee], pose.Turn[Bones.LeftKnee]), elbow = Q4.Apart(lies.Turn[Bones.RightElbow], pose.Turn[Bones.RightElbow]); is_ = "the knee is " + knee.ToString("F0") + " degrees from where it was put and the elbow " + elbow.ToString("F0"); right_ = knee < 25 && elbow < 25; }
                 else if (name == "frozen")
                 {
-                    var ice = coats.Count(Ice); var made = coats.Count(r => r.sharedMaterial.name.EndsWith(" frozen")); var off = lies.Far(pose); var spin = Enumerable.Range(0, Limbs.Count).Max(i => piece.Limb(i).angularVelocity.magnitude); sCoop.Dead.Become(one, piece, piece.Fate.Thawed()); for (var end = Time.time + 2; Time.time < end; ) yield return null;
-                    var then = piece.Pose(out _, out _).Far(pose); var still = piece.Figure.Root.GetComponentsInChildren<Renderer>().Count(r => r.HasPropertyBlock() || r.sharedMaterial != null && r.sharedMaterial.name.EndsWith(" frozen")); is_ = "after 1.5 s a joint is " + off.ToString("F1") + " degrees from where it froze, turning at most " + spin.ToString("F2") + " a second; 2 s after it has thawed " + then.ToString("F0") + ", and it wears " + piece.Fate.Coat + ". Of " + covered + " parts of the suit " + ice + " had the game's ice at " + Coats.Frozen.ToString("F2") + ", " + made + " by a material made for it, and " + still + " still have it";
-                    right_ = off < 5 && spin < 1 && then > 10 && piece.Fate.Coat == Coat.None && covered > 3 && ice == covered && made > 0 && still == 0;
-                }
-                else if (name == "flat")
-                {
-                    var by = piece.Pressed; var suit = piece.Figure.Look.Shape; var along = by == null ? new P3() : body.SkinTurned[by.On] * by.Along(by.Way); var thick = suit.At.Max(p => P3.Dot(p, along)) - suit.At.Min(p => P3.Dot(p, along)); var boxes = piece.Touch.Count(c => c is BoxCollider);
-                    is_ = "limbs " + Enumerable.Range(0, Limbs.Count).Count(i => piece.Limb(i) != null) + ", " + boxes + " boxes of " + piece.Touch.Count() + " shapes, the suit " + thick.ToString("F2") + " m thick" + (by == null ? "" : ", the shapes " + by.Thick.ToString("F2")); right_ = by != null && boxes == piece.Touch.Count() && thick > 0.05f && thick < 0.35f && piece.Figure.Look != sCoop.Kit.Look;
+                    var ice = coats.Count(Ice); var made = coats.Count(r => r.sharedMaterial.name.EndsWith(" frozen")); var off = lies.Far(pose); var spin = Enumerable.Range(0, Limbs.Count).Max(i => piece.Limb(i).angularVelocity.magnitude);
+                    var pulled = 0f; for (var n = 0; n < 50; n++) { if (n < 30) piece.Limb(Limbs.LeftForearm).AddForce(up * (n < 15 ? 600 : -600)); yield return new WaitForFixedUpdate(); pulled = Mathf.Max(pulled, piece.Pose(out _, out _).Far(pose)); }   // as hard as somebody who tears at it with 60 kg: "nothing of it goes limp"
+                    is_ = "after 1.5 s a joint is " + off.ToString("F1") + " degrees from where it froze, turning at most " + spin.ToString("F2") + " a second, and at most " + pulled.ToString("F1") + " while a forearm is pulled up and down with 600 N. Of " + covered + " parts of the suit " + ice + " had the game's ice at " + Coats.Frozen.ToString("F2") + ", " + made + " by a material made for it";
+                    right_ = off < 5 && spin < 1 && pulled < 5 && piece.Fate.Stiff && covered > 3 && ice == covered && made > 0;
                 }
                 else { is_ = covered + " parts of the suit are covered"; right_ = covered > 0 && piece.Fate.Coat == fate.Coat; }
                 sSay("BY CAUSE, " + name + ": " + is_ + Hoped(frame) + Passed(right_ && plain.Pieces[0].Figure.Look == sCoop.Kit.Look && !plain.Pieces[0].Fate.Any)); sCoop.Dead.Remove(one); sCoop.Dead.Remove(plain); yield return null;

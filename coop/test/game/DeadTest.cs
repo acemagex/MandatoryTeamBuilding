@@ -107,10 +107,10 @@ namespace ShipCoop
             var known = shared.Made > made && coop.Dead.All.Contains(last); Order(23, stood, 0); yield return Until(() => !coop.Dead.All.Contains(last), 5);
             say("DEAD, with nothing left of them: still known while they are dead " + known + ", and once they are back " + coop.Dead.All.Contains(last) + Passed(known && !coop.Dead.All.Contains(last) && !coop.Dead.All.Contains(theirs)));
 
-            // And once frozen. This PC moves that body, so it says when it thaws, and whoever hosts tells that to all.
-            made = shared.Made; var usual = Dials.Deaths.Thaws.Now; Dials.Deaths.Thaws.Now = 5; Order(20, stood, 2); yield return Until(() => shared.Made > made, 8); last = coop.Dead.All.Last(); yield return Steps.Seconds(2);
-            var ice = last.Pieces[0]; var froze = ice.Fate.ToString(); ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(sFolder, "bodies-dead-frozen.png")); var asked = BodyFates.Thawed; yield return Until(() => !ice.Fate.Any, 8); Dials.Deaths.Thaws.Now = usual;
-            say("DEAD, frozen: another player's body was " + froze + ", and is " + ice.Fate + " after this PC has asked " + (BodyFates.Thawed - asked) + " time(s) for it to thaw" + Passed(shared.Made > made && froze == "frosted, stiff" && !ice.Fate.Any && BodyFates.Thawed == asked + 1));
+            // And once frozen: it stays as it froze, for good.
+            made = shared.Made; Order(20, stood, 2); yield return Until(() => shared.Made > made, 8); last = coop.Dead.All.Last(); yield return Steps.Seconds(2);
+            var ice = last.Pieces[0]; var froze = ice.Pose(out _, out _); ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(sFolder, "bodies-dead-frozen.png")); yield return Steps.Seconds(3); var bent = ice.Pose(out _, out _).Far(froze);
+            say("DEAD, frozen: another player's body was " + ice.Fate + ", and 3 s later its joints had moved by at most " + bent.ToString("F1") + " degrees" + Passed(shared.Made > made && ice.Fate.ToString() == "frosted, stiff" && bent < 1));
             Order(23, stood, 0); yield return Until(() => coop.Visible().Contains(other), 4);
 
             yield return Until(() => coop.Dead.Pieces.All(p => p.Calming.Rests || shared.MoverOf(p) != coop.Me), 40); say("DEAD at the end: " + shared.Summary()); Order(0, stood, 0);

@@ -115,7 +115,7 @@ namespace ShipCoop
         // what crushes them are put in there, as the game's own would be. How each of them looks from close by is in run 133.
         static IEnumerator Own(Action<string> say)
         {
-            BeamTest.Ready(); var body = BeamTest.Body(); var usual = Dials.Deaths.Thaws.Now; Dials.Deaths.Thaws.Now = 12; var manager = World.DefaultGameObjectInjectionWorld.EntityManager;
+            BeamTest.Ready(); var body = BeamTest.Body(); var manager = World.DefaultGameObjectInjectionWorld.EntityManager;
             foreach (var (kind, hopes, first) in new (string, Func<Fate, bool>, Action)[]
             {
                 ("Heat", f => f.ToString() == "charred", () => { }), ("Cold", f => f.ToString() == "frosted, stiff", () => { }),
@@ -131,10 +131,9 @@ namespace ShipCoop
                 yield return Again();
                 for (var end = Time.time + 0.7f; Time.time < end; ) { var there = piece.Middle(); BeamTest.Aim(body, there + new Vector3(0.6f, 0.5f, 1).normalized * 2.3f, there); yield return null; }
                 yield return Shot("own-" + kind.ToLowerInvariant()); var after = "";
-                if (fate.Stiff) { var asked = BodyFates.Thawed; yield return Wait(() => !piece.Fate.Any, 15); after = ", and " + piece.Fate + " once it has thawed, asked for " + (BodyFates.Thawed - asked) + " time(s)"; }
-                say("SUFFERING, dead by " + kind + ": the body is " + fate + after + ", its limbs flew at " + flies.ToString("F1") + " m/s; on it: " + goes.Trim() + Passed(hopes(fate) && (kind != "Heat" && kind != "Explosion" || goes.Contains("smoke")) && (kind != "Explosion" || flies > 5 && flies < 15) && !piece.Fate.Stiff)); sCoop.Dead.Remove(dead); yield return null; yield return null;
+                var bent = 0f; if (fate.Stiff) { var froze = piece.Pose(out _, out _); yield return Steps.Seconds(3); bent = piece.Pose(out _, out _).Far(froze); after = ", and 3 s later its joints have moved by at most " + bent.ToString("F1") + " degrees"; }
+                say("SUFFERING, dead by " + kind + ": the body is " + fate + after + ", its limbs flew at " + flies.ToString("F1") + " m/s; on it: " + goes.Trim() + Passed(hopes(fate) && (kind != "Heat" && kind != "Explosion" || goes.Contains("smoke")) && (kind != "Explosion" || flies > 5 && flies < 15) && bent < 1)); sCoop.Dead.Remove(dead); yield return null; yield return null;
             }
-            Dials.Deaths.Thaws.Now = usual;
 
             // And once beside a reactor: a burnt body is left, and doesn't vanish (the owner, 2026-12-28).
             yield return Wait(() => sCoop.Own.Body != null && Injury.Living() && !sCoop.Dead.Watching, 30); Player.SetGodMode(Injury.Me(), manager, false);

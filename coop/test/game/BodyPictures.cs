@@ -29,7 +29,7 @@ namespace ShipCoop
         {
             sCoop = coop; sFolder = folder; sSay = say; sMe = BeamTest.Body(); sCopy = null; var from = sMe.position; var turned = sMe.rotation;
             var lamp = Lamp(); yield return Part(); var lit = InTheSun(); sSay("PICTURES: the bodies hang in the sun " + lit + ", and the lamp at the helmet is on " + lamp + Passed(lit || lamp));
-            yield return Charred(figures); yield return Frosted(figures); yield return Broken(figures); yield return Flat(figures); yield return Reactor(figures[2]); yield return Embers(figures[2]);
+            yield return Charred(figures); yield return Frosted(figures); yield return Broken(figures); yield return Reactor(figures[2]); yield return Embers(figures[2]);
             if (sCopy != null) UnityEngine.Object.Destroy(sCopy);
             sMe.velocity = sMe.angularVelocity = Vector3.zero; sMe.position = from; sMe.rotation = turned; sMe.transform.SetPositionAndRotation(from, turned); yield return null;
         }
@@ -88,14 +88,14 @@ namespace ShipCoop
             Away(); yield return null; yield return null;
         }
 
-        // It turns slowly, and there are two pictures of it: frost has to stay where it is on the body.
+        // Frozen as in the game: frost, and every joint locked. It turns slowly, and there are two pictures of it: frost has to stay where it is on the body, and nothing on it may have moved in the second one.
         static IEnumerator Frosted(List<Avatar> figures)
         {
             yield return Lay(figures, sFacing, Vector3.up * 0.4f, (1, Gap / 2)); if (!Lies("frosted")) yield break; var beside = sPlace - sSide * (Gap / 2 + 0.2f); if (sCopy != null) Put(sCopy, beside);
-            sCoop.Dead.Become(sLaid[0], sLaid[0].Pieces[0], new Fate(Coat.Frosted)); yield return Hold(1); yield return Shot("lit-cold"); yield return Seen(Chest(sLaid[0]), beside);
+            sCoop.Dead.Become(sLaid[0], sLaid[0].Pieces[0], new Fate(Coat.Frosted, true)); yield return Hold(1); var froze = sLaid[0].Pieces[0].Pose(out _, out _); yield return Shot("lit-cold"); yield return Seen(Chest(sLaid[0]), beside);
             var block = new MaterialPropertyBlock(); var suit = sLaid[0].Pieces[0].Figure.Root.GetComponentsInChildren<Renderer>().Where(r => r.sharedMaterial != null).Select(r => { r.GetPropertyBlock(block); return r.sharedMaterial.name + " (" + r.sharedMaterial.shader.name + ") " + block.GetFloat(Ice).ToString("F1"); }).Distinct();
             sSay("PICTURES, frosted: at the chest it is " + Told(sSeen[0]) + ", and the frozen part beside it " + (sCopy == null ? "isn't there" : Told(sSeen[1])) + "; the game's own ice on it: " + string.Join(", ", suit) + Passed(sCopy != null && sLaid[0].Pieces[0].Fate.Coat == Coat.Frosted && sSeen.All(c => c.a > 0)));
-            yield return Hold(2); yield return Shot("lit-cold-turned"); Away(); if (sCopy != null) sCopy.SetActive(false); yield return null; yield return null;
+            yield return Hold(2); yield return Shot("lit-cold-turned"); var bent = sLaid[0].Pieces[0].Pose(out _, out _).Far(froze); sSay("PICTURES, frosted: 2 s later its joints have moved by at most " + bent.ToString("F1") + " degrees" + Passed(sLaid[0].Pieces[0].Fate.Stiff && bent < 1)); Away(); if (sCopy != null) sCopy.SetActive(false); yield return null; yield return null;
         }
 
         // From the side, beside one who went limp: a knee and an elbow bent the wrong way, as in run 133 (WoundTest.ByCause), where the dock is too dark for it.
@@ -109,29 +109,6 @@ namespace ShipCoop
 
         // Turned by so many degrees from the eye, whatever perspective does: 90 is from the side.
         static Quaternion Beside(Vector3 at, float degrees) => Quaternion.LookRotation(Quaternion.AngleAxis(degrees, Vector3.up) * Vector3.ProjectOnPlane(sEyes - at, Vector3.up), Vector3.up);
-
-        // From the side and then half from ahead: one who went limp, one with two thirds of the thickness, one with a third, and one with a third only around the middle of the trunk. The owner chooses between the last three.
-        // Each is turned as far from the eye as the others, or perspective shows one from ahead and the next from the side. On 28 December the last one hung behind the tool in the hand, so now they hang to the left of it, also when it is put away, and the line says where.
-        static IEnumerator Flat(List<Avatar> figures)
-        {
-            const float Close = 0.95f, Left = -0.85f, Free = 0.62f;   // metres from one to the next, and how far their middle is to the side; and how much of the picture is left of the tool
-            foreach (var (name, turn) in new[] { ("lit-crushed-side", 90f), ("lit-crushed", 45f) })
-            {
-                yield return Lay(figures, at => Beside(at, turn), Vector3.zero, (0, Left - 1.5f * Close), (1, Left - 0.5f * Close), (2, Left + 0.5f * Close), (3, Left + 1.5f * Close));
-                if (!Lies("crushed")) yield break; var usual = Dials.Deaths.Dent.Now;
-                foreach (var (one, keeps, within) in new[] { (sLaid[1], 0.66f, 0), (sLaid[2], 0.33f, 0), (sLaid[3], 0.33f, 25) })
-                {
-                    Dials.Deaths.Dent.Now = within; var piece = one.Pieces[0]; sCoop.Dead.Become(one, piece, new Fate(flat: keeps, press: P3.Ahead), sCoop.Kit.Body.Standing);
-                    for (var end = Time.time + 5; piece.Pressed == null && Time.time < end; ) yield return Hold(0.05f);   // it is worked out when its turn comes, and only then the rule is asked for
-                }
-                Dials.Deaths.Dent.Now = usual; var pressed = sLaid.Skip(1).Select(d => d.Pieces[0]).ToArray(); for (var end = Time.time + 5; pressed.Any(p => p.Figure.Look == sCoop.Kit.Look) && Time.time < end; ) yield return Hold(0.05f);
-                yield return Hold(1); var across = sLaid.Select(d => LynxCameraController.MainCamera.WorldToViewportPoint(d.Pieces[0].Middle()).x).ToArray(); yield return Shot(name);
-                sSay("PICTURES, crushed, " + name + ": beside one who went limp hang " + string.Join(", ", pressed.Select(p => p.Pressed == null ? "one that isn't flat" : "one " + p.Pressed.Thick.ToString("F2") + " m thick (" + (p.Pressed.Share * 100).ToString("F0") + "%)" + (p.Pressed.Dent > 0 ? " within " + p.Pressed.Dent.ToString("F2") + " m" : ""))) +
-                    ", at " + string.Join(", ", across.Select(x => (x * 100).ToString("F0") + "%")) + " of the picture's width" +
-                    Passed(pressed.All(p => p.Pressed != null && p.Figure.Look != sCoop.Kit.Look) && pressed[0].Pressed.Thick > pressed[1].Pressed.Thick * 1.5f && pressed[1].Pressed.Dent == 0 && pressed[2].Pressed.Dent > 0 && across.All(x => x > 0.08f && x < Free)));
-                Away(); yield return null; yield return null;
-            }
-        }
 
         // ---- Beside a reactor
 
