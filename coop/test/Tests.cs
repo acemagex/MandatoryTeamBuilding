@@ -996,9 +996,25 @@ namespace ShipCoop
         // How many connections a host has open, also of those who are still logging in.
         static int Open(Session host) { return ((HashSet<Stream>)typeof(Session).GetField("mStreams", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(host)).Count; }
 
+        // Ends the session while somebody is logging in: the busy one only gets to say who they are when the end has begun, so they can't be in before.
+        static void EndMeanwhile(Session host, BusyDoor busy, string why, double atMost)
+        {
+            var end = new Thread(() => host.End(why, atMost)) { IsBackground = true };
+            end.Start();
+            var ending = typeof(Session).GetField("mEnding", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            Wait(() => ending.GetValue(host) != null, "the end");
+            busy.Busy = false;
+            Check(end.Join((int)(atMost * 1000) + 10000), "the host doesn't come to an end");
+        }
+
+        // A guest whose connection is there, and who reads nothing from it until their door isn't Busy any more.
+        static Session LoggingIn(out BusyDoor door) { var s = Make(false); s.Rough = Rough.Parse("ping=300"); s.Door = door = new BusyDoor(false) { Busy = true }; return new Session(s); }
+
+        // The host waits 1.5 s at most for the others to hang up. On a busy PC they can need longer, and then they aren't told. So it waits longer here:
+        // it goes as soon as the last one has hung up, and one that went earlier would leave somebody trying again for good.
         static void Ending()
         {
-            const string Why = "The training can't be shared";
+            const string Why = "The training can't be shared"; const double Enough = 30;
             using (var host = new Session(Make(true)))
             using (var join = JoinAs("A"))
             using (var far = JoinRough("ping=300"))
@@ -1010,11 +1026,11 @@ namespace ShipCoop
                 var talk = new Thread(() => { while (talking) { busy.Send(Msg.Cut, new byte[4]); Thread.Sleep(50); } }) { IsBackground = true };
                 talk.Start();
                 host.SendTo(busy.Me, Msg.ShipParts, new byte[100000]);
-                host.End(Why);
+                host.End(Why, Enough);
                 Check(host.State == Link.Off, "the host is still " + host.State);
                 foreach (var s in new[] { join, far, busy })
                 {
-                    Wait(() => s.State == Link.Failed, "giving up", 5);
+                    Wait(() => s.State == Link.Failed, "giving up", Enough);
                     Check(s.Ended && s.Status == Why, "status: " + s.Status);
                     var told = new List<string>(); Frame f;
                     while (s.TryReceive(out f)) if (f.Type == Msg.Disconnected && f.From == 0) told.Add(f.Text);
@@ -1027,24 +1043,25 @@ namespace ShipCoop
             using (var far = JoinRough("ping=1000"))
             {
                 Wait(() => host.Others().Length == 1 && far.State == Link.Connected, "there", 20);
-                // Their connection is there before the end begins, and what they say to log in comes after it. When they only came during the end, the host could be gone first, on a busy PC.
-                using (var late = JoinRough("ping=300"))
+                BusyDoor door;
+                using (var late = LoggingIn(out door))
                 {
                     Wait(() => Open(host) > 1, "the connection");
-                    host.End(Why);
-                    Wait(() => late.State == Link.Failed, "refusal", 5);
-                    Check(late.Status == Why && late.Ended == late.Joined, late.Status);   // on a very busy PC they can have got in just before
+                    EndMeanwhile(host, door, Why, Enough);
+                    Wait(() => late.State == Link.Failed, "refusal", Enough);
+                    Check(late.Status == Why && !late.Ended && !late.Joined, late.Status);
+                    Wait(() => far.State == Link.Failed, "giving up beside it", Enough);
+                    Check(far.Status == Why && far.Ended, far.Status);
                 }
             }
             // Also when nobody has joined yet.
+            BusyDoor alone;
             using (var host = new Session(Make(true)))
-            using (var far = JoinRough("ping=300"))
+            using (var far = LoggingIn(out alone))
             {
-                // Only someone whose connection has arrived can be told. A fixed 200 ms was too short once, on a busy PC.
-                Wait(() => Open(host) > 0, "the connection");
-                Check(host.Others().Length == 0, "logged in already");
-                host.End(Why);
-                Wait(() => far.State == Link.Failed, "refusal with nobody there", 5);
+                Wait(() => Open(host) > 0, "the connection");   // only someone whose connection has arrived can be told
+                EndMeanwhile(host, alone, Why, Enough);
+                Wait(() => far.State == Link.Failed, "refusal with nobody there", Enough);
                 Check(far.Status == Why && !far.Ended && !far.Joined, far.Status);
             }
             using (var host = new Session(Make(true)))
