@@ -330,7 +330,7 @@ For a guest the whole career can't load as it does for the host: it would be the
 - No shift is counted, and rent and interest aren't charged twice: the game charges them once for each shift that ended.
 - The host's evening leaves nothing in it, as [always](#the-hosts-scenes-for-everybody).
 
-**Nobody has to press a key.** The loading screen comes as after every shift, and then waits for one. In run 296 it was black at that moment, cause unknown. So the mod presses on by itself, a second after the Hab is there (`HabReload.PressOn`).
+**Nobody has to press a key.** The loading screen comes as after every shift, and then waits for one. In run 296 it was black at that moment on 28 December, cause unknown, and not again on 29 December. So the mod presses on by itself, a second after the Hab is there (`HabReload.PressOn`).
 
 ## Messages
 
