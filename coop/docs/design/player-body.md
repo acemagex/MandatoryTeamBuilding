@@ -36,6 +36,7 @@ The code for the build steps B1 to B4 of the [player rig](player-rig.md), and th
 | `src/Core/Body/Clip.cs`, `ClipPlayer.cs` | The clip format; fading, layers, events; which move plays when |
 | `src/Core/Body/Trunk.cs` | Simple shapes for body and thighs, so that a blow doesn't push a hand into them |
 | `src/Core/Body/Flinch.cs` | **How a living player reacts to a hole:** the jerk, the bend round it, the legs, the head. [How](#a-hole-alive) |
+| `src/Core/Body/Crush.cs` | **A suit that is broken** where two things have crushed somebody: plates, cloth, what is behind them |
 | `src/Core/Body/Press.cs` | Where the hands go then: one search when the hit lands. The same search for a hand on another player |
 | `src/Core/Body/Clasp.cs` | **A hand that holds another player:** when that search is made, and that the hand stays there. [How](#a-hand-on-another-player) |
 | `src/Core/Body/Thud.cs` | **How a player gives way to a blow:** the hull, a loose part, somebody's push. [How](#a-blow) |
@@ -62,7 +63,7 @@ The code for the build steps B1 to B4 of the [player rig](player-rig.md), and th
 | `src/Players/BodyCuts.cs` | Holes, cuts, torn limbs and limbs lost alive, one after the other |
 | `src/Players/CutInsides.cs` | Puts the bones and organs into the ends, a moment after each cut |
 | `src/Players/OwnArms.cs` | The game's own arms, cut like the suit, for whoever loses one |
-| `test/*.cs` | Groups `suit`, `joints`, `hips`, `moving`, `clips`, `cuts`, `limp`, `become`, `struck`, `holes`, `thuds`, `clasps` |
+| `test/*.cs` | Groups `suit`, `joints`, `hips`, `moving`, `clips`, `cuts`, `limp`, `become`, `struck`, `holes`, `thuds`, `clasps`, `fates`, `crush` |
 | `test/game/BodyTest.cs`, `LimpTest.cs`, `WoundTest.cs` | The runs in the game: numbers and pictures |
 | `tools/glb2clip.py`, `test_glb2clip.py` | The converter, same command line as before, and its test, which `tools/test-tools.ps1` runs |
 | `prototypes/player-body/` | The bench: tries it all on the extracted shapes |
@@ -236,6 +237,7 @@ It steps by the same rules, late in the frame, when the camera has moved. The ga
 - **Charred** (`Coats.cs`): a few numbers of the suit's own materials are overridden on each part of the figure, once. Soot leaves 30% of the color, no shine and no lamps. The ends of cuts are left out, as they may glow.
 - **Frosted** (`Coats.cs`) is the game's own frost. The game shows a frozen part by one number, `_FreezingIntensity`, which `FrozenMaterialDrawerSystem` sets on it: its shader then lays a grey picture of rime over the color, and leaves the shine, the metal and the relief as they are. Gloves, pads, pack and cloth of the suit have the same shader, so they get the same number, as much as a part that is frozen through (`ElementalSettings.FrozenMaterialRamp`). Nothing is left of the player's color where that is 1. Only the helmet has another shader: while it is frosted it wears a copy of its material with the shader of the rest, made once for each color. Glass and the grey over a wound get a picture of our own, which is painted on another thread when the mod starts.
 - **Frozen:** each joint gets a second one that is locked as the body is bent then, and the first one has no spring and no limits. The second one pulls a joint back once it is 1 degree off, so a hard pull bends nothing either. The body's own shapes don't push each other. It stays like that for good, also in the next shift. A cut leaves both halves frozen, and `Twitch` leaves them alone.
+- **A crushed suit** (`Crush.Break`): the game says for each of the two things which way its nearest place lies, and `Crush.Where` finds the point of the suit nearest to that, in the pose of the moment. Two bones and two places go out with the death, and every PC breaks its own suit from them, on the resting suit as with a hole, in 40 to 150 ms on another thread. The dice are thrown by the place itself, so it comes out the same everywhere. What broke has a dark inside of its own (`SuitPart.Broken`, `ShapePart.Torn`).
 - **Broken joints** are bent to where the blow pushed them (`Fate.Gives`): in the first 0.15 s a strong spring takes them there, and then a weak one holds them loosely around it. `Limbs.Bent` is how a joint is bent, in degrees about its three lines, and `Bend.Around` gives a joint the room for it. Where nobody knows the blow, they dangle: no spring, and half of their whole range more to each side. What slows them down stays.
 
 Tests: `build.ps1 -Test become`. Run 133 has a picture of each, `bodies-wound-fate-*.png`, beside a body that only went limp. Run 260 has the pictures in the light, `bodies-suffering-lit-*.png`: charred beside unhurt, and frozen beside a part that the game has frozen.

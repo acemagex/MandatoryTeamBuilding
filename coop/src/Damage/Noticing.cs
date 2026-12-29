@@ -163,7 +163,8 @@ namespace ShipCoop
                 ulong one = NameOf(__0.ThreatA.Transform), other = NameOf(__0.ThreatB.Transform);
                 int by = Whose(__0.ThreatA.Transform, one), byOther = Whose(__0.ThreatB.Transform, other);
                 var body = Doing.MyBody(); var line = __0.ThreatA.PointToPlayer.normalized - __0.ThreatB.PointToPlayer.normalized;   // from the one to the other. The game asks that they come from opposite sides, so it is never 0
-                Past.Squeezed(new Past.Knock { Speed = Mathf.Max(__0.ThreatA.Speed, __0.ThreatB.Speed), With = by < 0 && byOther >= 0 ? other : one, By = by < 0 ? byOther : by, At = body == null ? new Vec() : V(body.position), Way = V(line.normalized) }, Session.Now);
+                Vec Met(CrushingThreat threat) => body == null ? new Vec() : V(body.transform.InverseTransformPoint(body.position - threat.PointToPlayer));   // the nearest place of that thing
+                Past.Squeezed(new Past.Knock { Speed = Mathf.Max(__0.ThreatA.Speed, __0.ThreatB.Speed), With = by < 0 && byOther >= 0 ? other : one, By = by < 0 ? byOther : by, At = body == null ? new Vec() : V(body.position), On = Met(__0.ThreatA), Against = Met(__0.ThreatB), Way = V(line.normalized) }, Session.Now);
             }
             catch (Exception e) { Failed("couldn't tell what crushed this player", e); }
         }

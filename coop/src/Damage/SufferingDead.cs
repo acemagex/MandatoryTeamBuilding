@@ -27,7 +27,7 @@ namespace ShipCoop
         {
             public DeadBody Of; public AfterDeath Goes; public double Since;
             public Around Shown; public bool Stopped; public BodyDots Dots; public LimpPlan DotsOf;
-            public Smoulder Smoke; public VisorLook Glass; public GameObject Source; public readonly Cramp[] Cramps = new Cramp[Limbs.Count];
+            public Smoulder Smoke; public VisorLook Glass; public GameObject Source; public SuitAir Air; public Gust[] Jets; public readonly Cramp[] Cramps = new Cramp[Limbs.Count];
 
             public void Remove()
             {
@@ -101,8 +101,8 @@ namespace ShipCoop
                 foreach (var dead in all)
                 {
                     if (dead.Number <= sLooked) continue; newest = Math.Max(newest, dead.Number); if (dead.Limb || dead.Again || dead.Player < 0 || dead.Player >= sLast.Length) continue;
-                    var last = sLast[dead.Player]; sLast[dead.Player] = new Last { At = double.MinValue };
-                    var one = new OnDead { Of = dead, Goes = new AfterDeath(last.Is, now - last.At, dead.Number, dead.Charred), Since = now }; if (one.Goes.Was.Packed != 0 || one.Goes.Smokes) sDead.Add(one);
+                    var last = sLast[dead.Player]; var burst = dead.Crushed != null && Array.Exists(dead.Crushed, m => Bones.Limb(m.Bone) == 5); if (burst) { if (now - last.At > AfterDeath.Fresh) last.Is = new PlayerState(); last.Is.Visor = HelmetState.Gone; last.At = now; } sLast[dead.Player] = new Last { At = double.MinValue };
+                    var one = new OnDead { Of = dead, Goes = new AfterDeath(last.Is, now - last.At, dead.Number, dead.Charred), Since = now }; if (dead.Crushed != null) Bursts(one, burst); if (one.Goes.Was.Packed != 0 || one.Goes.Smokes || one.Air != null) sDead.Add(one);
                 }
                 sLooked = newest;
                 for (var i = sDead.Count - 1; i >= 0; i--) if (all.Contains(sDead[i].Of)) Step(sDead[i], now - sDead[i].Since); else { var gone = sDead[i]; sDead.RemoveAt(i); gone.Remove(); }
@@ -137,6 +137,7 @@ namespace ShipCoop
             var thick = one.Goes.Smoke(since); if (thick > 0 && (one.Smoke != null || Smoky() != null)) (one.Smoke ??= new Smoulder(Smoky())).Step(one.Of, thick);
 
             if (one.Goes.Pulls.Count > 0) Twitch(one, since);
+            if (one.Air != null && one.Air.Left > 0) Leaks(one);
 
             // What was wrong with the helmet stays so. Whoever looks out of it sees it once they are back.
             if (one.Glass != null && (head == null || one.Of.Watched || !one.Glass.IsOn(head.Figure.Bone(Bones.Head)))) { one.Glass.Remove(); one.Glass = null; }
@@ -144,11 +145,41 @@ namespace ShipCoop
             var on = head.Figure.Bone(Bones.Head); VisorLook.Prepare(Coop.Kit); one.Glass ??= Taken(one.Of.Player, on) ?? new VisorLook(on); one.Glass.Step(one.Goes.Was.Visor, one.Goes.Was.Fog);
         }
 
+        // A place where one of two things met them, as it is now. False when nothing is left there.
+        static bool Stands(DeadBody dead, Met met, out Vector3 place, out Vector3 way, out Vector3 moving)
+        {
+            place = way = moving = Vector3.zero; var piece = Coop.Dead.With(dead, met.Bone, met.At); var on = piece?.Figure.Bone(met.Bone); if (on == null) return false;
+            place = on.position + on.rotation * BodyMeshes.V(met.At); way = on.rotation * -BodyMeshes.V(met.Way); var limb = piece.Limb(piece.Plan.Limb[met.Bone]); if (limb != null) moving = limb.GetPointVelocity(place); return true;
+        }
+
+        // The moment in which somebody was crushed: bits of the suit, and of the helmet if that was met. Blood, which goes to all sides between the two things, only as the gore level has it.
+        static void Bursts(OnDead one, bool helmet)
+        {
+            var dead = one.Of; var seed = (uint)dead.Number * 7919 + 5; one.Air = new SuitAir(); one.Jets = new Gust[dead.Crushed.Length];
+            for (var i = 0; i < dead.Crushed.Length; i++)
+            {
+                one.Jets[i] = new Gust(); if (!Stands(dead, dead.Crushed[i], out var place, out var way, out var moving)) continue; var air = AirAt.Is(place);
+                OurBlood.Make(Spill.Shreds, place, way, 1, air, seed + (uint)i, moving, dead.Player); if (i == 0) OurBlood.Make(Spill.Crushed, place, way, 1, air, seed + 2, moving);
+                if (helmet && Bones.Limb(dead.Crushed[i].Bone) == 5 && !dead.Watched) OurBlood.Make(Spill.Glass, place, way, 1, air, seed + 3, moving, dead.Player);
+            }
+        }
+
+        // What air the suit had shoots out where it is broken, for a few seconds.
+        static void Leaks(OnDead one)
+        {
+            one.Air.Step(Time.deltaTime, Dials.Deaths.CrushAir);
+            for (var i = 0; i < one.Jets.Length; i++)
+            {
+                if (!Stands(one.Of, one.Of.Crushed[i], out var place, out var way, out var moving)) continue;
+                var jet = one.Jets[i]; jet.Step(one.Air, AirAt.Is(place), Gust.Behind); if (jet.Now <= 0) continue; Gusts.Escapes(jet, place, way, moving); OurSounds.KeepHiss(0xC0000000 + (uint)one.Of.Number * 2 + (uint)i, place, false, jet.Now);
+            }
+        }
+
         static bool Has(LimpBody piece, int bone) { var limb = piece.Plan.Limb[bone]; return limb >= 0 && piece.Limb(limb) != null; }
 
         // The tools of the others bring this material along, but alone nobody loads those.
         static AsyncOperationHandle<Material>? sSmoky;
-        static Material Smoky()
+        internal static Material Smoky()
         {
             if (Coop.Gear.Smoke != null) return Coop.Gear.Smoke;
             var load = sSmoky ??= Addressables.LoadAssetAsync<Material>(Gear.SmokeKey); return load.IsDone && load.Status == AsyncOperationStatus.Succeeded ? load.Result : null;

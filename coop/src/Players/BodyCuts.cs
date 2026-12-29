@@ -47,6 +47,9 @@ namespace ShipCoop
         // A patch on the suit, and what it closes. It was a 0.32 grey: beside a suit in the dock's shade that is as dark as a hole.
         public static Material Grey => sCap != null ? sCap : (sCap = Plain("cap", new Color(0.56f, 0.57f, 0.59f), 0.3f));
 
+        // The dark inside of a suit, where its plates or its cloth broke.
+        static Material sLining; public static Material Lining => sLining != null ? sLining : (sLining = Plain("lining", new Color(0.035f, 0.035f, 0.04f), 0.1f));
+
         // It was a plain 0.30 red: almost black in the dock's shade, as that is only 7% of the light, and pale brown where a lamp shone on it, as it was too smooth (run 133).
         static Material Fleshy()
         {
@@ -94,6 +97,12 @@ namespace ShipCoop
         public void Hole(Func<PlayerBody> who, int bone, P3 start, P3 along, float radius, int wound = ShapePart.Never)
         {
             mWaiting.Enqueue(MakeChange(who, "a hole", null, shape => { var made = Wound.Hole(mKit.Body, shape, bone, start, along, radius); return made == null ? null : new[] { made }; }, wound, null));
+        }
+
+        // Two things have crushed somebody: the suit is broken where they met it (Crush.cs). wide: how long the longest tear is, in metres.
+        public void Broken(Func<PlayerBody> who, Met[] places, float wide)
+        {
+            mWaiting.Enqueue(MakeChange(who, "a broken suit", null, shape => { var made = Crush.Break(mKit.Body, shape, places, wide); return made == null ? null : new[] { made }; }, ShapePart.Never, null));
         }
 
         // A patch kit has closed these (PlayerBody.Opened): grey patches over the holes and a cap over a stump, on the suit. last: the kit's number. What isn't there on this PC, as with gore off, gets none.

@@ -29,13 +29,17 @@ namespace ShipCoop
             {
                 // The game's own death comes here without a cause, as nobody is told of it before the end of the frame (Noticing.Late). A hit by another player, or a death in Free Play, brings its own.
                 var hurt = death.Cause == HurtCause.Unknown ? Noticing.Past.Dying(Session.Now) : null; var cause = hurt == null ? death.Cause : hurt.Cause; var on = Suffering.WasOn(death.Player);
-                P3? hit = null; var way = new P3(); var speed = 0f; Joints stands = null; var body = Doing.MyBody();
+                P3? hit = null; var against = new P3(); var way = new P3(); var speed = 0f; Joints stands = null; var body = Doing.MyBody(); var crushed = hurt != null && hurt.Placed && hurt.Last == HurtCause.Crushed && body != null;
                 if (death.Pose != null)
                 {
                     stands = new Joints(Coop.Kit.Body); stands.Set(death.Pose); var back = Quaternion.Inverse(death.Facing);
-                    if (hurt != null && hurt.Placed && hurt.Last != HurtCause.Crushed && body != null) { hit = BodyMeshes.P(back * (body.transform.TransformPoint(Vectors.V(hurt.On)) - death.Place)); way = BodyMeshes.P(back * Vectors.V(hurt.Way)); speed = hurt.Strength; }
+                    P3 At(Vec on_) => BodyMeshes.P(back * (body.transform.TransformPoint(Vectors.V(on_)) - death.Place));
+                    if (hurt != null && hurt.Placed && body != null) { hit = At(hurt.On); way = BodyMeshes.P(back * Vectors.V(hurt.Way)); speed = hurt.Strength; }
+                    if (crushed) against = At(hurt.Against);
                 }
                 var fate = Fates.Of(cause, on, speed, hit, way, stands, body != null && Coop.Dead.ByReactor(body.position, Dials.Deaths.Gone));
+                if (crushed && stands != null) fate = Fates.Crushed(fate, Coop.Kit.Look.Shape, stands, hit.Value, against, way, hurt.Fast);
+                fate = Wire.Parse(Wire.Write(fate.Write), Fate.Read);   // as the others get it, or the suit would break in another way here
                 if (fate.Any) Coop.Log.LogInfo("Bodies: this death (" + cause + (on == Element.None ? "" : ", with " + on + " on them") + ") leaves a body that is " + fate);
                 return fate;
             }

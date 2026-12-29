@@ -121,6 +121,9 @@ namespace ShipCoop
         // when the last of it is gone, or a kit has closed the suit.
         static void Drifts(Rigidbody me) { if (sCanDrift && me.TryGetComponent<PlayerMotion>(out var motion)) Its.Drifts.Set(motion, 0); }
 
+        // For somebody who was crushed: nobody is told of a wound there, and no kit closes it. In every frame, at each place.
+        public static void Escapes(Gust jet, Vector3 place, Vector3 way, Vector3 moving) { if (!sFuse.Blown) Blow(jet, place, way.normalized, moving, false); }
+
         static float Any => (float)sAny.NextDouble() * 2 - 1;
 
         static void Blow(Gust gust, Vector3 place, Vector3 way, Vector3 moving, bool own)
@@ -142,7 +145,7 @@ namespace ShipCoop
         // Many small puffs in one go. Each flies straight on, as there is nothing to stop it, and gets wider and thinner. False as long as the smoke of the jets isn't loaded.
         static bool Make()
         {
-            var smoke = Coop.Gear == null ? null : Coop.Gear.Smoke; if (smoke == null) return false;
+            var smoke = Coop.Gear == null ? null : Suffering.Smoky(); if (smoke == null) return false;
             var holder = new GameObject("ShipCoop air") { hideFlags = HideFlags.DontSave }; UnityEngine.Object.DontDestroyOnLoad(holder);
             var all = holder.AddComponent<ParticleSystem>(); all.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = all.main; main.simulationSpace = ParticleSystemSimulationSpace.World; main.maxParticles = Most; main.playOnAwake = false; main.loop = true; main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;

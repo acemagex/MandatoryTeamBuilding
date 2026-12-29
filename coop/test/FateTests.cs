@@ -121,7 +121,7 @@ namespace ShipCoop
                 Fate said = Became(cause, on), back = FateBack(FateBytes(said)); Check(back.ToString() == said.ToString() && back.Broken == said.Broken, said + " came as " + back);
             }
             foreach (var cause in (HurtCause[])Enum.GetValues(typeof(HurtCause))) foreach (var on in (Element[])Enum.GetValues(typeof(Element))) { var fate = Became(cause, on); Check(fate.Coat == Coat.Frosted == fate.Stiff && !(fate.Stiff && fate.Broken != 0), "frost without the lock, or a joint that is loose in it: " + cause + " with " + on + ": " + fate); }
-            foreach (var bad in new[] { new byte[] { 3 }, new byte[] { 16 }, new byte[] { 33 }, new byte[] { 48 }, new byte[] { 64 }, new byte[] { 255 }, new byte[] { 8, 0, 0 }, new byte[] { 8, 1, 0 }, new byte[] { 8, 0, 8 }, new byte[] { 8, 2, 0, 1, 1 }, new byte[] { 8, 2, 0, 127, 0, 0 }, new byte[] { 8, 2, 0, 90, 90, 90 } })
+            foreach (var bad in new[] { new byte[] { 3 }, new byte[] { 16 }, new byte[] { 33 }, new byte[] { 48 }, new byte[] { 96 }, new byte[] { 255 }, new byte[] { 8, 0, 0 }, new byte[] { 8, 1, 0 }, new byte[] { 8, 0, 8 }, new byte[] { 8, 2, 0, 1, 1 }, new byte[] { 8, 2, 0, 127, 0, 0 }, new byte[] { 8, 2, 0, 90, 90, 90 } })
             {
                 var refused = false; try { Wire.Parse(bad, Fate.Read); } catch (InvalidDataException) { refused = true; } Check(refused, "taken: " + BitConverter.ToString(bad));
             }

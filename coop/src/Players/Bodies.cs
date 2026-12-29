@@ -36,6 +36,7 @@ namespace ShipCoop
         // For making it again (BodiesStay.cs): how it stood when it went limp, what their life had done to it up to this wound, and what was done to it since.
         internal BodyPose Stood; internal Vector3 Place; internal Quaternion Facing; internal List<Scar> Before = new List<Scar>(); internal int Wound = int.MaxValue; internal readonly List<Scar> Scars = new List<Scar>();
         internal bool Again;   // it was made again here
+        internal Met[] Crushed;                 // where two things met them, or null: air shoots out there for a while (SufferingDead.cs)
         internal bool Charred;                  // by its death, so it smokes. How each piece looks is LimpBody.Fate
         public DeadBody(int player, Remains remains, bool limb = false) { Player = player; Remains = remains; Limb = limb; }
     }
@@ -155,7 +156,7 @@ namespace ShipCoop
         {
             var fate = death.Fate; if (fate == null || !fate.Any) return; if (death.Pose == null) fate = new Fate(fate.Coat, gone: fate.Gone);
             var body = dead.Pieces[0]; if (fate.Gone) { mCoop.Wounds.Cuts.Then(() => Vanishes(dead, body)); return; }   // not before the holes that somebody is still at
-            dead.Charred = fate.Coat == Coat.Charred; Become(dead, body, fate, fate.Stiff ? death.Pose : null);
+            dead.Charred = fate.Coat == Coat.Charred; dead.Crushed = fate.Crushed; Become(dead, body, fate, fate.Stiff ? death.Pose : null);
         }
 
         // Every PC does it by itself, by what the death said. A limb that they had lost before lies elsewhere, and stays.
@@ -368,6 +369,7 @@ namespace ShipCoop
                 mUnsettled--; mDue.Remove(due);
                 foreach (var one in due.Pieces) if (Still(dead, one) != null) Try("what has become of a body", () => Becomes(dead, one, fate, stood));
             });
+            if (fate.Crushed != null) mCoop.Wounds.Cuts.Broken(() => Still(dead, piece), fate.Crushed, Dials.Deaths.CrushTears / 100);   // at every gore level
         }
 
         // What waits for its turn. Whatever comes off a piece until then gets the same: a splitsaw that kills somebody cuts them in two first, and both halves are charred.

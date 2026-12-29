@@ -29,7 +29,7 @@ namespace ShipCoop
         {
             sCoop = coop; sFolder = folder; sSay = say; sMe = BeamTest.Body(); sCopy = null; var from = sMe.position; var turned = sMe.rotation;
             var lamp = Lamp(); yield return Part(); var lit = InTheSun(); sSay("PICTURES: the bodies hang in the sun " + lit + ", and the lamp at the helmet is on " + lamp + Passed(lit || lamp));
-            yield return Charred(figures); yield return Frosted(figures); yield return Broken(figures); yield return Reactor(figures[2]); yield return Embers(figures[2]);
+            yield return Charred(figures); yield return Frosted(figures); yield return Broken(figures); yield return Crushed(figures); yield return Reactor(figures[2]); yield return Embers(figures[2]);
             if (sCopy != null) UnityEngine.Object.Destroy(sCopy);
             sMe.velocity = sMe.angularVelocity = Vector3.zero; sMe.position = from; sMe.rotation = turned; sMe.transform.SetPositionAndRotation(from, turned); yield return null;
         }
@@ -110,6 +110,24 @@ namespace ShipCoop
                 sSay("PICTURES, broken by a blow at the " + name + ": " + piece.Fate + ", each joint within " + soon.ToString("F0") + " degrees of where it bends it after 0.3 s, and within " + off.ToString("F0") + " after 1.5 s" + Passed(piece.Fate.Broken != 0 && soon < WoundTest.Near && off < WoundTest.Near)); Away(); yield return null; yield return null;
             }
         }
+
+        // Beside one who went limp: what two things leave of a suit. Once from the front and from behind, and once at the head and at a thigh, that one with the gore off: the suit is as broken there.
+        static IEnumerator Crushed(List<Avatar> figures)
+        {
+            var stands = new Joints(sCoop.Kit.Body); stands.Set(sCoop.Kit.Body.Standing); var level = Ends.Level; P3 chest = stands.At(Bones.Spine3), head = stands.At(Bones.Head), thigh = P3.Mix(stands.At(Bones.RightHip), stands.At(Bones.RightKnee), 0.5f);
+            try
+            {
+                foreach (var (name, one, other, way, view, gore) in new[] { ("chest", chest + P3.Ahead * 0.5f, chest - P3.Ahead * 0.6f, P3.Ahead * -1, 150f, Gore.Full), ("pack", chest + P3.Ahead * 0.5f, chest - P3.Ahead * 0.6f, P3.Ahead * -1, -30f, Gore.Full), ("head", head - P3.Right * 0.5f, thigh + P3.Right * 0.5f, P3.Right, 180f, Gore.Off) })
+                {
+                    Ends.Level = gore; yield return Lay(figures, at => Beside(at, view), Vector3.zero, (1, Gap / 2 - 0.3f), (2, -Gap / 2 - 0.3f)); if (!Lies("crushed")) yield break;
+                    var piece = sLaid[0].Pieces[0]; var fate = Fates.Crushed(Fate.Whole, sCoop.Kit.Look.Shape, stands, one, other, way, 5); var from = Time.time; sCoop.Dead.Become(sLaid[0], piece, fate);
+                    while (!Torn(piece) && Time.time < from + 4) yield return Hold(0.02f); var took = Time.time - from; yield return Hold(1); yield return Shot("lit-crushed-" + name);
+                    sSay("PICTURES, " + fate + ", with the gore " + gore + ": the suit is broken after " + took.ToString("F2") + " s, and the one beside it is whole" + Passed(fate.Crushed != null && fate.Crushed.Length == 2 && Torn(piece) && !Torn(sLaid[1].Pieces[0]))); Away(); yield return null; yield return null;
+                }
+            }
+            finally { Ends.Level = level; }
+        }
+        internal static bool Torn(LimpBody piece) => piece.Figure.Look.Shape.Parts.Any(p => p.Kind == SuitPart.Broken && p.Count > 0);
 
         // Turned by so many degrees from the eye, whatever perspective does: 90 is from the side.
         static Quaternion Beside(Vector3 at, float degrees) => Quaternion.LookRotation(Quaternion.AngleAxis(degrees, Vector3.up) * Vector3.ProjectOnPlane(sEyes - at, Vector3.up), Vector3.up);

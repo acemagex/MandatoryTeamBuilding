@@ -597,6 +597,8 @@ R14, B8, B10. The case is in brackets.
 | `deaths.breaks` | 4° per m/s | 0 to 15 | R, next | A blow bends a joint so far past what it can do, on top of 20° at 8.5 m/s |
 | `deaths.breaksMost` | 70° | 0 to 120 | R, next | and at most so far |
 | `deaths.breaksHold` | 40% | 0 to 100 | R, next | How strongly it stays there, next to the suit's own stiffness. 0: it dangles |
+| `deaths.crushTears` | 25 cm | 0 to 60 | R, next | The longest tear in a crushed suit. Plates crack around it. 0: the suit stays whole |
+| `deaths.crushAir` | 6 s | 0 to 30 | R | So long air shoots out of it |
 | `deaths.fire` | 3 s | 0 to 6 | R, next | How long it acts before it goes limp (D4) |
 | `deaths.current` | 2.5 s | 0 to 6 | R, next | (D5) |
 | `deaths.choke` | 4 s | 0 to 6 | R, next | (D7, D8) |
