@@ -80,26 +80,30 @@ namespace ShipCoop
 
         static void StateAfter()
         {
+            const double First = 0.2;   // seconds: whatever begins before that is of the first cramp
             float burns = Dials.Deaths.Burns, smokes = Dials.Deaths.Smokes, twitches = AfterDeath.Twitching; Func<Element, double, AfterDeath> died = (on, ago) => new AfterDeath(new PlayerState { Element = on, Visor = HelmetState.Cracked }, ago, 1);
             var fire = died(Element.Fire, 0.1); Check(fire.Shows(0) && fire.Shows(burns - 0.1) && !fire.Shows(burns + 0.1), "burns for " + burns + " s");
             Check(fire.Smoke(0) == 1 && fire.Smoke(burns) == 1 && fire.Smoke(smokes) == 0 && fire.Smoke(-1) == 0, "smoke at the start and at the end"); var thick = 1f;
             for (var t = 0.0; t < smokes + 5; t += 0.1) { var now = fire.Smoke(t); Check(now <= thick && now >= 0, "smoke gets thicker at " + t); thick = now; }
             Check(fire.Pulls.Count == 0, "a burnt one twitches");
 
-            // Cramps: each pull is short, within what the joint can do, and over before the same limb is pulled again. Three limbs at once in the beginning, and weaker towards the end.
-            var live = died(Element.Current, 0.1);
+            // Cramps: locked for a while, within what each joint can do, and loose before the same limb is pulled again. All of the body in the beginning, less and weaker towards the end, and to all sides.
+            var live = died(Element.Current, 0.1); float bends = 0, aside = 0;
             for (var seed = 1; seed <= 60; seed++)
             {
                 var its = new AfterDeath(new PlayerState { Element = Element.Current }, 0.1, seed).Pulls; var free = new double[Limbs.Count];
                 for (var i = 0; i < its.Count; i++)
                 {
-                    var p = its[i]; var bend = Limbs.Bends[p.Limb]; Check(p.From > 0 && p.Until <= twitches && p.Until - p.From > 0.05 && p.Until - p.From < 0.15 && (i == 0 || p.From >= its[i - 1].From), "pull " + i + " of " + seed + " from " + p.From + " to " + p.Until);
-                    Check(p.Bend > bend.Low && p.Bend < bend.High && Math.Abs(p.Bend) > 5, "limb " + p.Limb + " is bent by " + p.Bend); Check(p.From > free[p.Limb] + 0.04, "limb " + p.Limb + " is pulled again before it was let go, at " + p.From + " of " + seed); free[p.Limb] = p.Until;
+                    var p = its[i]; var can = Limbs.Bends[p.Limb]; Check(p.From > 0 && p.Until <= twitches && p.Until - p.From > 0.08 && p.Until - p.From < Dials.Deaths.Tense * 2 && (i == 0 || p.From >= its[i - 1].From), "pull " + i + " of " + seed + " from " + p.From + " to " + p.Until);
+                    Check(p.Bend.X > can.Low && p.Bend.X < can.High && Math.Abs(p.Bend.Y) < can.Side && Math.Abs(p.Bend.Z) < can.Twist && p.Bend.Length > 2, "limb " + p.Limb + " is bent by " + p.Bend); Check(p.From > free[p.Limb] + 0.03, "limb " + p.Limb + " is pulled again before it was let go, at " + p.From + " of " + seed); free[p.Limb] = p.Until;
+                    var off = 0f; for (var t = p.From; t < p.Until; t += 0.005) off = Math.Max(off, (p.At(t) - p.Bend).Length); Check(off <= Dials.Deaths.Trembles * 1.8f, "it trembles by " + off); bends += Math.Abs(p.Bend.X); aside += Math.Abs(p.Bend.Y) + Math.Abs(p.Bend.Z);
                 }
-                var soon = its.Where(p => p.From < 1).ToArray(); Check(soon.Select(p => p.Limb).Distinct().Count() >= 3 && soon.Count(p => p.From < 0.15) >= 3 && soon.Length >= 12, "too calm at first: " + soon.Length + " pulls of " + seed);
-                Check(its.Count - soon.Length >= 3 && its.Count - soon.Length <= 24, its.Count - soon.Length + " pulls after the first second of " + seed); Func<IEnumerable<AfterDeath.Pull>, float> arms = all => all.Where(p => p.Limb == Limbs.LeftForearm || p.Limb == Limbs.RightForearm).Select(p => -p.Bend).DefaultIfEmpty(0).Max();
-                Check(arms(its.Where(p => p.From > 3)) < 70 && arms(soon) < 106, "as hard at the end as at first, of " + seed);
+                var most = Enumerable.Range(0, 40).Max(k => Enumerable.Range(1, Limbs.Count - 1).Count(l => its.Any(p => p.Limb == l && p.From <= k * 0.025 && p.Until > k * 0.025))); Check(most == Limbs.Count - 1, "only " + most + " joints lock at first, of " + seed);
+                var locked = its.Where(p => p.From < First).ToArray(); Check(locked.Length == Limbs.Count - 1 && locked.All(p => p.Until - p.From > Dials.Deaths.Tense * 0.8 && p.Until - locked[0].Until < 0.05), "the first cramp of " + seed + " lets go one by one, or too soon");
+                Check(its.Any(p => p.From > twitches * 0.5) && its.Count < 60, its.Count + " pulls of " + seed); Func<IEnumerable<AfterDeath.Pull>, float> arms = all => all.Where(p => p.Limb == Limbs.LeftForearm || p.Limb == Limbs.RightForearm).Select(p => -p.Bend.X).DefaultIfEmpty(0).Max();
+                Check(arms(its.Where(p => p.From > twitches * 0.8)) < 85 && arms(locked) > 75, "as hard at the end as at first, of " + seed);
             }
+            Check(aside > bends * 0.35f, "it all goes up and down: " + aside + " to the side and about the limbs, and " + bends + " forwards and back");
             for (var i = 0; i < live.Pulls.Count; i++) { var p = live.Pulls[i]; Check(live.Pulled(p.Limb, (p.From + p.Until) / 2) == i && live.Pulled(p.Limb, p.Until + 0.01) < 0, "pull " + i + " isn't there while it lasts, or longer"); }
             Check(live.Pulled(Limbs.Head, 0) < 0 && Enumerable.Range(0, Limbs.Count).All(l => live.Pulled(l, twitches) < 0), "before it begins, and after its end"); Check(live.Shows(0.5) && !live.Shows(2) && live.Smoke(1) == 0, "sparks for a moment, and no smoke");
 

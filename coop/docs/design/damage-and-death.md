@@ -890,8 +890,8 @@ The host can switch a crew rule or turn a dial while somebody bleeds, dies or li
 - **A rule that is switched off counts for new hits only.** With "Friendly fire" or "Cutters kill in Free Play" off, an open wound goes on to its end: bleeding, kit, name and bill, and in Free Play the 15 s. Otherwise somebody there would be left without an arm for good, as kits do nothing.
 - **A clock keeps when it began,** and compares that with the dial. It never keeps an end that was worked out before. If the 15 s become 5 while somebody is at 8, they die at once.
 - **What a hole costs** is taken when it is made. A change counts for the next one. How fast a stump bleeds changes at once.
-- **How long a figure acts or stays stretched** is read when the host's `Killed` comes in, not when the death is shown. The host's messages come in order, so all PCs read the same.
-- **A body's stiffness is worked out from the state of each joint,** never just written: broken none, stretched by the air none yet, moved by another PC off, frozen none, as a second joint holds it. Otherwise turning it mends every broken neck.
+- **How long a figure acts** is read when the host's `Killed` comes in, not when the death is shown. The host's messages come in order, so all PCs read the same.
+- **A body's stiffness is worked out from the state of each joint,** never just written: broken none, moved by another PC off, frozen none, as a second joint holds it. Otherwise turning it mends every broken neck.
 - **Who had a part last, and who cut it,** is remembered for as long as the dial can go (60 s), not only for the 10 s\* that count now.
 
 ### Held, grappled and tethered
@@ -1273,7 +1273,7 @@ The owner saw pictures and films of the dead on 28 December 2026, and [decided h
 |---|---|---|
 | **Burnt** | Charred and limp, also beside a reactor, whose blast throws them. "A reactor leaves nothing within" is a rule of the host and 0, so nobody vanishes | Nothing. Torn limbs at 5 to 10 m from a reactor are a step of their own |
 | **Frozen** | Every joint is locked, for good. Frost never comes without that: whoever dies of lost pressure is as stiff | Nothing |
-| **By current** | Limp. The cramps are off | **Tense:** the joints of a limb lock together for a moment, back, shoulders and hips too, and tremble in all directions. **Loose:** they let go at once. Until now only forearms, shins and head were pulled, each about one line only, so everything jerked up and down |
+| **By current** | Cramps for 4 s, by turns. **Tense:** the joints of whole limbs lock together for about 0.6 s, the first time all of them: the back arches or curls, arms are drawn in before the chest, one side is stronger than the other, and all of it trembles in every direction. **Loose:** everything lets go at once. In between single limbs jerk. Four rules of the host: how long, how long one holds, how much it trembles, how far it bends | Off (`Suffering.Twitches`) until the owner has said yes to a film of it, as [the rule for animations](../animation-pipeline.md) asks |
 | **Broken** | One to three joints nearest to the blow lose their spring and bend further than a joint can, but not towards any side | The blow's direction decides where to |
 | **Crushed** | Limp, in their own shape. Nobody is pressed flat: that look is out of the code | The suit shows where it was broken |
 

@@ -68,7 +68,8 @@ namespace ShipCoop
             Suffering.Acted = BodyState.Nothing; Suffering.Twitches = false;
             foreach (var a in figures) UnityEngine.Object.Destroy(a.Root);
             yield return null;
-            var left = Ours<Transform>("ShipCoop Fire", "ShipCoop Current", "ShipCoop Cold", "ShipCoop smoke", "ShipCoop leak", "ShipCoop suffering", "ShipCoop visor").Length; say("SUFFERING: left behind " + left + Passed(left == 0));
+            yield return Steps.Seconds(0.5f);   // the mod lets go of what was on the last body in the frame after that has gone, and Unity takes it away at the end of it
+            var left = Ours<Transform>("ShipCoop Fire", "ShipCoop Current", "ShipCoop Cold", "ShipCoop smoke", "ShipCoop leak", "ShipCoop suffering", "ShipCoop visor"); say("SUFFERING: left behind " + left.Length + string.Concat(left.Select(l => ", " + l.name).Distinct()) + Passed(left.Length == 0));
         }
 
         // The view stays where it was. Once it had turned away for some seconds, and the smoke was then measured in a picture without a body.
@@ -107,7 +108,9 @@ namespace ShipCoop
             for (var until = Time.realtimeSinceStartup + 40; sFilmed < many && Time.realtimeSinceStartup < until; ) yield return null;
             say("SUFFERING: a film of " + sFilmed + " pictures, " + Rate + " a second, in which the body is pulled " + (Suffering.Twitched - twitched) + " times" + Passed(sFilmed == many && Suffering.Twitched - twitched >= 12));
             // How often it was pulled says nothing about what is seen. On 27 December that was 8 times, and nobody would have called it twitching: the quickest limb turned by about 6 degrees from one picture to the next.
-            say("SUFFERING: at most " + sQuickest.ToString("F0") + " degrees from one picture to the next, and more than " + Jerk + " in " + sJerks + " of them, " + sJerksSoon + " in the first second" + Passed(sQuickest >= 15 && sJerks >= 10 && sJerksSoon >= 5));
+            say("SUFFERING: at most " + sQuickest.ToString("F0") + " degrees from one picture to the next, and more than " + Jerk + " in " + sJerks + " of them, " + sJerksSoon + " in the first second" + Passed(sQuickest >= 15 && sJerks >= 8 && sJerksSoon >= 3));
+            // The owner, 2026-12-28: "all vertical jerks, nothing horizontal, no joints locking up as the body tenses".
+            var share = sAside / Mathf.Max(1, sBends + sAside) * 100; say("SUFFERING: cramped, with five joints or more bent and none of them moving by more than " + Still + " degrees, for up to " + sHolds + " pictures in a row, and " + share.ToString("F0") + "% of all turning goes to the side or about the limb" + Passed(sHolds >= 8 && share >= 30));
             sCoop.Dead.Remove(dead); yield return null; yield return null;
         }
 
@@ -151,25 +154,28 @@ namespace ShipCoop
         }
         static IEnumerator Wait(Func<bool> so, float most) { for (var end = Time.realtimeSinceStartup + most; !so() && Time.realtimeSinceStartup < end; ) yield return null; }
 
-        const float Jerk = 10; static float sQuickest; static int sJerks, sJerksSoon;   // degrees from one picture to the next, of the limb that turns most against the one it hangs on
+        const float Jerk = 10, Still = 14; static float sQuickest, sBends, sAside; static int sJerks, sJerksSoon, sHolds;   // degrees from one picture to the next, of the limb that turns most against the one it hangs on. Still: a locked joint trembles by up to 8
 
         // Only what is around this place, as it stands on the screen: whoever drifts off is seen to drift. body: whose limbs are measured meanwhile, or null.
+        // What a joint has turned by, taken apart: about the line from left to right, which is up and down for a body that stands, and all the rest.
+        static void Aside(Quaternion by, Vector3 across) { by.ToAngleAxis(out var angle, out var about); if (angle > 180) angle = 360 - angle; if (float.IsNaN(angle) || angle < 0.05f) return; var up = Mathf.Abs(Vector3.Dot(about.normalized, across.normalized)); sBends += angle * up; sAside += angle * Mathf.Sqrt(Mathf.Max(0, 1 - up * up)); }
+
         internal static IEnumerator Pictures(string name, Vector3 middle, int many, LimpBody body, int mostWide = 520, int mostHigh = 720)
         {
-            var bent = new Quaternion[Limbs.Count]; sQuickest = 0; sJerks = sJerksSoon = 0; var at = LynxCameraController.MainCamera.WorldToScreenPoint(middle); int wide = Mathf.Min(mostWide, Screen.width), high = Mathf.Min(mostHigh, Screen.height); var picture = new Texture2D(wide, high, TextureFormat.RGB24, false);
+            var bent = new Quaternion[Limbs.Count]; var stood = new Quaternion[Limbs.Count]; var holds = 0; sQuickest = sBends = sAside = 0; sJerks = sJerksSoon = sHolds = 0; var at = LynxCameraController.MainCamera.WorldToScreenPoint(middle); int wide = Mathf.Min(mostWide, Screen.width), high = Mathf.Min(mostHigh, Screen.height); var picture = new Texture2D(wide, high, TextureFormat.RGB24, false);
             var from = new Rect(Mathf.Clamp(at.x - wide / 2, 0, Screen.width - wide), Mathf.Clamp(at.y - high / 2, 0, Screen.height - high), wide, high);
             try
             {
                 Time.captureFramerate = Rate;
                 while (sFilmed < many)
                 {
-                    yield return new WaitForEndOfFrame(); picture.ReadPixels(from, 0, 0, false); File.WriteAllBytes(Path.Combine(sFolder, "bodies-suffering-" + name + "-" + sFilmed.ToString("000") + ".png"), picture.EncodeToPNG()); var most = 0f;
+                    yield return new WaitForEndOfFrame(); picture.ReadPixels(from, 0, 0, false); File.WriteAllBytes(Path.Combine(sFolder, "bodies-suffering-" + name + "-" + sFilmed.ToString("000") + ".png"), picture.EncodeToPNG()); var most = 0f; var away = 0;
                     for (var i = 1; body != null && i < Limbs.Count; i++)
                     {
                         Rigidbody limb = body.Limb(i), on = body.Limb(Limbs.Up[i]); if (limb == null || on == null) continue;
-                        var now = Quaternion.Inverse(on.rotation) * limb.rotation; if (sFilmed > 0) most = Mathf.Max(most, Quaternion.Angle(bent[i], now)); bent[i] = now;
+                        var now = Quaternion.Inverse(on.rotation) * limb.rotation; if (sFilmed == 0) stood[i] = now; else if (body.Joint(i) != null) { most = Mathf.Max(most, Quaternion.Angle(bent[i], now)); Aside(Quaternion.Inverse(bent[i]) * now, body.Joint(i).axis); if (Quaternion.Angle(stood[i], now) > 15) away++; } bent[i] = now;
                     }
-                    sQuickest = Mathf.Max(sQuickest, most); if (most > Jerk) { sJerks++; if (sFilmed <= Rate) sJerksSoon++; } sFilmed++;
+                    sQuickest = Mathf.Max(sQuickest, most); if (most > Jerk) { sJerks++; if (sFilmed <= Rate) sJerksSoon++; } holds = away >= 5 && most <= Still ? holds + 1 : 0; sHolds = Mathf.Max(sHolds, holds); sFilmed++;
                 }
             }
             finally { Time.captureFramerate = 0; UnityEngine.Object.Destroy(picture); }

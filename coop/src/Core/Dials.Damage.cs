@@ -31,6 +31,10 @@ namespace ShipCoop
             public static readonly Dial Scrap = Dial.Rule("A body in the furnace is worth", 5, 0, 1000, "$", "For the whole team together, once more than half of it is in there. Nothing in Free Play.").By(1);
             public static readonly Dial Burns = Dial.Look("The dead burn on", 5, 0, 30, "s", "Whoever was on fire when they died.");
             public static readonly Dial Smokes = Dial.Look("The dead smoke", 20, 0, 120, "s", "The same ones, and whoever a blast has killed, from their death on.");
+            public static readonly Dial Cramps = Dial.Rule("Cramps last", 4, 0, 15, "s", "Of whoever died from current. 0: they are limp at once.");
+            public static readonly Dial Tense = Dial.Rule("A cramp holds", 0.6f, 0.1f, 2, "s", "So long the joints lock before they let go. The first one a third longer, the last ones shorter.");
+            public static readonly Dial Trembles = Dial.Rule("A cramp trembles by", 5, 0, 20, "\u00b0", "To all sides, while the joints are locked. About half of it can be seen.");
+            public static readonly Dial Pulls = Dial.Rule("A cramp bends", 100, 0, 150, "%", "How far it pulls arms, legs, back and neck.");
             public static readonly Dial Gone = Dial.Rule("A reactor leaves nothing within", 0, 0, 10, "m", "Of whoever dies of its blast: only soot and a few burning bits of suit. 0: a burnt body is always left.");
         }
 

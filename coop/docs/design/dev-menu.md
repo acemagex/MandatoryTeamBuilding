@@ -589,8 +589,11 @@ R14, B8, B10. The case is in brackets.
 | `deaths.reactorGone` | 0 m | 0 to 10 | R | So near to the reactor nothing is left (D11). 0: a burnt body always is |
 | `deaths.reactorBits` | 6 | 0 to 30 | L | burning bits of suit |
 | `deaths.reactorTear` | 6 | 0 to 10 ! | R | From there to 10 m, limbs torn off at most. At least 4 in the design |
-| `deaths.joints` | 3 | 0 to 10 ! | R, next | Broken joints at most, and at least one (D12, D13) |
-| `deaths.stretched` | 2 s | 0 to 10 | R, next | Arms and legs stay straight in the pull of air (D12) |
+| `deaths.cramps` | 4 s | 0 to 15 | R | Whoever died from current cramps for so long ([how](damage-and-death.md#17-how-the-dead-look)). 0: limp at once |
+| `deaths.tense` | 0.6 s | 0.1 to 2 | R, next | So long the joints lock before they let go |
+| `deaths.trembles` | 5° | 0 to 20 | R | How much they tremble meanwhile, to all sides |
+| `deaths.pulls` | 100% | 0 to 150 | R, next | How far a cramp bends arms, legs, back and neck |
+| `deaths.joints` | 3 | 0 to 10 ! | R, next | Broken joints at most, and at least one (D13) |
 | `deaths.fire` | 3 s | 0 to 6 | R, next | How long it acts before it goes limp (D4) |
 | `deaths.current` | 2.5 s | 0 to 6 | R, next | (D5) |
 | `deaths.choke` | 4 s | 0 to 6 | R, next | (D7, D8) |
