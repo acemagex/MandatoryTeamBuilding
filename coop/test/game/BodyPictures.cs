@@ -173,7 +173,7 @@ namespace ShipCoop
             OurBlood.Embers(OurBlood.Glows);
             // "soot True" was a PASS on 28 December, and nothing of it could be seen. So: how much of the picture it changes, as with the smoke.
             SufferingTest.sShare = -1; sCoop.StartCoroutine(SufferingTest.Compare(SufferingTest.Ours<ParticleSystem>("mist").Select(p => (Renderer)p.GetComponent<ParticleSystemRenderer>()).ToArray()));
-            for (var end = Time.realtimeSinceStartup + 10; SufferingTest.sShare < 0 && Time.realtimeSinceStartup < end; ) yield return null;
+            for (var end = Time.realtimeSinceStartup + 10; SufferingTest.sShare < 0 && Time.realtimeSinceStartup < end; ) { BeamTest.Aim(sMe, sEyes, sPlace); yield return null; }
             sSay("PICTURES, the soot: it changes " + SufferingTest.sShare.ToString("F1") + "% of the picture, while " + SufferingTest.sMoves.ToString("F1") + "% changes by itself" + Passed(SufferingTest.sShare > 2 && SufferingTest.sShare > SufferingTest.sMoves * 2));
             sCoop.Dead.Remove(dead); yield return null;
         }

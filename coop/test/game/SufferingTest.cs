@@ -36,6 +36,7 @@ namespace ShipCoop
             yield return Steps.Seconds(1.5f); say("SUFFERING: nothing is in this player's hand: " + hands.IsNothingEquipped + Passed(hands.IsNothingEquipped));
             var middle = Eyes.position + Eyes.forward * 2.8f; var facing = Quaternion.LookRotation(-Eyes.forward, Eyes.up);
             for (var i = 0; i < 4; i++) { figures[i].Root.SetActive(true); figures[i].Root.transform.SetPositionAndRotation(middle + Eyes.right * ((i - 1.5f) * 1.05f) + Eyes.up * 0.5f, facing); }
+            var held = sCoop.StartCoroutine(Held(BeamTest.Body(), Eyes.position, middle));
 
             // The effects are loaded when somebody first needs them, so the first look comes after a while.
             yield return Stand(figures, 5, Fire, Current, Cold, Leaks); yield return Shot("fire-current-cold-leak");
@@ -62,13 +63,16 @@ namespace ShipCoop
             yield return Stand(figures, 3, Fire, Fire, Fire, Fire); yield return Shot("four-on-fire"); var burning = sSlowest;
             yield return Stand(figures, 5, Dead, Dead, Dead, Dead); yield return Stand(figures, 2, Dead, Dead, Dead, Dead);
             say("SUFFERING: the longest frame with four on fire " + burning.ToString("F0") + " ms, without " + sSlowest.ToString("F0") + "; nothing goes on after death" + Passed(!Enumerable.Range(0, 4).Any(Suffering.HasEffect)));
-            yield return Die(figures, say); figures[0].Root.SetActive(false); yield return Film(figures[1], say); foreach (var a in figures) a.Root.SetActive(false); yield return BodyPictures.Run(coop, folder, figures, say); hands.TryEquipAfterGrab(); foreach (var a in figures) a.Root.SetActive(false); yield return Own(say);
+            yield return Die(figures, say); figures[0].Root.SetActive(false); yield return Film(figures[1], say); foreach (var a in figures) a.Root.SetActive(false); sCoop.StopCoroutine(held); yield return BodyPictures.Run(coop, folder, figures, say); hands.TryEquipAfterGrab(); foreach (var a in figures) a.Root.SetActive(false); yield return Own(say);
             for (var i = 0; i < 4; i++) Suffering.Hide(i);
             Suffering.Acted = BodyState.Nothing; Suffering.Twitches = false;
             foreach (var a in figures) UnityEngine.Object.Destroy(a.Root);
             yield return null;
             var left = Ours<Transform>("ShipCoop Fire", "ShipCoop Current", "ShipCoop Cold", "ShipCoop smoke", "ShipCoop leak", "ShipCoop suffering", "ShipCoop visor").Length; say("SUFFERING: left behind " + left + Passed(left == 0));
         }
+
+        // The view stays where it was. Once it had turned away for some seconds, and the smoke was then measured in a picture without a body.
+        static IEnumerator Held(Rigidbody me, Vector3 eyes, Vector3 at) { while (me != null) { BeamTest.Aim(me, eyes, at); yield return null; } }
 
         // What the mod has made, by name. FindObjectsOfType leaves out whatever is marked as not to be saved, and that is nearly all of it: a test that asked it would never find anything left behind.
         internal static T[] Ours<T>(params string[] names) where T : Component => Resources.FindObjectsOfTypeAll<T>().Where(o => names.Contains(o.name)).ToArray();
@@ -179,9 +183,9 @@ namespace ShipCoop
             var smoke = Ours<ParticleSystem>("ShipCoop smoke"); var puffs = smoke.Sum(s => s.particleCount); var drawn = smoke.Select(s => (Renderer)s.GetComponent<ParticleSystemRenderer>()).ToArray();
             var looks = new float[5]; var still = new float[looks.Length];
             for (var i = 0; i < looks.Length; i++) { sShare = -1; sCoop.StartCoroutine(Compare(drawn)); for (var end = Time.realtimeSinceStartup + 10; sShare < 0 && Time.realtimeSinceStartup < end; ) yield return null; looks[i] = sShare; still[i] = sMoves; }
-            var all = string.Join(" ", looks.Select(l => l.ToString("F1"))); Array.Sort(looks); Array.Sort(still); float share = looks[looks.Length / 2], moves = still[still.Length / 2];
+            var seen = smoke.Count(s => { var on = LynxCameraController.MainCamera.WorldToViewportPoint(s.transform.position); return on.z > 0 && on.x > 0 && on.x < 1 && on.y > 0 && on.y < 1; }); var all = string.Join(" ", looks.Select(l => l.ToString("F1"))); Array.Sort(looks); Array.Sort(still); float share = looks[looks.Length / 2], moves = still[still.Length / 2];
             var made = drawn.Select(r => r.sharedMaterial).FirstOrDefault(m => m != null); Func<string, string> number = name => name + " " + (made.HasProperty(name) ? made.GetFloat(name).ToString("F0") : "isn't there");
-            say("SUFFERING: the smoke: " + puffs + " puffs, which change " + share.ToString("F1") + "% of the picture (" + all + "), while " + moves.ToString("F1") + "% changes by itself" + (made == null ? "" : "; made of " + made.shader.name + ", " + string.Join(", ", new[] { "_BlendMode", "_SrcBlend", "_DstBlend" }.Select(number)) + ", " +
+            say("SUFFERING: the smoke: " + puffs + " puffs from " + smoke.Length + " places, " + seen + " of them in the view, which change " + share.ToString("F1") + "% of the picture (" + all + "), while " + moves.ToString("F1") + "% changes by itself" + (made == null ? "" : "; made of " + made.shader.name + ", " + string.Join(", ", new[] { "_BlendMode", "_SrcBlend", "_DstBlend" }.Select(number)) + ", " +
                 string.Join(" ", made.shaderKeywords)) + Passed(puffs >= 8 && share > 1 && share > moves * 2));
         }
 
