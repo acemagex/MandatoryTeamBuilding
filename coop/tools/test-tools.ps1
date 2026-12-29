@@ -99,7 +99,7 @@ try {
     }
     Push-Location $clean
     if ($SlotTool -ne $SlotToolHere) { Edit-File 'tools\quiet-pc.ps1' '$SlotToolHere = "$env:APPDATA\PrismLauncher\instances\Faetouched\tools\headless-test.js"' "`$SlotToolHere = '$SlotTool'" }   # for the builds in the cases
-    try { Invoke-Git init -q -b main; Invoke-Git add -A; Invoke-Git commit -q -m clean } finally { Pop-Location }
+    try { Invoke-Git init -q -b main $copy; Invoke-Git add -A; Invoke-Git commit -q -m clean } finally { Pop-Location }
 
     $quick = '..\tools\check.ps1 -Quick'
     $version = [regex]::Match([IO.File]::ReadAllText("$root\src\Plugin.cs"), 'const string Version = "([^"]+)"').Groups[1].Value
