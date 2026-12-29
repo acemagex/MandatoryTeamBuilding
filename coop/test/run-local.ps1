@@ -184,6 +184,7 @@ try {
         [IO.File]::WriteAllText($settings, $(if ($skip.IsMatch($text)) { $skip.Replace($text, 'SkipIntro = true') } else { "$text`r`n[Game]`r`nSkipIntro = true`r`n" }))
     }
     if ($Without) { Set-Aside $Game $Without }
+    if (-not $Builder -and (Test-Path -LiteralPath (Join-Path $Game $canBeOff.ShipBuilder))) { Set-Aside $Game ShipBuilder }
     # The tests are in a DLL of their own, which players don't have and the mod only loads when there is a plan (src\TestRun.cs). So it has to be
     # there before the plan is. -Role close has no plan, and is the one run with exactly what a player gets.
     # Both come last, and in here: a plan that is left behind makes a test of the player's next start, so nothing may break off in between.

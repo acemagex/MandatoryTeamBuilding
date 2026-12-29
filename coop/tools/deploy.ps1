@@ -4,7 +4,7 @@
 #                               -InGap: only while the modpack's side keeps it free for us. -NeedMinutes 8: and that long
 #   tools\deploy.ps1 status     what is installed, and what restore would put back
 #   tools\deploy.ps1 install    puts this folder's ShipCoop.dll (or -Dll <file>) into the game, and keeps the one there
-#   tools\deploy.ps1 restore    puts the kept one back
+#   tools\deploy.ps1 restore    puts the kept one back, and what a run that was cut off had taken out of the game's folder
 #
 # Installing several times in a row keeps the first DLL, the one from before you began. Another worktree can't install
 # until that has been put back. Nothing is changed while the game runs, and every copy is compared by its SHA-256.
@@ -88,6 +88,7 @@ try {
     }
     if ($Command -eq 'restore') {
         Assert-GameClosed
+        . "$root\test\aside.ps1"; Restore-Aside $Game   # what a run had taken out when the PC went down
         if (-not $state) { throw 'Nothing to restore: no session has installed a build' }
         if ($state.previous -and (Get-Hash $kept) -ne $state.previous) { throw "$kept is missing or damaged, so nothing was changed. The mod's last release is in play\" }
         $now = Get-Hash $installed
