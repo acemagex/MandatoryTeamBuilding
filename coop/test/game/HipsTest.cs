@@ -26,12 +26,12 @@ namespace ShipCoop
             {
                 foreach (var mend in new[] { false, true })
                 {
-                    Hips.RollsOn = mend ? mended : float.MaxValue; me.velocity = me.angularVelocity = Vector3.zero; me.rotation = stood; me.transform.rotation = stood;
+                    Hips.RollsOn = mend ? mended : float.MaxValue; me.velocity = me.angularVelocity = Vector3.zero; me.rotation = stood; me.transform.rotation = stood; yield return Steps.Seconds(0.2f);   // the camera turns back only after this frame
                     var last = eyes.rotation; float turned = 0, time = -1, most = 0, mostOther = 0;
                     while (time < Held + After)
                     {
                         yield return null; time += Time.deltaTime; sHeld = time > 0 && time < Held; if (coop.Own.Body != own) { say("HIPS: the own body went away. RESULT FAIL"); yield break; }
-                        var view = eyes.rotation; turned += Mathf.DeltaAngle(0, (Quaternion.Inverse(last) * view).eulerAngles.z); last = view;
+                        var view = eyes.rotation; if (time > 0) turned += Mathf.DeltaAngle(0, (Quaternion.Inverse(last) * view).eulerAngles.z); last = view;
                         other.Root.SetActive(true); other.Root.transform.SetPositionAndRotation(place, view);
                         other.Move(new Pose { X = place.x, Y = place.y, Z = place.z, Qx = view.x, Qy = view.y, Qz = view.z, Qw = view.w, Tool = Tool.None, Push = Doing.Push(), Time = Time.time }, Time.time, null, 0);
                         if (time > 0) { most = Mathf.Max(most, Off(own)); mostOther = Mathf.Max(mostOther, Off(other.Body)); }
@@ -41,6 +41,7 @@ namespace ShipCoop
                 }
             }
             finally { sHeld = false; Hips.RollsOn = mended; me.velocity = me.angularVelocity = Vector3.zero; me.rotation = stood; me.transform.rotation = stood; }
+            yield return Steps.Seconds(0.5f);   // whoever comes next places their figures by the camera
         }
     }
 }
