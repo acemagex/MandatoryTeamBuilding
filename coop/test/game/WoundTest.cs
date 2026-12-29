@@ -76,6 +76,7 @@ namespace ShipCoop
             for (var end = Time.realtimeSinceStartup + 60; coop.Own.Body == null && Time.realtimeSinceStartup < end; ) yield return null;
             say("WOUNDS: own body there " + (coop.Own.Body != null) + ", gore " + level + Passed(coop.Own.Body != null)); if (coop.Own.Body == null) yield break;
             coop.GoreLevel.Value = Gore.Full; Wounds.Told += sTold.Add; Wounds.Closed += (player, number) => sClosed.Add(number);
+            var place = Eyes.position; var looks = Eyes.rotation;   // where the run begins there is free space ahead
             yield return BodyTest.Dressed(coop, sFigures, say);
             foreach (var a in sFigures) a.Hide(); yield return HipsTest.Run(coop, Figure(0, Eyes.position + Eyes.forward * 3, Eyes.rotation), sMe, say);   // has nothing to do with wounds: it only needs a player alone in a bay and a figure, for 18 s
             yield return Standing();
@@ -86,7 +87,8 @@ namespace ShipCoop
             yield return Dead();
             yield return ByOneCall();
             // Has nothing to do with wounds: it only needs four figures, for 40 s.
-            foreach (var a in sFigures) a.Hide(); var ahead = Eyes.position + Eyes.forward * 3.4f + Eyes.up * 0.6f; var faces = Quaternion.LookRotation(-Eyes.forward, Eyes.up) * Quaternion.Euler(0, 25, 0); yield return MovesTest.Run(coop, Enumerable.Range(0, 4).Select(i => Figure(i, ahead, faces)).ToArray(), ahead, Eyes.right, faces, folder, say);
+            foreach (var a in sFigures) a.Hide(); yield return MovesTest.Ready(BeamTest.Body(), place, looks);
+            var ahead = Eyes.position + Eyes.forward * 3 + Eyes.right * 0.4f + Eyes.up * 0.6f; var faces = Quaternion.LookRotation(-Eyes.forward, Eyes.up) * Quaternion.Euler(0, 25, 0); yield return MovesTest.Run(coop, Enumerable.Range(0, 4).Select(i => Figure(i, ahead, faces)).ToArray(), ahead, Eyes.right, faces, folder, say);
             coop.GoreLevel.Value = level; foreach (var a in sFigures) UnityEngine.Object.Destroy(a.Root); sFigures.Clear();
         }
 

@@ -5,6 +5,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using BBI.Unity.Game;
 using UnityEngine;
 
 namespace ShipCoop
@@ -36,6 +37,17 @@ namespace ShipCoop
             }
             foreach (var a in figures) a.Hide();
             say("MOVES, each once: " + string.Join("; ", said) + ". " + (wrong.Count == 0 ? "Nothing went wrong" : "WRONG: " + string.Join("; ", wrong)) + ". RESULT " + (wrong.Count == 0 && said.Count == sAll.Length ? "PASS" : "FAIL"));
+        }
+
+        // The player back at that place with that view, and nothing in the hand: after a death they are in front of a hatch, and the tool hides the fourth figure.
+        public static IEnumerator Ready(Rigidbody me, Vector3 at, Quaternion view)
+        {
+            var hands = UnityEngine.Object.FindObjectOfType<EquipmentController>(); for (var end = Time.time + 3; !hands.IsNothingEquipped && !hands.TryUnequipFromGrab() && Time.time < end; ) yield return null;
+            for (var end = Time.time + 1.5f; Time.time < end; )   // the camera follows in the same frame, but only after this
+            {
+                var eyes = LynxCameraController.MainCameraTransform; me.velocity = me.angularVelocity = Vector3.zero;
+                me.transform.rotation = view * Quaternion.Inverse(eyes.rotation) * me.rotation; me.transform.position += at - eyes.position; yield return null;
+            }
         }
 
         static IEnumerator Goes(Coop coop, Avatar a, Vector3 at, Quaternion view, IEnumerable<One> moves, List<string> said, List<string> wrong)
