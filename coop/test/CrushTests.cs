@@ -15,6 +15,7 @@ namespace ShipCoop
             Test("a plate cracks into pieces that sit crooked, and nothing else goes", CrushPlate);
             Test("cloth is torn open, with lining behind it", CrushCloth);
             Test("the same place breaks the same way on every PC", CrushSame);
+            Test("a fate that is said again is the same to the last byte, and what follows it stays", CrushAgain);
             Test("a limb that is gone doesn't break, and the rest does", CrushGone);
             Test("a broken suit can be cut in two", CrushCut);
             Test("somebody between two things: both places, and the limb that was met", CrushFate);
@@ -93,6 +94,18 @@ namespace ShipCoop
             foreach (var half in two) { AddsUp(half.Shape.Skin, "a half"); Check(half.Shape.At.All(p => p.Length < 9), "its points"); }
         }
 
+        // The bytes of a place throw the dice for its cracks. The dead are said again to whoever comes later, and written beside the save.
+        static void CrushAgain()
+        {
+            var dice = new Random(5); float Any(float most) => (float)(dice.NextDouble() * 2 - 1) * most; P3 Turn(float most) => new P3(Any(most), Any(most), Any(most));
+            for (var n = 0; n < 2000; n++)
+            {
+                var gives = new P3[Limbs.Count]; for (var i = 1; i < gives.Length; i++) gives[i] = Turn(100); Met Place() => new Met { Bone = dice.Next(Bones.Count), At = Turn(0.4f), Way = Turn(1).Unit };
+                var fate = new Fate(broken: dice.Next(2) == 0 ? 0 : (1 + dice.Next(999)) * 2 & Fates.AllJoints, gives: gives, crushed: new[] { Place(), Place() }); var once = FateBack(FateBytes(fate));
+                var both = Wire.Write(w => { once.Write(w); w.Write(1234567); }); Check(both.Take(both.Length - 4).SequenceEqual(FateBytes(fate)), "said again it is another one: " + BitConverter.ToString(FateBytes(fate)) + " and " + BitConverter.ToString(both));
+                Check(Wire.Parse(both, r => { var it = Fate.Read(r); return r.ReadInt32() == 1234567 && it.ToString() == fate.ToString(); }), "it took more or less than its own bytes: " + fate);
+            }
+        }
         static void CrushFate()
         {
             var stand = FateStand(); var knee = stand.At(Bones.LeftKnee); var fate = Fates.Crushed(Fate.Whole, Doll(), stand, knee + P3.Ahead * 0.5f, stand.At(Bones.Spine2) - P3.Ahead * 0.6f, P3.Ahead * -1, 5);

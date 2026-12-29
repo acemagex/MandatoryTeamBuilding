@@ -149,7 +149,7 @@ namespace ShipCoop
         static bool Stands(DeadBody dead, Met met, out Vector3 place, out Vector3 way, out Vector3 moving)
         {
             place = way = moving = Vector3.zero; var piece = Coop.Dead.With(dead, met.Bone, met.At); var on = piece?.Figure.Bone(met.Bone); if (on == null) return false;
-            place = on.position + on.rotation * BodyMeshes.V(met.At); way = on.rotation * -BodyMeshes.V(met.Way); var limb = piece.Limb(piece.Plan.Limb[met.Bone]); if (limb != null) moving = limb.GetPointVelocity(place); return true;
+            place = on.position + on.rotation * BodyMeshes.V(met.At); way = on.rotation * -BodyMeshes.V(met.Way.Unit); var limb = piece.Limb(piece.Plan.Limb[met.Bone]); if (limb != null) moving = limb.GetPointVelocity(place); return true;
         }
 
         // The moment in which somebody was crushed: bits of the suit, and of the helmet if that was met. Blood, which goes to all sides between the two things, only as the gore level has it.

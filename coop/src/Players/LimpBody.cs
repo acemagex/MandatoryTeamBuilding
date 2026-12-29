@@ -319,10 +319,13 @@ namespace ShipCoop
             }
         }
 
+        // The blow has bent its broken joints. From here on they only hang around that.
+        void Snapped() { mSnaps = 0; for (var i = 1; i < Limbs.Count; i++) if (mJoints[i] != null && Limbs.Has(Fate.Broken, i)) mJoints[i].slerpDrive = Spring(i); }
+
         // Every second physics step: whether it calms down. A body at rest costs next to nothing.
         public void Look(double now, bool held)
         {
-            if (mSnaps > 0 && Time.timeAsDouble >= mSnaps) { mSnaps = 0; for (var i = 1; i < Limbs.Count; i++) if (mJoints[i] != null && Limbs.Has(Fate.Broken, i)) mJoints[i].slerpDrive = Spring(i); }
+            if (mSnaps > 0 && Time.timeAsDouble >= mSnaps) Snapped();
             if (mTuned != Dials.Number) Tuned();
             var sum = Vector3.zero; float mass = 0, fastest = 0, turns = 0;
             for (var i = 0; i < Limbs.Count; i++) if (mLimbs[i] != null) { var speed = mLimbs[i].velocity; sum += speed * Plan.Mass[i]; mass += Plan.Mass[i]; fastest = Mathf.Max(fastest, speed.magnitude); turns = Mathf.Max(turns, mLimbs[i].angularVelocity.magnitude); }
@@ -359,7 +362,7 @@ namespace ShipCoop
                 var limb = mLimbs[i]; if (limb == null) continue; var to = at[k++]; var turn = Vectors.Q(to.Turn); var place = Vectors.V(to.At) - turn * BodyMeshes.V(Plan.Middle[i]);
                 Carries(i).SetPositionAndRotation(place, turn); limb.position = place; limb.rotation = turn; limb.velocity = Vectors.V(to.Speed); limb.angularVelocity = Vectors.V(to.Spin);   // both, as in Joints
             }
-            Relock();
+            Relock(); if (mSnaps > 0) Snapped();   // it lies as it should already, and one that still drifts would get a kick
             if (rests) foreach (var limb in mLimbs) if (limb != null) { limb.velocity = limb.angularVelocity = Vector3.zero; limb.Sleep(); }
         }
 

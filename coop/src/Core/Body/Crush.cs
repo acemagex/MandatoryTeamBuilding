@@ -7,7 +7,7 @@ using System.Linq;
 
 namespace ShipCoop
 {
-    // Where one of the two things met the body, as the bone there sees it, and which way it pressed, one long.
+    // Where one of the two things met the body, as the bone there sees it, and which way it pressed, about one long.
     public struct Met
     {
         public int Bone; public P3 At, Way;
@@ -23,7 +23,7 @@ namespace ShipCoop
         {
             var met = new Met { Bone = r.ReadByte(), At = new P3(r.ReadInt16() / Fine, r.ReadInt16() / Fine, r.ReadInt16() / Fine), Way = new P3(r.ReadSByte() / Ways, r.ReadSByte() / Ways, r.ReadSByte() / Ways) };
             if (met.Bone >= Bones.Count || met.At.Length > Far * 2 || !(met.Way.Length > 0.5f && met.Way.Length < 1.5f)) throw new InvalidDataException("Bad place");
-            met.Way = met.Way.Unit; return met;
+            return met;   // its way isn't made one long: said once more it has to be the same bytes, as they throw the dice
         }
         const float Far = 2;   // metres from the bone
 
