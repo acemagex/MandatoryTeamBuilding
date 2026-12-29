@@ -197,17 +197,21 @@ namespace ShipCoop
 
         // ---- What becomes of somebody by how they died (LimpBody.Become): each of them in one picture with one who only went limp
 
+        // How far the broken joints of a body are from where the blow bends them, in degrees, and how near is near enough: what is broken hangs only loosely around that.
+        internal const float Near = 30;
+        internal static float Missed(LimpBody piece, Skeleton body) { var now = new Joints(body); now.Set(piece.Pose(out _, out _)); return Enumerable.Range(1, Limbs.Count - 1).Where(i => Limbs.Has(piece.Fate.Broken, i) && piece.Joint(i) != null).Select(i => (Limbs.Bent(now, i) - piece.Fate.Gives(i)).Length).DefaultIfEmpty(0).Max(); }
+
         static IEnumerator ByCause()
         {
             var body = sCoop.Kit.Body; Vector3 from = Eyes.position, up = Eyes.up, right = Eyes.right, way = Eyes.forward; var facing = Quaternion.LookRotation(-way, up); var place = from + way * 2.4f + up * 0.6f; sAfter.Clear(); sLongest = 0; var block = new MaterialPropertyBlock();
             var beside = place - right * 0.35f;   // the pair stands a little to the left, or the tool in the hand hides one of them
             bool Ice(Renderer r) { r.GetPropertyBlock(block); return r.sharedMaterial.HasProperty(Coats.Freezes) && Mathf.Abs(block.GetFloat(Coats.Freezes) - Coats.Frozen) < 0.001f; }   // as the game shows a part that is frozen through
-            // A knee and an elbow bent the wrong way, which only a broken joint can do; and somebody who drew arms and legs in.
-            var wrong = new Joints(body); wrong.Set(body.Standing); wrong.Turn(Bones.LeftKnee, Q4.About(P3.Right, -50)); wrong.Turn(Bones.RightElbow, Q4.About(P3.Right, 55));
+            // A knee that was hit from the front at 15 m/s; and somebody who drew arms and legs in.
+            var stands = new Joints(body); stands.Set(body.Standing); var knock = Fates.Of(HurtCause.Impact, Element.None, 15, stands.At(Bones.LeftKnee), P3.Ahead * -1, stands);
             var drawn = new Joints(body); drawn.Set(body.Standing); foreach (var (bone, turn) in new[] { (Bones.LeftShoulder, -70), (Bones.RightShoulder, -50), (Bones.LeftElbow, -70), (Bones.RightElbow, -80), (Bones.LeftHip, -50), (Bones.LeftKnee, 70) }) drawn.Turn(bone, Q4.About(P3.Right, turn));
             foreach (var (name, fate, pose) in new[]
             {
-                ("charred", new Fate(Coat.Charred), null), ("broken", new Fate(broken: 1 << Limbs.LeftShin | 1 << Limbs.RightForearm), wrong.Pose), ("frozen", new Fate(Coat.Frosted, true), drawn.Pose),
+                ("charred", new Fate(Coat.Charred), null), ("broken", knock, null), ("frozen", new Fate(Coat.Frosted, true), drawn.Pose),
                 ("frosted", new Fate(Coat.Frosted), null)
             })
             {
@@ -217,7 +221,7 @@ namespace ShipCoop
                 var piece = one.Pieces[0]; sCoop.Dead.Become(one, piece, fate, pose); yield return Cutting(); var frame = sSlowest;
                 for (var end = Time.time + 1.5f; Time.time < end; ) { BeamTest.Aim(sMe, from, place - up * 0.75f); yield return null; }
                 yield return Shot("fate-" + name); var lies = piece.Pose(out _, out _); var coats = piece.Figure.Root.GetComponentsInChildren<Renderer>().Where(r => r.HasPropertyBlock()).ToArray(); var covered = coats.Length; string is_; bool right_;
-                if (name == "broken") { float knee = Q4.Apart(lies.Turn[Bones.LeftKnee], pose.Turn[Bones.LeftKnee]), elbow = Q4.Apart(lies.Turn[Bones.RightElbow], pose.Turn[Bones.RightElbow]); is_ = "the knee is " + knee.ToString("F0") + " degrees from where it was put and the elbow " + elbow.ToString("F0"); right_ = knee < 25 && elbow < 25; }
+                if (name == "broken") { var off = Missed(piece, body); is_ = knock + ": each broken joint is within " + off.ToString("F0") + " degrees of where the blow bends it"; right_ = off < Near && piece.Fate.Broken != 0; }
                 else if (name == "frozen")
                 {
                     var ice = coats.Count(Ice); var made = coats.Count(r => r.sharedMaterial.name.EndsWith(" frozen")); var off = lies.Far(pose); var spin = Enumerable.Range(0, Limbs.Count).Max(i => piece.Limb(i).angularVelocity.magnitude);

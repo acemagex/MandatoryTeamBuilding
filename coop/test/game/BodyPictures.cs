@@ -98,13 +98,17 @@ namespace ShipCoop
             yield return Hold(2); yield return Shot("lit-cold-turned"); var bent = sLaid[0].Pieces[0].Pose(out _, out _).Far(froze); sSay("PICTURES, frosted: 2 s later its joints have moved by at most " + bent.ToString("F1") + " degrees" + Passed(sLaid[0].Pieces[0].Fate.Stiff && bent < 1)); Away(); if (sCopy != null) sCopy.SetActive(false); yield return null; yield return null;
         }
 
-        // From the side, beside one who went limp: a knee and an elbow bent the wrong way, as in run 133 (WoundTest.ByCause), where the dock is too dark for it.
+        // From the side, beside one who went limp: what three blows make of a body. A wall at the left knee from the front, something heavy at the left shoulder from the left, and at the head from behind.
         static IEnumerator Broken(List<Avatar> figures)
         {
-            yield return Lay(figures, at => Beside(at, 90), Vector3.zero, (1, Gap / 2 - 0.3f), (2, -Gap / 2 - 0.3f)); if (!Lies("broken")) yield break; var wrong = new Joints(sCoop.Kit.Body); wrong.Set(sCoop.Kit.Body.Standing);
-            wrong.Turn(Bones.LeftKnee, Q4.About(P3.Right, -50)); wrong.Turn(Bones.RightElbow, Q4.About(P3.Right, 55)); var piece = sLaid[0].Pieces[0]; sCoop.Dead.Become(sLaid[0], piece, new Fate(broken: 1 << Limbs.LeftShin | 1 << Limbs.RightForearm), wrong.Pose);
-            yield return Hold(1.5f); yield return Shot("lit-broken"); var lies = piece.Pose(out _, out _); float knee = Q4.Apart(lies.Turn[Bones.LeftKnee], wrong.Pose.Turn[Bones.LeftKnee]), elbow = Q4.Apart(lies.Turn[Bones.RightElbow], wrong.Pose.Turn[Bones.RightElbow]);
-            sSay("PICTURES, broken: the knee is " + knee.ToString("F0") + " degrees from where it was put and the elbow " + elbow.ToString("F0") + Passed(knee < 25 && elbow < 25)); Away(); yield return null; yield return null;
+            var stands = new Joints(sCoop.Kit.Body); stands.Set(sCoop.Kit.Body.Standing);
+            foreach (var (name, bone, way, speed, view) in new[] { ("knee", Bones.LeftKnee, P3.Ahead * -1, 15f, 90f), ("shoulder", Bones.LeftShoulder, P3.Right, 15f, 180f), ("head", Bones.Head, P3.Ahead, 22f, 90f) })
+            {
+                yield return Lay(figures, at => Beside(at, view), Vector3.zero, (1, Gap / 2 - 0.3f), (2, -Gap / 2 - 0.3f)); if (!Lies("broken")) yield break;
+                var piece = sLaid[0].Pieces[0]; sCoop.Dead.Become(sLaid[0], piece, Fates.Of(HurtCause.Impact, Element.None, speed, stands.At(bone), way, stands)); yield return Hold(0.3f); var soon = WoundTest.Missed(piece, sCoop.Kit.Body);
+                yield return Hold(1.2f); yield return Shot("lit-broken-" + name); var off = WoundTest.Missed(piece, sCoop.Kit.Body);
+                sSay("PICTURES, broken by a blow at the " + name + ": " + piece.Fate + ", each joint within " + soon.ToString("F0") + " degrees of where it bends it after 0.3 s, and within " + off.ToString("F0") + " after 1.5 s" + Passed(piece.Fate.Broken != 0 && soon < WoundTest.Near && off < WoundTest.Near)); Away(); yield return null; yield return null;
+            }
         }
 
         // Turned by so many degrees from the eye, whatever perspective does: 90 is from the side.

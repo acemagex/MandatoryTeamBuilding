@@ -138,15 +138,46 @@ namespace ShipCoop
         // How far a joint bends and how hard the suit pulls it back, always by what has become of it. So a broken one stays broken when somebody turns a dial.
         void Bends(int limb)
         {
-            var j = mJoints[limb]; var bend = Limbs.Has(Fate.Broken, limb) ? Limbs.Bends[limb].Broken : Limbs.Bends[limb];
+            var j = mJoints[limb]; var to = Fate.Gives(limb); var bend = !Limbs.Has(Fate.Broken, limb) ? Limbs.Bends[limb] : to.Length > 0 ? Limbs.Bends[limb].Around(to) : Limbs.Bends[limb].Broken;
             // Unity counts how far the other body has turned as seen from this one, so low and high change places.
             j.lowAngularXLimit = new SoftJointLimit { limit = -bend.High }; j.highAngularXLimit = new SoftJointLimit { limit = -bend.Low };
             j.angularYLimit = new SoftJointLimit { limit = bend.Side }; j.angularZLimit = new SoftJointLimit { limit = bend.Twist };
-            j.angularXMotion = j.angularYMotion = j.angularZMotion = Fate.Stiff ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Limited; j.slerpDrive = Spring(limb);
+            j.angularXMotion = j.angularYMotion = j.angularZMotion = Fate.Stiff ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Limited; j.slerpDrive = Spring(limb); j.targetRotation = Aims(to);
         }
 
-        // A broken joint has lost its spring. What slows it down stays, or the limb would swing for long.
-        JointDrive Spring(int limb) { var stiff = Fate.Stiff ? 0 : Dials.Bodies.Stiff * Limbs.Bends[limb].Stiff; return new JointDrive { positionSpring = Limbs.Has(Fate.Broken, limb) ? 0 : stiff, positionDamper = stiff * Dials.Bodies.Damp / 100, maximumForce = Strongest }; }
+        // After somebody else has pulled at a joint: as the suit, or what broke it, holds it.
+        public void Rests(int limb) { var j = mJoints[limb]; if (j == null) return; j.targetRotation = Aims(Fate.Gives(limb)); j.slerpDrive = Spring(limb); }
+
+        // Where a joint is drawn to, as Limbs.Bent counts it. Unity counts the other way round.
+        public static Quaternion Aims(P3 to) { var turn = BodyMeshes.V(to); return Quaternion.AngleAxis(-turn.magnitude, turn.normalized); }
+
+        // How hard it is to turn about a joint, with all that hangs on it, in kg m². With this in its spring a head and a leg are equally quick.
+        public float Heavy(int limb)
+        {
+            var j = mJoints[limb]; var at = mLimbs[limb].position + mLimbs[limb].rotation * j.anchor;
+            return Mathf.Max(Heavy(limb, at, j.transform.TransformDirection(j.axis).normalized), Heavy(limb, at, j.transform.TransformDirection(j.secondaryAxis).normalized));
+        }
+
+        float Heavy(int limb, Vector3 at, Vector3 way)
+        {
+            var sum = 0f;
+            for (var i = limb; i < Limbs.Count; i++)
+            {
+                var on = i; while (on > limb && mJoints[on] != null) on = Limbs.Up[on]; var body = mLimbs[i]; if (on != limb || body == null) continue;
+                var axes = Quaternion.Inverse(body.rotation * body.inertiaTensorRotation) * way; var hard = body.inertiaTensor; sum += hard.x * axes.x * axes.x + hard.y * axes.y * axes.y + hard.z * axes.z * axes.z + body.mass * Vector3.Cross(way, body.worldCenterOfMass - at).sqrMagnitude;
+            }
+            return sum;
+        }
+
+        const float Snaps = 0.15f, Quick = 40;   // seconds, and radians a second: so long and so fast a blow drives what it breaks
+        double mSnaps;                            // until when, by Time.timeAsDouble, or 0
+
+        // A broken joint is driven to where the blow bends it, and then hangs loosely around that. Without a blow that somebody knows it has no spring at all. What slows it down stays, or the limb would swing for long.
+        JointDrive Spring(int limb)
+        {
+            var gives = Limbs.Has(Fate.Broken, limb) && Fate.Gives(limb).Length > 0; if (gives && mSnaps > 0) { var heavy = Heavy(limb); return new JointDrive { positionSpring = heavy * Quick * Quick, positionDamper = heavy * Quick * 1.6f, maximumForce = float.MaxValue }; }
+            var stiff = Fate.Stiff ? 0 : Dials.Bodies.Stiff * Limbs.Bends[limb].Stiff; return new JointDrive { positionSpring = gives ? stiff * Dials.Deaths.BreaksHold / 100 : Limbs.Has(Fate.Broken, limb) ? 0 : stiff, positionDamper = stiff * Dials.Bodies.Damp / 100, maximumForce = Strongest };
+        }
 
         // Somebody turned a dial: what was made with the old number gets the new one. A tie is stiffer than any suit, and stays.
         void Tuned()
@@ -246,7 +277,7 @@ namespace ShipCoop
             Fate = fate; if (!fate.Stiff) for (var i = 1; i < Limbs.Count; i++) Unlock(i);
             if (pose == null) Lock();
             else { Pose(out var place, out var facing); var stands = new Joints(mKit.Body); stands.Set(pose); stands.All(out var at, out var turned); Put(b => at[b], b => turned[b], place, facing); Relock(); }
-            for (var i = 1; i < Limbs.Count; i++) if (mJoints[i] != null) Bends(i);
+            mSnaps = fate.Broken != 0 ? Time.timeAsDouble + Snaps : 0; for (var i = 1; i < Limbs.Count; i++) if (mJoints[i] != null) Bends(i);
             Pairs(true); Figure.Wears(fate.Coat); Stir();   // one that sleeps doesn't notice that its joints have changed
         }
 
@@ -291,6 +322,7 @@ namespace ShipCoop
         // Every second physics step: whether it calms down. A body at rest costs next to nothing.
         public void Look(double now, bool held)
         {
+            if (mSnaps > 0 && Time.timeAsDouble >= mSnaps) { mSnaps = 0; for (var i = 1; i < Limbs.Count; i++) if (mJoints[i] != null && Limbs.Has(Fate.Broken, i)) mJoints[i].slerpDrive = Spring(i); }
             if (mTuned != Dials.Number) Tuned();
             var sum = Vector3.zero; float mass = 0, fastest = 0, turns = 0;
             for (var i = 0; i < Limbs.Count; i++) if (mLimbs[i] != null) { var speed = mLimbs[i].velocity; sum += speed * Plan.Mass[i]; mass += Plan.Mass[i]; fastest = Mathf.Max(fastest, speed.magnitude); turns = Mathf.Max(turns, mLimbs[i].angularVelocity.magnitude); }

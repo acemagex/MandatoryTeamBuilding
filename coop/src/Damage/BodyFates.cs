@@ -29,13 +29,13 @@ namespace ShipCoop
             {
                 // The game's own death comes here without a cause, as nobody is told of it before the end of the frame (Noticing.Late). A hit by another player, or a death in Free Play, brings its own.
                 var hurt = death.Cause == HurtCause.Unknown ? Noticing.Past.Dying(Session.Now) : null; var cause = hurt == null ? death.Cause : hurt.Cause; var on = Suffering.WasOn(death.Player);
-                P3? hit = null; var speed = 0f; Joints stands = null; var body = Doing.MyBody();
+                P3? hit = null; var way = new P3(); var speed = 0f; Joints stands = null; var body = Doing.MyBody();
                 if (death.Pose != null)
                 {
                     stands = new Joints(Coop.Kit.Body); stands.Set(death.Pose); var back = Quaternion.Inverse(death.Facing);
-                    if (hurt != null && hurt.Placed && hurt.Last != HurtCause.Crushed && body != null) { hit = BodyMeshes.P(back * (body.transform.TransformPoint(Vectors.V(hurt.On)) - death.Place)); speed = hurt.Strength; }
+                    if (hurt != null && hurt.Placed && hurt.Last != HurtCause.Crushed && body != null) { hit = BodyMeshes.P(back * (body.transform.TransformPoint(Vectors.V(hurt.On)) - death.Place)); way = BodyMeshes.P(back * Vectors.V(hurt.Way)); speed = hurt.Strength; }
                 }
-                var fate = Fates.Of(cause, on, speed, hit, stands, body != null && Coop.Dead.ByReactor(body.position, Dials.Deaths.Gone));
+                var fate = Fates.Of(cause, on, speed, hit, way, stands, body != null && Coop.Dead.ByReactor(body.position, Dials.Deaths.Gone));
                 if (fate.Any) Coop.Log.LogInfo("Bodies: this death (" + cause + (on == Element.None ? "" : ", with " + on + " on them") + ") leaves a body that is " + fate);
                 return fate;
             }

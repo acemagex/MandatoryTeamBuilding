@@ -31,6 +31,9 @@ namespace ShipCoop
             public static readonly Dial Scrap = Dial.Rule("A body in the furnace is worth", 5, 0, 1000, "$", "For the whole team together, once more than half of it is in there. Nothing in Free Play.").By(1);
             public static readonly Dial Burns = Dial.Look("The dead burn on", 5, 0, 30, "s", "Whoever was on fire when they died.");
             public static readonly Dial Smokes = Dial.Look("The dead smoke", 20, 0, 120, "s", "The same ones, and whoever a blast has killed, from their death on.");
+            public static readonly Dial Breaks = Dial.Rule("A blow bends a joint by", 4, 0, 15, "\u00b0 per m/s", "Past what the joint can do. 20\u00b0 from 8.5 m/s on, where the first one breaks, and so much more for each m/s.");
+            public static readonly Dial BreaksMost = Dial.Rule("A broken joint, at most", 70, 0, 120, "\u00b0", "No blow bends it further past what it can do.");
+            public static readonly Dial BreaksHold = Dial.Rule("A broken joint holds", 40, 0, 100, "%", "How strongly it stays where the blow has bent it, next to a whole suit's stiffness. 0: it dangles.");
             public static readonly Dial Cramps = Dial.Rule("Cramps last", 4, 0, 15, "s", "Of whoever died from current. 0: they are limp at once.");
             public static readonly Dial Tense = Dial.Rule("A cramp holds", 0.6f, 0.1f, 2, "s", "So long the joints lock before they let go. The first one a third longer, the last ones shorter.");
             public static readonly Dial Trembles = Dial.Rule("A cramp trembles by", 5, 0, 20, "\u00b0", "To all sides, while the joints are locked. About half of it can be seen.");

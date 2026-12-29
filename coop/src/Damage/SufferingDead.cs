@@ -171,37 +171,20 @@ namespace ShipCoop
         // The muscles at one joint, while they pull. The joint itself does it, with a strong spring towards another angle. What works inside a joint moves both of its limbs, and gives the whole body no speed and no spin.
         sealed class Cramp
         {
-            public readonly int Pull; readonly LimpBody mPiece; readonly Fate mFate; readonly ConfigurableJoint mJoint; readonly JointDrive mSuit;
+            public readonly int Pull; readonly LimpBody mPiece; readonly int mLimb; readonly ConfigurableJoint mJoint;
 
             public Cramp(LimpBody piece, int limb, int pull)
             {
-                Pull = pull; mPiece = piece; mFate = piece.Fate; mJoint = piece.Joint(limb); mSuit = mJoint.slerpDrive; var body = piece.Limb(limb); var at = body.position + body.rotation * mJoint.anchor;
-                // How hard it is to turn about this joint, with all that hangs on it, so that a head and a leg are equally quick.
-                var heavy = Mathf.Max(Heavy(piece, limb, at, mJoint.transform.TransformDirection(mJoint.axis).normalized), Heavy(piece, limb, at, mJoint.transform.TransformDirection(mJoint.secondaryAxis).normalized));
+                Pull = pull; mPiece = piece; mLimb = limb; mJoint = piece.Joint(limb);
+                var heavy = piece.Heavy(limb);
                 mJoint.slerpDrive = new JointDrive { positionSpring = heavy * Quick * Quick, positionDamper = heavy * Quick * 1.6f, maximumForce = float.MaxValue };
                 piece.Stir(); Twitched++;
             }
 
-            static float Heavy(LimpBody piece, int limb, Vector3 at, Vector3 way)
-            {
-                var sum = 0f;
-                for (var i = limb; i < Limbs.Count; i++)
-                {
-                    var on = i; while (on > limb && piece.Joint(on) != null) on = Limbs.Up[on]; var body = piece.Limb(i); if (on != limb || body == null) continue;
-                    var axes = Quaternion.Inverse(body.rotation * body.inertiaTensorRotation) * way; var hard = body.inertiaTensor; sum += hard.x * axes.x * axes.x + hard.y * axes.y * axes.y + hard.z * axes.z * axes.z + body.mass * Vector3.Cross(way, body.worldCenterOfMass - at).sqrMagnitude;
-                }
-                return sum;
-            }
+            public void Goes(P3 to) { if (mJoint != null) mJoint.targetRotation = LimpBody.Aims(to); }
 
-            // to: degrees about the joint's own X, the line from left to right, its Y, the one to the front, and its Z, along the limb. Unity counts the other way round there (LimpBody.Bends).
-            public void Goes(P3 to) { if (mJoint == null) return; var turn = BodyMeshes.V(to); mJoint.targetRotation = Quaternion.AngleAxis(-turn.magnitude, turn.normalized); }
-
-            // Limp again, with the suit's own spring. If the body has become something else meanwhile, its joints have been given their springs for that already.
-            public void Ends()
-            {
-                if (mJoint == null) return;   // cut off
-                mJoint.targetRotation = Quaternion.identity; if (ReferenceEquals(mPiece.Fate, mFate)) mJoint.slerpDrive = mSuit;
-            }
+            // Limp again, with the suit's own spring, or as what it has become meanwhile holds it.
+            public void Ends() { if (mJoint != null) mPiece.Rests(mLimb); }   // null: cut off
         }
 
         static void Twitch(OnDead one, double since)
@@ -216,10 +199,10 @@ namespace ShipCoop
             }
         }
 
-        // Whether this limb is on this piece and still hangs on its chest or its hips, and this PC says where the piece is. A frozen one stays as it is.
+        // Whether this limb is on this piece and still hangs on its chest or its hips, and this PC says where the piece is. A frozen one stays as it is, and no muscle holds a broken joint.
         static bool Pulls(LimpBody piece, int limb)
         {
-            if (piece.Fate.Stiff || piece.Limb(limb) == null || piece.Joint(limb) == null) return false;
+            if (piece.Fate.Stiff || Limbs.Has(piece.Fate.Broken, limb) || piece.Limb(limb) == null || piece.Joint(limb) == null) return false;
             var on = Limbs.Up[limb]; while (on > Limbs.Chest) { if (piece.Joint(on) == null) return false; on = Limbs.Up[on]; }
             return piece.Limb(on) != null && (Coop.Dead.Moves == null || Coop.Dead.Moves(piece));
         }

@@ -594,6 +594,9 @@ R14, B8, B10. The case is in brackets.
 | `deaths.trembles` | 5° | 0 to 20 | R | How much they tremble meanwhile, to all sides |
 | `deaths.pulls` | 100% | 0 to 150 | R, next | How far a cramp bends arms, legs, back and neck |
 | `deaths.joints` | 3 | 0 to 10 ! | R, next | Broken joints at most, and at least one (D13) |
+| `deaths.breaks` | 4° per m/s | 0 to 15 | R, next | A blow bends a joint so far past what it can do, on top of 20° at 8.5 m/s |
+| `deaths.breaksMost` | 70° | 0 to 120 | R, next | and at most so far |
+| `deaths.breaksHold` | 40% | 0 to 100 | R, next | How strongly it stays there, next to the suit's own stiffness. 0: it dangles |
 | `deaths.fire` | 3 s | 0 to 6 | R, next | How long it acts before it goes limp (D4) |
 | `deaths.current` | 2.5 s | 0 to 6 | R, next | (D5) |
 | `deaths.choke` | 4 s | 0 to 6 | R, next | (D7, D8) |
