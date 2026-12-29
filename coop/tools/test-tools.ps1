@@ -207,6 +207,13 @@ class P {
         if (OtherPlan(here, mod, does)) return;
         if (does == "starts late") Thread.Sleep(180000);
         File.Delete(Path.Combine(folder, "autotest.txt"));
+        // The game has a window. Hidden, it is on another desktop, and beside every screen in any case. This one can also hold the mouse, in all but the last
+        // column of the last screen, so that whoever is there doesn't feel it.
+        if (plan.Contains("hidden=1")) {
+            var shows = new Thread(() => Application.Run(new Window())); shows.SetApartmentState(ApartmentState.STA); shows.IsBackground = true; shows.Start();
+            if (does == "holds the mouse") { var all = SystemInformation.VirtualScreen; for (var i = 0; i < 20; i++) { Cursor.Clip = new System.Drawing.Rectangle(all.X, all.Y, all.Width - 1, all.Height); Thread.Sleep(100); } Cursor.Clip = System.Drawing.Rectangle.Empty; }
+            if (does == "is ended by hand") Thread.Sleep(180000);
+        }
         var found = string.Join(" ", new[] { "career", "career-counted.txt", "ship-host.txt" }.Where(f => File.Exists(Path.Combine(folder, f)) || Directory.Exists(Path.Combine(folder, f))));
         found = "had " + (found == "" ? "nothing" : found) + (File.ReadAllText(Path.Combine(mod, "config\\BepInEx.cfg")).Contains("LogChannels = Warn, Error, Info") ? ", patches in the log" : "") + (File.ReadAllText(Path.Combine(mod, "config\\local.shipcoop.cfg")).Contains("SkipIntro = true") ? ", without videos" : ", with videos");
         if (does == "changes the player's settings") File.AppendAllText(Path.Combine(mod, "config\\local.shipcoop.cfg"), "a new setting");   // the mod doesn't, in a test
@@ -278,6 +285,7 @@ class P {
         else if (does == "says that too many pieces are missing") File.WriteAllText(own + "Player.log", "[Info   :Comp. HSSB Co-Op] [coop] 5s Joined pieces counted here 6 and 1, by the host 6 and 6 FAIL\r\n");
         else if (does == "says that nobody counted any") File.WriteAllText(own + "Player.log", "[Info   :Comp. HSSB Co-Op] [coop] 5s Joined pieces counted here 0 and 0, by the host 0 and 0 FAIL: the host had none\r\n");
         else if (does.StartsWith("says that the guest counted")) File.WriteAllText(own + "Player.log", "[Info   :Comp. HSSB Co-Op] [coop] 5s Joined pieces counted here 6 and 1, by the host " + (does.EndsWith("and the host none") ? "0 and 0 FAIL: the host had none" : "6 and 5 FAIL") + "\r\n");
+        else if (does == "says how fast it was drawn") File.WriteAllText(own + "Player.log", "[Info   :Comp. HSSB Co-Op] [coop] 5s FRAMES: 100 a second. The run is " + (plan.Contains("hidden=1") ? "hidden" : "seen") + "\r\n");
         else File.Delete(own + "Player.log");
         File.WriteAllText(before, "once");
         File.WriteAllText(Path.Combine(folder, "played.txt"), (new FileInfo(Path.Combine(mod, "plugins\\ShipCoop.dll")).Length > 100 ? "with the new build" : "with the old build") + (plan.Contains("ship=873261597") ? ", that ship" : "") + (plan.Contains("fails=1") ? ", things that break" : "") + (plan.Contains("career=1") && plan.Contains("torn=1") ? ", only a torn suit" : "") + (plan.Contains("kept=hostpay") ? " with the host's pay" : "") + (plan.Contains("tomenu=1") ? ", over the main menu" : "") + (plan.Contains("rejoin=1") ? ", after joining again" : "") + string.Concat(plan.Where(l => l.StartsWith("story=")).Select(l => ", the story of a " + l.Substring(6))) + string.Concat(plan.Where(l => l.StartsWith("values=")).Select(l => ", " + l.Substring(7))));
@@ -670,6 +678,39 @@ if ($was | Where-Object { -not $text.Contains($_) }) { 'run-lobby.ps1 has change
         Test-Run 'a game that starts too late is closed' C 3 'AS BEFORE(?s:.*)THE GAME DID NOT START in time\. THE GAME HUNG' -does 'starts late' -scale 0.01
         $opened = '"opened: $((Get-Content game\starts.txt).Length) time"; Get-Content local\game-run\*\run-1.txt | Select-String "itself ended"'
         Test-Run 'somebody closes our game''s window: that is a stop, and nothing more opens' A 6 '(?s)^(?!.*Run 7:).*STOPPED BY THE OWNER: somebody closed the game''s window in run 1, so nothing more starts.*0 of 3 runs.*opened: 1 time.*0xC0000409, stopped by the owner.*AS BEFORE' -does 'somebody closes its window' -then $opened
+        # A hidden run, on a desktop that nobody sees. What is wrong has to show: a window on the user's desktop, and a mouse that is held. Whether the registry is
+        # kept apart depends on where this is started from, so here it is given. The PC has one mouse, also for the cases beside this one and for whoever sits there:
+        # so only the case that is about it looks at it.
+        $ownCopy = { Edit-File 'test\hidden.ps1' 'function Test-OwnRegistry {' 'function Test-OwnRegistry { return $true' }
+        $apart = { Edit-File 'test\hidden.ps1' 'function Test-OwnRegistry {' 'function Test-OwnRegistry { return $true'; Edit-File 'test\hidden.ps1' 'static bool Holds(Rect r) {' 'static bool Holds(Rect r) { if (r.L > int.MinValue) return false;' }
+        # The double-click, a moment after the game is there.
+        $endsIt = @'
+[IO.File]::WriteAllText("$PWD\ends.ps1", 'for ($i = 0; $i -lt 300 -and -not (Get-Process {game} -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 100 }; Start-Sleep 2; & ".\End the test run.cmd" -Game "$PWD\game" -GameProcess {game} *> ended.txt')
+$ends = Start-Process powershell '-NoProfile -ExecutionPolicy Bypass -File ends.ps1' -PassThru -WindowStyle Hidden
+'@
+        $itSaid = '[void]$ends.WaitForExit(60000); Get-Content ended.txt'
+        $never = 'A window of the game there: never\. On its own desktop: yes\. '
+        Test-Run 'a hidden run is on its own desktop, and says how fast it was drawn beside one that was seen' 'A -Only 7 -Hidden' 0 "(?s)HIDDEN: \d+ looks.*$never.*Run 7, FRAMES: 100 a second.*The run is hidden.*The last one that was seen, 1201-seen: FRAMES: 90 a second.*1 of 1 runs.*AS BEFORE.*run-7/played\.txt: with the new build" -more { & $apart; New-Item -ItemType Directory -Force local\game-run\1201-seen | Out-Null; [IO.File]::WriteAllText("$(Get-Location)\local\game-run\1201-seen\run-7.txt", 'FRAMES: 90 a second. The run is seen') }.GetNewClosure() -does 'says how fast it was drawn'
+        Test-Run 'a window of a hidden game on the user''s desktop closes it at once, and that counts as nobody''s stop' 'A -Hidden' 3 '(?s)^(?!.*(Run 7:|STOPPED BY)).*A window of the game showed up on the desktop of whoever uses the PC.*A window of the game there: YES, so it was closed.*RESULT FAIL.*0 of 3 runs.*AS BEFORE' -more { & $apart; Edit-File 'test\hidden.ps1' 'desktop = @"WinSta0\" + Name' 'desktop = @"WinSta0\Default"' }.GetNewClosure() -does 'is ended by hand'
+        Test-Run 'a hidden run that holds the mouse is closed at once' 'A -Hidden' 3 '(?s)^(?!.*(Run 7:|STOPPED BY)).*The mouse was held.*The mouse held [1-9]\d* times, first at .*RESULT FAIL.*0 of 3 runs.*still held: False.*AS BEFORE' -more $ownCopy -does 'holds the mouse' -then 'Add-Type -AssemblyName System.Windows.Forms; "still held: $([Windows.Forms.Cursor]::Clip.Width -lt [Windows.Forms.SystemInformation]::VirtualScreen.Width)"'
+        Test-Run 'a hidden run ends when somebody asks for it, and nothing more starts' 'A -Hidden' 6 '(?s)^(?!.*Run 7:).*STOPPED BY THE OWNER: somebody ended run 1 with -End.*0 of 3 runs.*The test run ends now.*It has ended.*AS BEFORE' -more $apart -does 'is ended by hand' -before $endsIt -then $itSaid
+        # Whoever is at the PC doesn't see it, so they can start the game themselves. That one stays open: only the one that the run started is closed.
+        Test-Run 'the game that a player opens beside a hidden run stays open, ends the run, and everything is put back when they close it' 'A -Hidden' 3 '(?s)^(?!.*(Run 7:|STOPPED BY)).*Someone wants to play, so our game closes: \S+ is open a second time.*Theirs is open, with the build of this run in it.*0 of 3 runs.*open after ours had closed: True.*AS BEFORE' -more $apart -does 'is ended by hand' -before @'
+[IO.File]::WriteAllText("$PWD\opens.ps1", 'for ($i = 0; $i -lt 300 -and -not (Get-Process {game} -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 100 }; Start-Sleep 3; $theirs = Start-Process game\{game}.exe -PassThru
+for ($i = 0; $i -lt 300 -and @(Get-Process {game} -ErrorAction SilentlyContinue).Count -ne 1; $i++) { Start-Sleep -Milliseconds 100 }; Start-Sleep 3; "open after ours had closed: $(-not $theirs.HasExited)" > theirs.txt; Stop-Process -Id $theirs.Id')
+Start-Process powershell '-NoProfile -ExecutionPolicy Bypass -File opens.ps1' -WindowStyle Hidden
+'@ -then 'Get-Content theirs.txt'
+        # Opened by run-local.ps1 itself here, right before it looks for the last time. Without a plan the stand-in is what a player opens, and shows the mod's box.
+        $first = { & $apart; Edit-File 'test\run-local.ps1' '    # Somebody can have opened the game themselves' '    [IO.File]::WriteAllText("$PSScriptRoot\theirs.txt", (Start-Process "$Game\$GameProcess.exe" -PassThru).Id); Start-Sleep 2 # Somebody can have opened the game themselves' }.GetNewClosure()
+        Test-Run 'a game that a player opens just before the hidden one stays open, and ours never starts' 'A -Hidden' 3 '(?s)^(?!.*(Run 7:|STOPPED BY)).*Someone wants to play, so our game closes: \S+ is open a second time.*Theirs is open, with the build of this run in it.*0 of 3 runs.*open then: 1, and it is theirs True.*AS BEFORE' -does 'is ended by hand' -more $first -before @'
+[IO.File]::WriteAllText("$PWD\opens.ps1", 'for ($i = 0; $i -lt 600 -and -not (Test-Path test\theirs.txt); $i++) { Start-Sleep -Milliseconds 100 }; Start-Sleep 8; $still = @(Get-Process {game} -ErrorAction SilentlyContinue)
+"open then: $($still.Count), and it is theirs $("$($still[0].Id)" -eq (Get-Content test\theirs.txt))" > theirs.txt; $still | Stop-Process')
+Start-Process powershell '-NoProfile -ExecutionPolicy Bypass -File opens.ps1' -WindowStyle Hidden
+'@ -then 'Get-Content theirs.txt; Remove-Item test\theirs.txt'
+        Test-Run 'somebody at the PC is no reason to end a hidden run, or to wait with it' 'Hull -Hidden' 0 '(?s)^(?!.*Somebody uses the PC).*beside others.*1 of 1 runs.*AS BEFORE' -beside -more $apart -then 'Stop-Process -Id $uses.Id' -before '$uses = Start-Process powershell -PassThru "-NoProfile -Command foreach (`$i in 1..90) { (Get-Item -LiteralPath ''$PWD\used.txt'').LastWriteTime = Get-Date; Start-Sleep 1 }" -WindowStyle Hidden; Start-Sleep 2'
+        Test-Run 'nothing is hidden where the registry isn''t kept apart' 'A -Hidden' 2 '(?s)NOT STARTED:.*into the player''s own registry.*AS BEFORE' -more { Edit-File 'test\hidden.ps1' 'function Test-OwnRegistry {' 'function Test-OwnRegistry { return $false' }
+        Test-Run 'a run that opens the game as a player does can''t be hidden' 'Hand -Only 213 -Hidden' 2 '(?s)NOT STARTED:.*run 213: it opens the game as a player does.*AS BEFORE' -more $apart
+        Test-Run 'without a run there is nothing to end' '-End' 2 'No test run of ours is under way(?s:.*)AS BEFORE'
         Test-Run 'and so it is when they end it in the Task Manager, also with -Continue' 'A -Continue' 6 '(?s)^(?!.*Run 7:).*STOPPED BY THE OWNER.*opened: 1 time.*AS BEFORE' -does 'somebody ends it in the Task Manager' -then $opened
         Test-Run 'a game that crashes doesn''t stop the other runs' A 3 'Run 2 skipped: run 1 of piece A left no ship(?s:.*)Run 7 ended(?s:.*)0 of 3 runs(?s:.*)AS BEFORE' -does 'crashes'
         Test-Run 'a run that fails at once doesn''t keep the DLL from coming back' C 3 'Run 6: run-local\.ps1 ended without a word about the player''s saves, so this run counts as not made(?s:.*)exit code 1(?s:.*)Still to make: run 6(?s:.*)0 of 1 runs(?s:.*)AS BEFORE' -more { Edit-File 'test\run-local.ps1' "`$ErrorActionPreference = 'Stop'" "throw 'broken on purpose'" }

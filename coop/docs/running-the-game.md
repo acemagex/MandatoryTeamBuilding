@@ -26,10 +26,23 @@ The first one keeps the DLL that was in the game, and the last one puts it back.
 
 **So far it only works on the owner's PC.** It asks a list there which other programs of theirs are busy, and starts nothing without an answer. Until that is mended, use the way above.
 
+## Hidden, with `-Hidden`
+
+`test\game-run.ps1 Dying -Hidden` plays the same runs on a Windows desktop of its own that nobody sees (`test\hidden.ps1`). No window comes to the front, and nobody's typing goes to the game. The pictures and the results are those of a run that is seen.
+
+- **It never touches the mouse.** Windows has one mouse for all its desktops, so the game's hold on it reached through to whoever used the PC. In a hidden run Windows' two calls for that do nothing in the game's own process, and it plays in a window of the same size instead of a full screen (`test\game\HiddenRun.cs`, only in the tests' DLL, so never in what players get). Runs with `-Role close` open the game exactly as a player does, so they can't be hidden.
+- **It is watched** 10 times a second from the visible desktop. A window of the game that shows up there closes it at once, and so does a mouse that is held, whoever holds it. The line `HIDDEN: …` says how often that was looked at, and `RESULT PASS` only with a mouse held 0 times.
+- **How fast it was drawn** is in the line `FRAMES: …` of every run, hidden or not. A hidden one shows it beside the last one of the same number that was seen. Measure frame times (piece D) in a run that is seen until the two have proved to be alike.
+- **Only from a session in the Claude app.** The game writes its window's size and its count of starts into the registry. What such a session starts writes into a copy of its own, while from a plain terminal it would be the player's. `game-run.ps1` looks at that first, and doesn't start there.
+- **Steam has to be open and signed in.** The game is started without Steam's own start button, and about 5 seconds later Steam counts it as running. So whoever wants to play then finds a button to stop it there. That ends the test run like a window closed by hand, and after about 10 seconds their own version is back.
+- **Whoever is at the PC can go on using it** (the owner, 2026-12-29), so the mouse and the keyboard don't end a hidden run, also not beside others. A game of theirs does: the run doesn't start beside one, and it ends when they open one, which is looked at every 10 seconds. It only ever closes the game that it started itself, so when they open Shipbreaker past Steam meanwhile, or in the seconds before Steam knows of ours, theirs stays open. It still has the test's build then: the mod says so in a box and closes it, and the script puts everything back at once, so that their next start is their own version. That can't be spared them: the mod loads within 2 seconds of the game's start, and putting back its DLL, settings and folder takes 5.
+- **To end it by hand: double-click `End the test run.cmd`,** in `coop\`, beside the folders `tools` and `test`. Or `test\game-run.ps1 -End`. That counts as a window closed by hand: everything is put back, and nothing starts again without a new word. It only ends a test run of ours, also one that is seen, and never a game of theirs.
+- **What needs the real screen needs the person's word** as before: a stream, a change to another window, the real full screen.
+
 ## Always
 
 - One game at a time. Leave the PC alone until the game has closed itself.
-- **A game window that somebody closes by hand means "stop".** `game-run.ps1` says `STOPPED BY THE OWNER`, puts everything back and ends with 6, and no further run starts. Go on only when the person at the PC has said so.
+- **A game window that somebody closes by hand means "stop",** and so does `End the test run.cmd`. `game-run.ps1` says `STOPPED BY THE OWNER`, puts everything back and ends with 6, and no further run starts. Go on only when the person at the PC has said so.
 - `own saves are unchanged: True` has to be in every run.
 - Sound is off, except with `-Sound`.
 - After a crash of the PC the test's build can still be in the game. `tools\deploy.ps1 restore` puts the old one back.

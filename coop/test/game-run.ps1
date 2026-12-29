@@ -21,6 +21,11 @@
 #                                                    -OtherMod <that folder> goes on with it, for the runs that are left
 #   test\game-run.ps1 Y -NeedGB 6.5                 with less memory free than the usual 8 GB: only for runs that open the menu and no ship
 #   test\game-run.ps1 Senses -Only 150 -Sound       to listen to: every other run is silent, as test\silent.ps1 mutes the game
+#   test\game-run.ps1 Dying -Hidden                 on a desktop that nobody sees, with the mouse left alone: test\hidden.ps1. Whoever is at the PC can go on
+#                                                    using it, and only a game of theirs ends the run. Only from a session in the Claude app, and not for
+#                                                    runs that open the game as a player does (-Role close)
+#   test\game-run.ps1 -End                          ends the run that is under way, and nothing more of it starts. The same with a double-click:
+#                                                    "End the test run.cmd". For a hidden one, as it has no window that could be closed
 #   test\game-run.ps1 -Play alone                    the version to test, for a person who plays it by hand: this folder's build, with copies of
 #                                                    their saves. Nothing ends their game, and when they close it everything is put back
 #   test\game-run.ps1 -Play crew                     the same with a stand-in player, who can be hurt, comes back, and hurts them when they say so
@@ -35,8 +40,9 @@
 # somebody has to look. What the runs made is in local\game-run\. Exit code: 0 every run was made and none
 # failed, 5 every run was made and one failed (beside others: twice), 2 nothing was started, 3 cut short or something is left to do, also
 # when one failed, 1 something isn't as it was before, 4 (beside others, without -Place) somebody uses the PC, 6 somebody closed our
-# game's window by hand: a stop, and whatever called this starts nothing more either.
+# game's window by hand, or ended the run with -End: a stop, and whatever called this starts nothing more either.
 param([Parameter(Position = 0)][string[]]$Piece = @(), [string[]]$Only = @(), [switch]$Continue, [switch]$PutBack, [datetime]$Until = [datetime]::MaxValue, [switch]$OnlyCheck, [switch]$List, [string]$KeepSaves = '', [switch]$Place, [switch]$Sound, [string]$Values = '', [string]$OtherMod = '', [ValidateSet('', 'alone', 'crew')][string]$Play = '',
+      [switch]$Hidden, [switch]$End,
       [string]$Game = 'C:\Program Files (x86)\Steam\steamapps\common\Hardspace Shipbreaker',
       # The rest is for tools\test-tools.ps1, which rehearses this without the game. -Scale 0.1: a tenth of the time for every run.
       [string]$GameProcess = 'Shipbreaker', [string]$Launcher = '', [int]$Port = 27199, [double]$Scale = 1,
@@ -334,9 +340,11 @@ function Get-Left([string]$slots) { [Math]::Min([double](Get-GapLeft $slots), ($
 $nobody = 10 * $Scale   # minutes that nobody has used mouse or keyboard, before a run starts beside others
 $inUse = '^somebody used the PC'
 function Get-Trouble([double]$minutes) {
-    if ($withOthers -and ($last = Get-LastUse $UsedFile).AddMinutes($nobody) -gt (Get-Date)) { "somebody used the PC at $($last.ToString('HH:mm:ss'))$(Get-FilmWords $UsedFile), and a run beside others needs $nobody minutes without that" }
+    if ($withOthers -and -not $Hidden -and ($last = Get-LastUse $UsedFile).AddMinutes($nobody) -gt (Get-Date)) { "somebody used the PC at $($last.ToString('HH:mm:ss'))$(Get-FilmWords $UsedFile), and a run beside others needs $nobody minutes without that" }
     if (($Until - (Get-Date)).TotalMinutes -lt $minutes) { "the game has to be closed by $($Until.ToString('HH:mm')), and this needs $([Math]::Ceiling($minutes)) minutes" }
     if (-not $Launcher -and -not (Get-Process steam -ErrorAction SilentlyContinue)) { 'Steam is not open' }
+    elseif ($Hidden -and -not $Launcher -and -not (Test-SignedIn)) { 'nobody is signed in to Steam, and a hidden game can''t ask for it' }
+    if ($Hidden -and [HiddenWatch]::IsHeld()) { 'a program holds the mouse just now, so a hidden run couldn''t tell whether our game does' }
     Get-PcTrouble @tool -Beside:$withOthers -NeedMinutes $minutes
 }
 # When nothing but the memory is short, somebody's build has it for a moment, and it comes back. What waits here for long only holds a place that others want.
@@ -355,9 +363,17 @@ function Invoke-Deploy([string]$command) {
     [pscustomobject]@{ Ok = $LASTEXITCODE -eq 0; Said = ($said -join "`n") }
 }
 # Never a game that was open already: that one is the player's.
-function Close-OurGame { Get-Process $GameProcess -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -ge $began } | ForEach-Object { Stop-Process -Id $_.Id -Force; [void]$_.WaitForExit(20000) } }
+function Close-OurGame { Get-Process $GameProcess -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -ge $began -and (-not $watch -or $_.Id -eq $watch.Ours) } | ForEach-Object { Stop-Process -Id $_.Id -Force; [void]$_.WaitForExit(20000) } }
 # Waits for their end: they have the run's text open as long as they are there, as they got it from run-local.ps1.
 function Stop-Peers([string]$of = $root) { Get-Process FakePeer -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq "$of\test\obj\FakePeer.exe" } | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue; [void]$_.WaitForExit(20000) } }
+# Asked for by hand, which ends everything, or by what the watch over a hidden run has seen.
+function Stop-Asked {
+    if (Test-Path -LiteralPath $stop) { return }
+    if (Test-Path -LiteralPath "$out\ended-by-hand") { $script:byHand = $true; Say "STOPPED BY THE OWNER: somebody ended run $n with -End or `"End the test run.cmd`", so nothing more starts"; New-Item $stop | Out-Null }
+    elseif ($watch -and $watch.Shown) { Say 'A window of the game showed up on the desktop of whoever uses the PC, so it was closed at once, and nothing more starts'; New-Item $stop | Out-Null }
+    elseif ($watch -and $watch.Held) { Say 'The mouse was held, by our game or by another program, so our game was closed at once, and nothing more starts'; New-Item $stop | Out-Null }
+    elseif ($watch -and $watch.TheyPlay) { $script:theirs = $true; Say "Someone wants to play, so our game closes: $GameProcess is open a second time, and that one stays open"; New-Item $stop | Out-Null }
+}
 # What the game itself ended with. That a run said DONE, or what run-local.ps1 ended with, says nothing about that.
 function Get-Ending($process) {
     if (-not $process) { return 'in a way that isn''t known, as nobody saw it open' }
@@ -373,7 +389,8 @@ function Test-ClosedByHand([string]$text, $process) {
     $log = Get-Item "$PlayerFolder\Player.log" -ErrorAction SilentlyContinue | Where-Object LastWriteTime -ge $began
     $said = if ($log) { [string](Use-Held { Get-Content -LiteralPath $log.FullName -Raw }) } else { '' }
     if ($said -match 'No test, as it can''t be loaded') { return $false }   # then the mod closes the game itself
-    $said -match 'Shutting down Wwise|Main\.OnApplicationQuit' -or ($process -and $process.HasExited -and $process.ExitCode -in 1, -1)   # 1: the Task Manager
+    # 1: the Task Manager. A hidden game has no window to close, but Steam shows it as running, with a button to stop it: then whatever isn't a fault is that.
+    $said -match 'Shutting down Wwise|Main\.OnApplicationQuit' -or ($process -and $process.HasExited -and ($process.ExitCode -in 1, -1 -or ($Hidden -and $process.ExitCode -gt 0)))
 }
 $out = ''
 function Say([string]$text) { $line = "$(Get-Date -Format 'HH:mm:ss')  $text"; if ($out) { Add-Content "$out\log.txt" $line -Encoding UTF8 }; $line }
@@ -527,6 +544,16 @@ function Restore-Killed {
     if (-not (Test-ByHand $where)) { Say "If the game has no sound now, that run had muted it: lift that in Windows' volume mixer, or let one of our runs come to its end" }
 }
 
+if ($End) {
+    $who, $where = @(Get-Content -LiteralPath $open -ErrorAction SilentlyContinue)[0..1]
+    if (-not $where -or -not (Get-OtherRun)) { 'No test run of ours is under way, so there is nothing to end'; exit 2 }
+    if (Test-ByHand $where) { 'What is open is the version to test. Close the game itself, and everything is put back'; exit 2 }
+    New-Item "$where\ended-by-hand" -Force | Out-Null
+    'The test run ends now, and nothing more of it starts. Everything is put back, which takes up to a minute...'
+    for ($i = 0; $i -lt 180 -and (Test-Path -LiteralPath $open); $i++) { Start-Sleep -Milliseconds 500 }
+    if (Test-Path -LiteralPath $open) { "It hasn't ended after a minute and a half. Its folder: $where"; exit 1 }
+    'It has ended'; exit 0
+}
 if ($KeepSaves) {
     if (Test-Path -LiteralPath $savesChanged) { "NOT COPIED: $(Get-Content -LiteralPath $savesChanged)"; exit 1 }
     if (Test-Path -LiteralPath $open) { 'NOT COPIED: a run is under way, or was killed. In that case first: -PutBack'; exit 2 }
@@ -569,6 +596,7 @@ function Enter-Game([string]$name) {
 # time and not the slot list. What they do in it is written into copies of their saves (test\game\HandPlay.cs).
 
 if ($Play) {
+    if ($Hidden) { 'NOT STARTED: nobody can play what nobody sees, so not -Play and -Hidden together'; exit 2 }
     if (Test-Path -LiteralPath $savesChanged) { "NOT STARTED: $(Get-Content -LiteralPath $savesChanged)"; exit 1 }
     $missing = @(@("$root\ShipCoop.dll", "$root\ShipCoop.Tests.dll") + @(if ($Play -eq 'crew') { "$root\test\obj\FakePeer.exe" }) | Where-Object { -not (Test-Path -LiteralPath $_) })
     if ($missing) { "NOT STARTED: run build.ps1 first, no $($missing -join ' and no ')"; exit 2 }
@@ -726,9 +754,11 @@ if ($cant -and (-not $Continue -or $cant.Count -eq $runs.Count)) { 'NOT STARTED:
 
 # Why a run can't be made now, though the PC is ours. Nothing: it can. $waits: the recordings that a run of this list still has to make.
 $waits = @{}
+function Get-NotHidden($run) { if ($Hidden -and $run.Args -match '-Role close') { 'it opens the game as a player does, and then the game holds the mouse. So it can''t be hidden' } }
 function Get-Reason($run) {
     $needs = $run.Least * $Scale + $spare
     if ($other = Get-OtherReason $run) { $other }
+    elseif ($why = Get-NotHidden $run) { $why }
     elseif ($withOthers -and -not $run.Beside) { 'it needs the whole PC, and this is a place beside others' }
     elseif ($Continue -and $left -lt $needs) { "it needs $([Math]::Ceiling($needs)) minutes, and $([Math]::Floor([Math]::Max(0, $left))) are left" }
     elseif ($run.Ship -and $waits[(Get-Ship $run)]) { "$($recordedBy[$run.Ship]) comes first" }
@@ -774,7 +804,7 @@ if ($Place) {
     }
     try { do {
     $told = $false
-    while (($free = (Get-LastUse $UsedFile).AddMinutes($nobody)) -gt (Get-Date) -and $free -le $lastStart) {
+    while (-not $Hidden -and ($free = (Get-LastUse $UsedFile).AddMinutes($nobody)) -gt (Get-Date) -and $free -le $lastStart) {
         if (-not $told) { $told = $true; "$(Get-Date -Format 'HH:mm:ss')  Somebody uses the PC$(Get-FilmWords $UsedFile), so this waits until nobody has for $nobody minutes" }
         Start-Sleep -Milliseconds ([int][Math]::Min(10000, [Math]::Max(100, ($free - (Get-Date)).TotalMilliseconds)))
     }
@@ -821,6 +851,7 @@ if ($Place) {
     exit $(if ($code -eq 4) { 3 } else { $code })
 }
 
+if ($Hidden) { . "$PSScriptRoot\hidden.ps1" }
 $slots = Get-Slots $SlotTool -Seconds $patience
 if (-not $slots) { "NOT STARTED: can't tell whether the PC is free, as the modpack's slot list couldn't be read for $patience seconds: $SlotTool"; exit 2 }
 $withOthers = Test-Beside $slots
@@ -847,6 +878,8 @@ elseif (-not $trouble) {
     if (-not $can) { $trouble = $why }
     $waits.Clear()
 }
+if (-not $Continue) { $trouble += @($runs | ForEach-Object { if ($why = Get-NotHidden $_) { "run $($_.Run): $why" } }) }
+if ($Hidden -and -not (Test-OwnRegistry)) { $trouble += $notOwnRegistry }
 if ($noCopy) { $trouble += $noCopy }
 if ($trouble) { 'NOT STARTED:'; $trouble | ForEach-Object { "  $_" }; exit $(if ($trouble -match $inUse) { 4 } else { 2 }) }
 $changes = @(Get-OwnChanges)
@@ -856,7 +889,7 @@ if ($OnlyCheck) { "It would start: $([Math]::Floor($left)) minutes are left, and
 if (-not $Sound) { . "$PSScriptRoot\silent.ps1" }   # only here, as it is compiled each time
 Enter-Game ($names -join '')
 
-$made = 0; $last = $null; $again = $false; $better = @(); $worse = @(); $failed = @(); $silence = $null; $wrong = @(); $playing = $false; $away = $false; $byHand = $false; $looked = $true   # is a run of ours under way, and were the player's saves looked at after it?
+$made = 0; $last = $null; $again = $false; $better = @(); $worse = @(); $failed = @(); $silence = $null; $wrong = @(); $playing = $false; $away = $false; $byHand = $false; $looked = $true; $watch = $null; $theirs = $false   # is a run of ours under way, and were the player's saves looked at after it?
 try {
     foreach ($o in $beside) { Copy-Item -LiteralPath $o.From $o.To -Recurse }
     # Harmony then writes each patch in the game's log, whatever the mod says itself. So two builds can be compared.
@@ -894,27 +927,30 @@ try {
         $plain = $run.Args -match '-Role close' -and $run.Args -notmatch '-Warned'
         $writes = if ($run.Args -match '-Ships|-Check') { 60 } else { 30 }; $ourGame = 0   # AutoTest gives up after 50 minutes with those, half a minute before we do in a run of the story, and after 15 at most with the rest
         Set-Open $out $writes
-        $stop = "$out\stop"
+        $stop = "$out\stop"; Remove-Item -LiteralPath "$stop-ours" -ErrorAction SilentlyContinue
         # In a process of its own: with its errors redirected in here, one harmless line from Steam would end this script.
         $line = "-NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\run-local.ps1`" $($run.Args) -Minutes $($minutes.ToString([Globalization.CultureInfo]::InvariantCulture)) -Port $Port -PlayerFolder `"$PlayerFolder`" -StopFile `"$stop`" -Game `"$Game`" -GameProcess $GameProcess"
         if ($Launcher) { $line += " -Launcher `"$Launcher`"" }
+        if ($Hidden) { $line += ' -Hidden' }
         Say "Run ${n}$(if ($second) { ' once more' }): $($run.Args)$(if ($run.Or -and $plays -eq $run.Or) { ", on $plays" }), at most $minutes minutes"
         $playing = $true; $looked = $false; $used = [long]0; $reserved = [long]0
         if (-not $Sound) { $silence = New-Object Silence $GameProcess, $began }
+        if ($Hidden) { $watch = New-Object HiddenWatch $GameProcess, $began, "$stop-ours" }
         $child = Start-Process powershell $line -RedirectStandardOutput "$out\run-$n.txt" -RedirectStandardError "$out\run-$n-errors.txt" -WindowStyle Hidden -PassThru
         [void]$child.Handle   # or its exit code is lost
         $asked = Get-Date; $closed = 0; $silent = $null; $itself = $null
         while (-not $child.WaitForExit(1000)) {
+            Stop-Asked
             if (-not $itself) {
-                $itself = Get-Process $GameProcess -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -ge $began } | Select-Object -First 1
+                $itself = Get-Process $GameProcess -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -ge $began -and (-not $watch -or $_.Id -eq $watch.Ours) } | Select-Object -First 1
                 if ($itself) { [void]$itself.Handle }   # opened while it runs, or Windows forgets what it ended with
             }
             if (((Get-Date) - $began).TotalMinutes -gt $minutes + 1 + $spare) { Say "Run $n hangs, so it is stopped from here"; Stop-Process -Id $child.Id; $child.WaitForExit(); Close-OurGame; Stop-Peers; break }
-            # Beside others nobody keeps the PC free for us, so whoever comes back to it has it at once.
-            if ($withOthers -and -not $away -and (Get-LastUse $UsedFile) -gt $began) { $away = $true; if (-not (Test-Path -LiteralPath $stop)) { Say "Somebody uses the PC$(Get-FilmWords $UsedFile), so our game closes"; New-Item $stop | Out-Null } }
+            # Beside others nobody keeps the PC free for us, so whoever comes back to it has it at once. A hidden run isn't in their way: only their game ends it (the owner, 2026-12-29).
+            if ($withOthers -and -not $Hidden -and -not $away -and (Get-LastUse $UsedFile) -gt $began) { $away = $true; if (-not (Test-Path -LiteralPath $stop)) { Say "Somebody uses the PC$(Get-FilmWords $UsedFile), so our game closes"; New-Item $stop | Out-Null } }
             if (((Get-Date) - $asked).TotalSeconds -lt 10) { continue }
             $asked = Get-Date
-            Get-Process $GameProcess -ErrorAction SilentlyContinue | ForEach-Object { if ($_.StartTime -ge $began) { $ourGame = $_.Id }; $used = [Math]::Max($used, $_.PeakWorkingSet64); $reserved = [Math]::Max($reserved, $_.PeakPagedMemorySize64) }
+            Get-Process $GameProcess -ErrorAction SilentlyContinue | ForEach-Object { if ($_.StartTime -ge $began -and (-not $watch -or $_.Id -eq $watch.Ours)) { $ourGame = $_.Id }; $used = [Math]::Max($used, $_.PeakWorkingSet64); $reserved = [Math]::Max($reserved, $_.PeakPagedMemorySize64) }
             try { Set-Open $out $writes $ourGame } catch { }   # still here. It can fail once, while somebody reads it
             # Somebody else in a slot counts at once. That only our gap is gone has to be there twice in a row: when the modpack's
             # tool gets an empty list of processes, it calls every slot free. And a list that can't be read has $patience seconds.
@@ -933,11 +969,13 @@ try {
         $whole = $text -match 'own saves are unchanged: (True|False)'
         if (-not $whole) { Close-OurGame; Stop-Peers }
         $ending = Get-Ending $itself
-        $byHand = Test-ClosedByHand $text $itself
-        if ($byHand) { Say "STOPPED BY THE OWNER: somebody closed the game's window in run $n, so nothing more starts" }
+        Stop-Asked
+        $seen = if ($watch) { $watch.End(); $watch = $null }
+        if ($seen) { $text += "`r`n$seen"; Say "Run ${n}, $seen" }
+        if ($byHand) { } elseif ($byHand = Test-ClosedByHand $text $itself) { Say "STOPPED BY THE OWNER: somebody closed the game's window in run $n, so nothing more starts" }
         $heard = if ($silence) { $silence.End(); $silence = $null } else { 'left on' }
         if ($heard -cmatch 'MUTED') { Say "Run ${n}, the game's sound: $heard" }
-        try { Use-Held { Add-Content -LiteralPath "$out\run-$n.txt" "How the game itself ended: $ending$(if ($byHand) { ', stopped by the owner: somebody closed its window' })", "The game's sound: $heard" } } catch { Say "run-$n.txt can't be written to, so how the game ended is only here: $_" }
+        try { Use-Held { Add-Content -LiteralPath "$out\run-$n.txt" "How the game itself ended: $ending$(if ($byHand) { ', stopped by the owner: somebody closed its window or ended the run' })", "The game's sound: $heard"; if ($seen) { Add-Content -LiteralPath "$out\run-$n.txt" $seen } } } catch { Say "run-$n.txt can't be written to, so how the game ended is only here: $_" }
         $playing = $plain = $false   # its game is closed, so from here on an open one is somebody else's
         Set-Open $out 5
         $changes = @(if ($text -match 'own saves are unchanged: False') { 'run-local.ps1 says that they changed' }) + @(Get-OwnChanges)
@@ -945,6 +983,14 @@ try {
         if (-not $whole) { Say "Run ${n}: run-local.ps1 ended without a word about the player's saves, so this run counts as not made$(if (-not $changes) { '. They are as they were at the start of the night' })" }
         $result = if ($whole) { [regex]::Match($text, 'Result: (\w+)').Groups[1].Value }
         Say "Run $n ended after $([Math]::Round(((Get-Date) - $began).TotalMinutes, 1)) minutes$(if ($child.ExitCode) { ", run-local.ps1 with exit code $($child.ExitCode)" }). Result: $result. The game itself ended $ending$(if ($used) { ". The game took $([Math]::Round($used / 1GB, 1)) GB of memory at most, and reserved $([Math]::Round($reserved / 1GB, 1))" })"
+        # How fast it was drawn, and beside a hidden one what the last one of the same number was that somebody could see.
+        if ($text -match '(FRAMES: [^\r\n]*)') {
+            Say "Run ${n}, $($Matches[1])"
+            if ($Hidden) {
+                $was = Get-ChildItem "$keeps\*\run-$n.txt" | Sort-Object LastWriteTime -Descending | ForEach-Object { $f = $_; [IO.File]::ReadAllText($f.FullName) } | Where-Object { $_ -match 'FRAMES: [^\r\n]*The run is seen' } | Select-Object -First 1
+                Say "  $(if ($was -match '(FRAMES: [^\r\n]*)') { "The last one that was seen, $(Split-Path (Split-Path $f.FullName) -Leaf): $($Matches[1])" } else { "Run $n has never written that down while it was seen, so there is nothing to compare it with" })"
+            }
+        }
         # One that was cut short, or that Steam didn't even start, says nothing about the run. Twice its usual time is enough for one.
         $dead = $text -match 'THE GAME DID NOT START'
         $ours = (Get-Hash $dll) -eq $mine   # or a build changed the DLL just before it was copied
@@ -989,8 +1035,15 @@ finally {
         Stop-Peers
         if ($playing) { Close-OurGame }
     } catch { $wrong += "closing the game: $_" }
+    if ($watch) { Say $watch.End(); $watch = $null }
     if ($silence) { $heard = $silence.End(); if ($heard -cmatch 'MUTED') { Say "The game's sound: $heard" } }
     if (-not $looked) { try { $changes = @(Get-OwnChanges); if ($changes) { $wrong += Stop-ForSaves "Run $n" $changes $out } } catch { $wrong += "looking at the player's saves: $_" } }
+    # Beside a hidden run they have opened the game themselves, with this build still in it. The mod says so there, and closes it before its menu (src\Core\Leftover.cs).
+    # So everything goes back as soon as it has closed, and their next start is theirs.
+    if ($theirs -and (Get-Process $GameProcess -ErrorAction SilentlyContinue)) {
+        Set-Open $out 0; $giveUp = (Get-Date).AddMinutes(10 * $Scale); Say "Theirs is open, with the build of this run in it. Everything is put back when it has closed, and this waits for it until $($giveUp.ToString('HH:mm'))"
+        while ((Get-Date) -lt $giveUp -and (Get-Process $GameProcess -ErrorAction SilentlyContinue)) { Start-Sleep -Seconds 1 }
+    }
     $wrong += @(Restore-Before $out)
     if (-not $Sound -and ($mute = [Silence]::Stays(10))) { $wrong += "the game is still muted in Windows' volume mixer, on $mute outputs, and the player's own would be too. Lift it there while the game is open, or play one more of our runs" }
     $plain = $false

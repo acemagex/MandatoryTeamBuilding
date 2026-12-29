@@ -47,13 +47,16 @@ param([ValidateSet('host', 'join', 'steam', 'looks', 'bodies', 'limp', 'wounds',
       [string]$Game = 'C:\Program Files (x86)\Steam\steamapps\common\Hardspace Shipbreaker',
       [string]$PlayerFolder = "$HOME\AppData\LocalLow\Blackbird Interactive\Hardspace_ Shipbreaker",   # where the game keeps the player's saves and its log
       [string]$StopFile = '',   # test\game-run.ps1 makes this file when the game has to close at once
+      [switch]$Hidden,   # -Hidden: on a desktop that nobody sees, with the mouse left alone (test\hidden.ps1). Through test\game-run.ps1 -Hidden, which also watches it
       [string]$GameProcess = 'Shipbreaker', [string]$Launcher = '')   # for tools\test-tools.ps1, which starts a stand-in instead of the game
 $ErrorActionPreference = 'Stop'
 if ($Warned -and $Role -ne 'close') { throw '-Warned is for -Role close: there is no plan when the mod warns' }
 if ($FromZip -and ($Role -ne 'close' -or $Warned -or $Without)) { throw '-FromZip is for -Role close alone: friends get no tests' }
 if ($Builder -and $Role -notin @{ first = @('close'); save = @('host'); play = @('host'); menu = @('values'); there = @('host', 'join') }[$Builder]) { throw "-Builder $Builder is not for -Role $Role" }
 if ($Without -and $Role -ne 'close') { throw '-Without is for -Role close: every other test is done by our mod' }
+if ($Hidden -and $Role -eq 'close') { throw '-Hidden is not for -Role close: only a test keeps the game from holding the mouse' }
 if (Get-Process $GameProcess -ErrorAction SilentlyContinue) { throw 'The game is already running.' }
+if ($Hidden) { . "$PSScriptRoot\hidden.ps1"; if (-not (Test-OwnRegistry)) { throw $notOwnRegistry } }
 . "$PSScriptRoot\aside.ps1"
 Restore-Aside $Game   # left by one that was killed
 if (-not $Launcher) { $Launcher = (Get-ItemProperty 'HKCU:\Software\Valve\Steam').SteamExe }
@@ -112,6 +115,7 @@ if ($FromZip) {
 }
 $steps = @("role=$(if ($Role -eq 'solo') { 'host' } else { $Role })", "solo=$([int]($Role -eq 'solo'))", "byhand=$([int][bool]$ByHand)", "with=$(if ($Hurts) { 'crew' } else { 'alone' })", "port=$Port", "code=$code", "level=$Level", "seconds=$Seconds", "players=$Players", "leave=$Leave", "breaksuits=$([int][bool]$BreakSuits)", "breakbodies=$([int][bool]$BreakBodies)", "levelme=$([int][bool]$LevelMe)", "hostleaves=$HostLeaves", "hostends=$([int][bool]$HostEnds)", "late=$([int][bool]$Late)", "rejoin=$([int][bool]$Rejoin)", "tomenu=$([int][bool]$ToMenu)", "newrules=$([int][bool]$NewRules)", "goeson=$([int][bool]$GoesOn)", "fails=$([int][bool]$Fails)", "misses=$Misses", "cuts=$([int][bool]$Cuts)", "share=$Share", "prepare=$([int][bool]$Prepare)", "seed=$Seed", "ship=$Ship", "career=$([int][bool]$Career)", "resume=$([int][bool]$Resume)", "hazards=$([int][bool]$Hazards)", "torn=$([int][bool]$Torn)", "slow=$([int][bool]$Slow)", "away=$([int][bool]$Away)", "board=$([int][bool]$Board)", "leaving=$([int][bool]$Leaving)", "evening=$([int][bool]$Evening)", "training=$([int][bool]$Training)", "chooseold=$([int][bool]$ChooseOld)", "crew=$([int][bool]$Crew)", "ui=$([int][bool]$UiShots)", "leaveload=$([int][bool]$LeaveLoad)", "stayout=$StayOut", "record=$([int][bool]$Record)", "twoships=$([int][bool]$TwoShips)", "measure=$(if ($Measure) { if ($MeasureLevel -ge 0) { $MeasureLevel + 2 } else { 1 } } else { 0 })") + $(if ($Kept) { "kept=$Kept" }) + $(if ($Rough) { "rough=$Rough" }) + $(if ($Ships) { "ships=$Ships" }) + $(if ($Checks) { "checks=$Checks" })
 
+if ($Hidden) { $steps += 'hidden=1' }
 if ($Builder) { $steps += "builder=$Builder" }
 if ($Story) { $steps += "story=$Story", "limit=$([int]($Minutes * 60 - 30))" }
 if ($Values) { $steps += "values=$($set -join '|')" }   # a plan has one line for each thing
@@ -187,14 +191,19 @@ try {
     # The tests are in a DLL of their own, which players don't have and the mod only loads when there is a plan (src\TestRun.cs). So it has to be
     # there before the plan is. -Role close has no plan, and is the one run with exactly what a player gets.
     # Both come last, and in here: a plan that is left behind makes a test of the player's next start, so nothing may break off in between.
+    # Somebody can have opened the game themselves since the look at the start. Then nothing of ours may start, and no plan may be there for theirs to take.
+    $tellOurs = { param([int]$process) if ($StopFile) { [IO.File]::WriteAllText("$StopFile-ours", "$process;") } }   # for the watch in game-run.ps1: only this one is ever closed
+    if ($Hidden -and (Get-Process $GameProcess -ErrorAction SilentlyContinue)) { & $tellOurs -1; throw "Somebody has opened $GameProcess meanwhile, so ours doesn't start" }
     if ($Role -ne 'close') { Copy-Item "$PSScriptRoot\..\ShipCoop.Tests.dll" $tests -Force; [IO.File]::WriteAllLines($plan, $steps) }
     $began = Get-Date
-    & $Launcher -applaunch 1161580
+    # Hidden, ours is the one that this starts. Otherwise Steam starts it, and there was none before.
+    if ($Hidden) { $id = [HiddenDesk]::Start("$Game\$GameProcess.exe", '1161580'); & $tellOurs $id } else { & $Launcher -applaunch 1161580 }
+    $ourGames = { Get-Process $GameProcess -ErrorAction SilentlyContinue | Where-Object { -not $Hidden -or $_.Id -eq $id } }
     $end = $began.AddMinutes($Minutes)
     $started = $false; $gaveBack = $false; $menu = $null; $asked = $false; $said = $false; $byItself = $false
     while ((Get-Date) -lt $end -and -not ($StopFile -and (Test-Path -LiteralPath $StopFile))) {
         Start-Sleep -Seconds 2
-        $running = [bool](Get-Process $GameProcess -ErrorAction SilentlyContinue)
+        $running = [bool](& $ourGames)
         if ($running) { $started = $true }
         if ($started -and -not $gaveBack -and -not (Test-Path $plan)) { & $giveBack; $gaveBack = $true }
         if ($started -and -not $running) { $byItself = -not $asked; break }
@@ -206,9 +215,9 @@ try {
     # This script started the game, so it closes it. Steam can be slow: a game that only opens now would stay open for good.
     if (-not $started) {
         'THE GAME DID NOT START in time'
-        for ($i = 0; $i -lt 10 -and -not (Get-Process $GameProcess -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 2 }
+        for ($i = 0; $i -lt 10 -and -not (& $ourGames); $i++) { Start-Sleep -Seconds 2 }
     }
-    Get-Process $GameProcess -ErrorAction SilentlyContinue | ForEach-Object { $asked = $false; "THE GAME HUNG or took too long, closing it"; Stop-Process -Id $_.Id -Force -Confirm:$false; [void]$_.WaitForExit(20000) }
+    & $ourGames | ForEach-Object { $asked = $false; "THE GAME HUNG or took too long, closing it"; Stop-Process -Id $_.Id -Force -Confirm:$false; [void]$_.WaitForExit(20000) }
 }
 finally {
     # Neither is the player's. Also after an error or Ctrl+C, and first the plan: without it, the DLL does nothing. The game deletes the plan
