@@ -26,6 +26,7 @@ namespace ShipCoop
             Test("the hips stay while the view turns", HipsStay);
             Test("a view past the limit drags them along", HipsDragged);
             Test("they get back under the view, without swinging past it", HipsCatchUp);
+            Test("a roll that runs out by itself ends with them under the view", HipsRollOut);
             Test("nothing of the body is in view while a tool is aimed", HipsBusy);
             Test("looking straight down doesn't spin them", HipsLookingDown);
             Test("slow and fast PCs work out the same hips", HipsAnyRate);
@@ -202,6 +203,16 @@ namespace ShipCoop
             Check(h.Down < 60 * 0.06f, "nearly there after half a second: " + h.Down);
             var aside = Looking(30, 35) * Q4.About(P3.Ahead, 15); h.Reset(Q4.None); Look(h, feel, Q4.None, aside, 0.5f); Check(Q4.Apart(h.Turned, aside) > 40, "turned away in every direction"); Look(h, feel, aside, aside, 0.5f, 60, true); Check(Q4.Apart(h.Turned, aside) < 4, "and back from all of them: " + Q4.Apart(h.Turned, aside));
             h.Reset(Q4.None); Look(h, feel, Q4.None, view, 0.5f); h.Step(feel, 1 / 60f, view, true, false); Look(h, feel, view, view, 0.75f); Check(h.Down < 1, "a tap is enough to get all the way: " + h.Down);
+        }
+
+        // As the game rolls: faster for as long as the key is held, and then slower by itself.
+        static void HipsRollOut()
+        {
+            foreach (var rate in new[] { 30, 144 })
+            {
+                var feel = new BodyFeel(); var h = new Hips(); h.Reset(Q4.None); float rolled = 0, speed = 0, most = 0; for (var i = 0; i < 8 * rate; i++) { var held = i < 4 * rate; speed = held ? speed + 17f / rate : speed / (1 + 2f / rate); rolled += speed / rate; h.Step(feel, 1f / rate, Q4.About(P3.Ahead, rolled), held, false); most = Math.Max(most, Math.Abs(h.Away.AngleAbout(P3.Ahead))); }
+                Check(most > 5, "they come after the view: " + most); Near(h.Away.AngleAbout(P3.Ahead), 0, 1, "and end under it, at " + rate + " frames a second");
+            }
         }
 
         static void HipsBusy()

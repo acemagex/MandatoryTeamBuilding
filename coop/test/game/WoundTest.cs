@@ -77,6 +77,7 @@ namespace ShipCoop
             say("WOUNDS: own body there " + (coop.Own.Body != null) + ", gore " + level + Passed(coop.Own.Body != null)); if (coop.Own.Body == null) yield break;
             coop.GoreLevel.Value = Gore.Full; Wounds.Told += sTold.Add; Wounds.Closed += (player, number) => sClosed.Add(number);
             yield return BodyTest.Dressed(coop, sFigures, say);
+            foreach (var a in sFigures) a.Hide(); yield return HipsTest.Run(coop, Figure(0, Eyes.position + Eyes.forward * 3, Eyes.rotation), sMe, say);   // has nothing to do with wounds: it only needs a player alone in a bay and a figure, for 18 s
             yield return Standing();
             yield return ByCause();
             yield return Own();
