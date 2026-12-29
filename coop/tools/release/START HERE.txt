@@ -170,8 +170,8 @@ NOT FIXED OR NOT SHARED YET
 - In the next shift, a body that was burnt or frozen lies there without those marks.
 - After a long roll, others can see your hips a little crooked.
 - Someone who leans on a wall that slants towards their feet can have a foot in it.
-- When the host's story goes on with no ship in the bay, the Hab loads again for everyone. If your
-  screen stays black after that, press SPACE or click the left mouse button: the room is behind it.
+- When the host's story goes on with no ship in the bay, the Hab loads again for everyone. Your
+  screen can be black for a moment before the room comes.
 - Guests don't see Lou's visit in the host's Hab. Your own career offers it later, to play or skip.
 - A guest can read "CHARACTER NAME, CHARACTER LOCATION, NO TEXT AVAILABLE" as the subtitle of
   what somebody says. Only the words are missing.
