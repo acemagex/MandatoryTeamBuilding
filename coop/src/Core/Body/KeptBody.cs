@@ -1,6 +1,6 @@
 // The dead, so that they can be made again: for the next shift on the same ship, for whoever comes later, and after the game was closed. A body is how it stood when it went limp, all that was
-// done to it, in that order, and where its pieces lie now. Which pieces those are every PC works out of the cuts (BodyPiece). The cuts and the places are kept as the messages that tell them
-// (DeadNews.cs), so what is refused there is refused here. Nothing here says how a body looks: that is up to each player's gore setting.
+// done to it, in that order, and where its pieces lie now and what has become of each (Fate.cs). Which pieces those are every PC works out of the cuts (BodyPiece). The cuts and the places are kept as
+// the messages that tell them (DeadNews.cs), so what is refused there is refused here. Nothing here says how a wound looks: that is up to each player's gore setting.
 // The half that needs the game: Players\BodiesStay.cs makes them, Ship\SharedBodies.cs tells the others and Ship\KeepBodies.cs has the file. No game code here.
 using System;
 using System.Collections.Generic;
@@ -38,7 +38,7 @@ namespace ShipCoop
     // Where one piece is, as whoever moves it would say it.
     public sealed class KeptPiece
     {
-        public byte Mover; public BodyMoves Is;
+        public byte Mover; public BodyMoves Is; public Fate Fate = Fate.Whole;
 
         // Which of these it is, or null. Two can have the same name: a stump of which a cut in two left nothing begins where the limb came off, and so does that limb. So it goes by the limbs too. Not by
         // the order: of a body that was cut in two, the half in a player's hand keeps its place there. For two that are alike in both, take each away once it is found.
@@ -71,7 +71,7 @@ namespace ShipCoop
             w.Write(Player); w.Write(Number); w.Write((byte)((Limb ? 1 : 0) | (Old ? 2 : 0) | (Down ? 4 : 0))); w.Write(Cuts); w.Write(Holes); Remains.Write(w);
             PackedPose.V(Place).Write(w); PackedPose.Write(w, Facing); PackedPose.Write(w, Pose);
             w.Write((byte)Scars.Length); foreach (var s in Scars) s.Write(w);
-            w.Write((byte)Pieces.Length); foreach (var p in Pieces) { var at = p.Is.ToBytes(); w.Write(p.Mover); w.Write((ushort)at.Length); w.Write(at); }
+            w.Write((byte)Pieces.Length); foreach (var p in Pieces) { var at = p.Is.ToBytes(); w.Write(p.Mover); w.Write((ushort)at.Length); w.Write(at); p.Fate.Write(w); }
         }
 
         internal static KeptBody Read(BinaryReader r)
@@ -83,8 +83,8 @@ namespace ShipCoop
             k.Pieces = new KeptPiece[Count(r, MostPieces)];
             for (var i = 0; i < k.Pieces.Length; i++)
             {
-                var p = k.Pieces[i] = new KeptPiece { Mover = r.ReadByte(), Is = BodyMoves.From(r.ReadBytes(r.ReadUInt16())) };
-                if (p.Mover >= Session.MaxPlayers || p.Is.Piece.Player != k.Player || p.Is.Piece.Number != k.Number) throw new InvalidDataException("Bad piece of a body");
+                var p = k.Pieces[i] = new KeptPiece { Mover = r.ReadByte(), Is = BodyMoves.From(r.ReadBytes(r.ReadUInt16())), Fate = Fate.Read(r) };
+                if (p.Mover >= Session.MaxPlayers || p.Is.Piece.Player != k.Player || p.Is.Piece.Number != k.Number || p.Fate.Gone) throw new InvalidDataException("Bad piece of a body");
             }
             return k;
         }
@@ -119,7 +119,7 @@ namespace ShipCoop
     public static class KeptBodies
     {
         public const string FileName = "Ship Co-op bodies.dat";
-        const int Begins = 0x31444253;   // "SBD1". Another number when the messages in it change
+        const int Begins = 0x32444253;   // "SBD2". Another number when the messages in it change
         const int MostShips = 20, Print = 32, Largest = 16 * 1024 * 1024;
 
         sealed class One { public string Career; public byte[] Ship; public KeptBody[] Bodies; }
