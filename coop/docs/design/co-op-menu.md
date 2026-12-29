@@ -6,7 +6,7 @@ Set by the owner:
 
 - No window of ours over the game's screens: the game's own pages, rows and question boxes.
 - F8's test values stay where they are. Only what players need moves.
-- The mod keeps its name until the move to the shared repository, and is called Mandatory Team Building then. The name stands in one place, `src/Core/ModName.cs`, for the page too.
+- The mod is called Mandatory Team Building since the move to the shared repository. The name stands in one place, `src/Core/ModName.cs`, for the page too.
 
 ## The way in
 

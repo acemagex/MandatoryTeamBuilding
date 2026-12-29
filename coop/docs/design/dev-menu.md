@@ -233,7 +233,7 @@ Its code is a class of its own, `Ui/DevMenu.cs`, from the first day. `CoopMenu.c
 ### How it looks
 
 ```
-COMP. HSSB CO-OP                                              VERSION 0.51.0 · F8 TO CLOSE
+MANDATORY TEAM BUILDING                                               0.51.0 · F8 TO CLOSE
  SESSION     SETTINGS     CHAT     VALUES
  3 VALUES ARE CHANGED, SINCE 3 JANUARY.                          [ SHOW ]   [ RESET ALL ]
  [ search ______________ ]   [ ONLY CHANGED ]         Changes reach the others at once.

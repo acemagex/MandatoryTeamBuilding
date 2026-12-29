@@ -1,6 +1,8 @@
 {written for 0.54.0}
-Comp. HSSB Co-Op {version} (build {build}) - play test
-=====================================================
+Mandatory Team Building {version} (build {build}) - play test
+============================================================
+
+This is the co-op mod that was called "Comp. HSSB Co-Op". Its file is still ShipCoop.dll.
 
 EVERYONE needs exactly this one: version {version}, build {build}. It can't connect to any other,
 0.53.0 included: if you have that one, replace it on every PC before you play together.
@@ -24,8 +26,8 @@ INSTALL (every player)
    Start the game once and quit, so BepInEx makes its folders.
 3. Copy the BepInEx folder from this zip into the game folder (it only adds
    BepInEx\plugins\ShipCoop.dll; replace the old one if asked).
-4. Start the game. The main menu shows "Comp. HSSB Co-Op {version}" and build {build}
-   at the bottom right. Everyone must show the same version and build.
+4. Start the game. The main menu shows "Mandatory Team Building {version}" and build
+   {build} at the bottom right. Everyone must show the same version and build.
 5. Whoever hosts: numbers that you changed in F8 > Values stay, also from 0.53.0, and the main
    menu tells you: "... values are changed". To play with the usual ones, press "Reset all" at
    the top of F8. Yours are then kept in F8 > Values as "before the reset".
