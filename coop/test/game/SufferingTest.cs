@@ -26,7 +26,7 @@ namespace ShipCoop
         {
             sCoop = coop; sFolder = folder; var figures = new List<Avatar>();
             for (var end = Time.realtimeSinceStartup + 60; coop.Own.Body == null && Time.realtimeSinceStartup < end; ) yield return null;
-            Suffering.Twitches = true; Suffering.Acted = BodyState.Choking | BodyState.Burning | BodyState.Pulled;   // also the moves that wait for the owner's yes: these pictures are for that
+            var acted = Suffering.Acted; Suffering.Twitches = true; Suffering.Acted = BodyState.Choking | BodyState.Burning | BodyState.Pulled;   // also the moves that wait for the owner's yes: these pictures are for that
             var me = Suffering.Mine(out _); say("SUFFERING: this player is well: " + me + Passed(me.Packed == 0));
             // Alone nobody has asked for the paint of the others yet, nor for the smoke that the jet at the collar is made of. Both take some frames, and are only loaded while somebody goes on asking.
             yield return BodyTest.Dressed(coop, figures, say); if (figures.Any(a => a.Body == null)) { say("SUFFERING: no figures. RESULT FAIL"); yield break; }
@@ -64,7 +64,7 @@ namespace ShipCoop
             say("SUFFERING: the longest frame with four on fire " + burning.ToString("F0") + " ms, without " + sSlowest.ToString("F0") + "; nothing goes on after death" + Passed(!Enumerable.Range(0, 4).Any(Suffering.HasEffect)));
             yield return Die(figures, say); figures[0].Root.SetActive(false); yield return Film(figures[1], say); foreach (var a in figures) a.Root.SetActive(false); yield return BodyPictures.Run(coop, folder, figures, say); hands.TryEquipAfterGrab(); foreach (var a in figures) a.Root.SetActive(false); yield return Own(say);
             for (var i = 0; i < 4; i++) Suffering.Hide(i);
-            Suffering.Acted = BodyState.Nothing; Suffering.Twitches = false;
+            Suffering.Acted = acted; Suffering.Twitches = false;
             foreach (var a in figures) UnityEngine.Object.Destroy(a.Root);
             yield return null;
             var left = Ours<Transform>("ShipCoop Fire", "ShipCoop Current", "ShipCoop Cold", "ShipCoop smoke", "ShipCoop leak", "ShipCoop suffering", "ShipCoop visor").Length; say("SUFFERING: left behind " + left + Passed(left == 0));

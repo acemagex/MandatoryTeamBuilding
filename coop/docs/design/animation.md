@@ -103,24 +103,26 @@ Planned on 2026-12-24 from what is decided: [the goals](../../../docs/goals.md),
 | Move | Clips | Plays when | Length | Body | Round |
 |---|---|---|---|---|---|
 | Floating idle | `drift` | nothing else does | loop, 4 s | whole | done, waits for the owner |
-| Thrusting forward | `thrust_start`, `_hold`, `_stop` | the forward jets fire | 1.2 s, loop 2 s, 2.7 s | whole | done, waits for the owner |
+| Thrusting forward | `thrust_start`, `_hold`, `_stop` | the forward jets fire | 1.4 s, loop 2 s, 3.3 s | whole | from Cascadeur, in |
 | Switching tools | `switch_tool` | another tool is chosen; it changes at frame 22 | 1.5 s | upper | **final** |
 | Patting out a fire | `fire_pat_out` | burning ends. Follows the game's burning clip; hands land at frames 18, 28, 37, 55, 61, 67, 73, 79, 86 | 4.5 s | whole | done, waits for the owner |
-| Thrusting back | `thrust_back_start`, `_hold`, `_stop` | those jets fire | as forward | whole | 1: made, waits for the owner |
+| Thrusting back | `thrust_back_start`, `_hold`, `_stop` | those jets fire | as forward | whole | from Cascadeur, in |
 | A tool held ready | `tool_ready` | a tool is in the hand. Begins and ends where `switch_tool` does | loop, 4 s | upper | 1: made, waits for the owner |
-| Thrusting left, right | `thrust_left_…`, `thrust_right_…` | those jets fire | as forward | whole | 1: made, waits for the owner |
-| Thrusting up, down | `thrust_up_…`, `thrust_down_…` | those jets fire | as forward | whole | 1: made, waits for the owner |
-| Bracing on a wall | `brace_start`, `brace_hold` | a hand holds something that doesn't move | 0.9 s, loop 4 s | whole; code puts the hands on the spot | 2: made, waits for the owner |
-| Pushing off | `push_off` | that hand lets go with a push. It begins as `brace_hold` does, and the hands leave at frame 20 | 2.4 s, back in the idle | whole; code keeps the hands on the wall until they leave | 2: made, waits for the owner |
+| Thrusting left, right | `thrust_left_…`, `thrust_right_…` | those jets fire | as forward | whole | from Cascadeur, in |
+| Thrusting up, down | `thrust_up_…`, `thrust_down_…` | those jets fire | as forward | whole | from Cascadeur, in |
+| Bracing on a wall | `brace_start`, `brace_hold` | a hand holds something that doesn't move | 3.8 s, loop 4 s | whole; code puts the hands on the spot | from Cascadeur, in |
+| Pushing off | `push_off` | that hand lets go with a push. It begins as `brace_hold` does, and the hands leave at frame 20 | 4.9 s, back in the idle | whole; code keeps the hands on the wall until they leave | from Cascadeur, in |
 | Rolling left, right | `roll_left_…`, `roll_right_…` | the roll jets fire | 0.8 s, loop 2 s, 1.6 s | whole. Chest and head go ahead, arms and legs come after; the turning itself is code | 4: made, waits for the owner |
+
+**The new moves from Cascadeur, 28 December 2026:** all six thrusts, both moves for a fire, `burn` (A) and `burn_b` (B), `choke`, `air_pull`, and `brace` with `push_off` are in. **The owner hasn't seen `choke_stop` yet,** and judges it in the game. **Clipping that is known:** in `burn` the right upper arm goes into the helmet's lower edge at each pat on the shoulder, as deep as in the video that the owner saw. In `choke_stop` the helmet's rim goes about 5 cm into the chest plate during the long breath. What of these a body shows in the game says `Suffering.Acted`. Run 133 plays each of them once (`MOVES`).
 
 ### Hurt, and still alive
 
 | Move | Clips | Plays when | Length | Body | Until then | Round |
 |---|---|---|---|---|---|---|
-| Choking: hands at the neck, legs kicking | `choke_start`, `_hold`, `_stop` | the air is gone ([D3](damage-and-death.md#d3-stinger-anywhere-else), [D8](damage-and-death.md#d8-out-of-air), [D9](damage-and-death.md#d9-broken-helmet-and-leaking-suit)). `_stop` when there is air again | 1 s, loop 4 s, 1.6 s | whole | the middle of the game's `death_asphyxiation` | 2: made, waits for the owner |
-| Beating out flames | `burn_start`, `_hold`, `_stop` | burning ([D4](damage-and-death.md#d4-fire)), 5 s and more. Hands land in the loop at frames 4, 14, 36, 42 and 48 | 1 s, loop 2.4 s, 1.8 s | whole | the game's `fire`, then our `fire_pat_out` | 2: made, waits for the owner |
-| Pulled by air, arms out | `air_pull_start`, `_hold`, `_stop` | the air rushes out ([D12](damage-and-death.md#d12-decompression)). | 0.7 s, loop 2 s, 2.2 s | whole; code turns it along the pull | the thrust that fits | 2: made, waits for the owner |
+| Choking: hands at the neck, legs kicking | `choke_start`, `_hold`, `_stop` | the air is gone ([D3](damage-and-death.md#d3-stinger-anywhere-else), [D8](damage-and-death.md#d8-out-of-air), [D9](damage-and-death.md#d9-broken-helmet-and-leaking-suit)). `_stop` when there is air again | 7.2 s, loop 12.5 s, 5.2 s | whole | the middle of the game's `death_asphyxiation` | from Cascadeur, seen by the owner on 28 December 2026 without its end, in |
+| Beating out flames | `burn_start`, `_hold`, `_stop`, or the same three of `burn_b` | burning ([D4](damage-and-death.md#d4-fire)), 5 s and more. The files say when a hand lands. In the loop: frames 7, 39, 49, 63, 72, 85, 91, 98, 103 and 142, in `burn_b` 71 instead of 72 | 1.9 s, loop 5 s, 4.7 s | whole | the game's `fire`, then our `fire_pat_out` | from Cascadeur, seen by the owner on 28 December 2026, in |
+| Pulled by air, arms out | `air_pull_start`, `_hold`, `_stop` | the air rushes out ([D12](damage-and-death.md#d12-decompression)). | 1.4 s, loop 3 s, 4.4 s | whole; code turns it along the pull | the thrust that fits | from Cascadeur, in |
 | Hit in the belly | `hit_belly` | a hole there (D3), and later a hard knock ([D13](damage-and-death.md#d13-impact)). Only once its name is in `BodyClips.Approved` | 1.3 s | difference | nothing | 2: made, waits for the owner |
 | Hit in an arm or a leg | `hit_arm_left`, `_right`, `hit_leg_left`, `_right` | the same, there | 1.2 s each | difference | nothing | 3: made, waits for the owner |
 | Holding the stump of an arm | `stump_arm_right_start`, `_hold`, and left | from losing the arm to the patch kit ([D20](damage-and-death.md#d20-limb-off)) | 1 s, loop 3 s. No end: code fades | upper; **code leads the other hand to the stump** ([how](#a-hand-on-a-stump)) | `generic_react` once | 3: made, waits for the owner |

@@ -353,10 +353,11 @@ namespace ShipCoop
                 Passed(drifts && thrusts && hit && atOnce && before == Tool.Cutter && changed > 0.5f && changed < 1 && brakes != null && brakes.StartsWith("thrust_back")));
 
             // What lasts, one after the other.
-            foreach (var lasts in new[] { BodyState.Choking, BodyState.Burning, BodyState.Bracing })
+            foreach (var (lasts, move) in new[] { (BodyState.Choking, "choke"), (BodyState.Burning, "burn"), (BodyState.Bracing, "brace") })
             {
-                a.Body.Is = lasts; yield return For(2.5f, gone => Step(a, sStage, view)); var plays = clips.Playing; yield return Shot("lasts-" + lasts.ToString().ToLowerInvariant());
-                a.Body.Is = BodyState.Nothing; yield return For(2.5f, gone => Step(a, sStage, view));   // the longest way out of it takes 1.8 s
+                Func<string, float> takes = part => sCoop.Moves[move + part]?.Seconds ?? 0;
+                a.Body.Is = lasts; yield return For(takes("_start") + 1.5f, gone => Step(a, sStage, view)); var plays = clips.Playing; yield return Shot("lasts-" + lasts.ToString().ToLowerInvariant());
+                a.Body.Is = BodyState.Nothing; yield return For(takes("_stop") + 1, gone => Step(a, sStage, view));
                 sSay("LASTS " + lasts + ": " + plays + ", afterwards " + clips.Playing + Passed(plays != null && plays.EndsWith("_hold") && clips.Playing == "drift"));
             }
             a.Hide();

@@ -55,9 +55,9 @@ namespace ShipCoop
         const float Follow = 0.1f;             // seconds between two looks at where the limbs are now
         const float Fades = 4;                 // seconds that what already burns goes on after the end
 
-        // Which of choking, burning and being pulled a body acts out: those whose move the owner has said yes to (docs\animation-pipeline.md), and so far that is none. A move goes in here with that yes.
+        // Which of choking, burning, being pulled and holding on a body acts out: those whose move the owner has said yes to (docs\animation-pipeline.md). Since 29 December 2026 that is all four.
         // Everything else on them shows without it. Tests put all of them in, for the pictures.
-        public static BodyState Acted = BodyState.Nothing;
+        public static BodyState Acted = BodyState.Burning | BodyState.Choking | BodyState.Pulled | BodyState.Bracing;
         const BodyState Ours = BodyState.Choking | BodyState.Burning | BodyState.Pulled;
 
         static readonly Dictionary<Element, string> sEffects = new Dictionary<Element, string>
@@ -148,6 +148,7 @@ namespace ShipCoop
             public One(int player) { Seen = new StateSeen(player + 1); }
         }
         static readonly One[] sAll = new One[Session.MaxPlayers];
+        static readonly FireMoves[] sFires = Enumerable.Range(0, Session.MaxPlayers).Select(i => new FireMoves()).ToArray();   // not in One: that is gone whenever they are out of sight
 
         // For tests: what is shown on a player right now.
         public static PlayerState Shown(int player) => sAll[player] == null ? new PlayerState() : sAll[player].Seen.Now;
@@ -167,7 +168,8 @@ namespace ShipCoop
         {
             one.Fell = -1; Remember(avatar.Player, state); one.Seen.Step(state, Time.timeAsDouble); state = one.Seen.Now;
             var body = avatar.Body; var middle = body == null ? avatar.Root.transform : body.Bone(Bones.Spine2); var head = body == null ? avatar.Root.transform : body.Bone(Bones.Head);
-            if (body != null) body.Is = (body.Is & ~Ours) | (state.Lasts & Acted);
+            var fire = sFires[avatar.Player]; fire.Step(state.Element == Element.Fire, Coop.Visit, avatar.Player, Dials.Moves.Fire.Whole, Time.timeAsDouble);
+            if (body != null) { body.Is = (body.Is & ~Ours) | (state.Lasts & Acted); body.Clips.Second = fire.Second; }
 
             if (body != null)
             {

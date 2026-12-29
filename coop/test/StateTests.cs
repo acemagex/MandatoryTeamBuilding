@@ -15,6 +15,7 @@ namespace ShipCoop
             Test("each state begins and ends, whatever the order", StateOrder);
             Test("glass breaks once, and not for somebody who comes into view", StateOnce);
             Test("whoever is irradiated coughs now and then", StateCough);
+            Test("each fire gets one of the two moves, and keeps it", StateFires);
             Test("flames start all over the body, and nowhere else", StateDots);
             Test("the visor is found, and all that is drawn lies on it", GlassFound);
             Test("a hole stays inside the rim, cracks and mist too", GlassInside);
@@ -206,6 +207,26 @@ namespace ShipCoop
             seen.Step(gone, 0); Check(!seen.Breaks, "it was broken before"); seen.Step(whole, 1); seen.Step(gone, 2); Check(seen.Breaks, "now it breaks"); seen.Step(gone, 3); Check(!seen.Breaks, "once");
             seen.Step(new PlayerState { Dead = true, Visor = HelmetState.Gone }, 4); Check(!seen.Breaks, "not for the dead"); seen.Step(whole, 5); seen.Step(leaks, 6); Check(seen.Sprays && !seen.Breaks, "a leak begins"); seen.Step(leaks, 7); Check(!seen.Sprays, "once");
             seen.Forget(); seen.Step(gone, 8); Check(!seen.Breaks, "out of sight, and back");
+        }
+
+        // The choice between the two moves for a fire.
+        static void StateFires()
+        {
+            Func<int, int, int, List<bool>> fires = (ship, player, wanted) =>
+            {
+                var f = new FireMoves(); var all = new List<bool>(); var t = 0.0;
+                for (var i = 0; i < 40; i++)
+                {
+                    for (var end = t + 5; t < end; t += 0.1) { f.Step(true, ship, player, wanted, t); if (t > end - 5 + 0.05) Check(f.Second == all[all.Count - 1], "it changed while they burn"); else all.Add(f.Second); }
+                    for (var end = t + 3; t < end; t += 0.1) { f.Step(false, ship, player, 0, t); Check(f.Second == all[all.Count - 1], "it changed when the fire went out, and the end of the other move would play"); }
+                }
+                return all;
+            };
+            Check(fires(7, 1, 1).All(b => !b) && fires(7, 1, 2).All(b => b), "always the one that is wanted"); Check(fires(7, 1, 0).SequenceEqual(fires(7, 1, 0)), "the same on another PC");
+            var many = Enumerable.Range(1, 50).SelectMany(ship => Enumerable.Range(0, 4).Select(p => fires(ship, p, 0))).ToArray(); var share = many.Average(a => a.Count(b => b)) / 40; Check(share > 0.45 && share < 0.55, "both come up: " + share);
+            var first = many.Count(a => a[0]); Check(first > 70 && first < 130, "also as the first fire in a ship: " + first + " of 200"); Check(many.All(a => a.Contains(true) && a.Contains(false)), "nobody has only one of them");
+            // The game puts a fire out and lights it again at once when somebody stays in the flames.
+            var one = new FireMoves(); one.Step(true, 3, 0, 1, 0); one.Step(false, 3, 0, 2, 1); one.Step(true, 3, 0, 2, 1.5); Check(!one.Second, "still the same fire"); one.Step(false, 3, 0, 2, 2); one.Step(true, 3, 0, 2, 4.5); Check(one.Second, "a new one, with what is wanted now");
         }
 
         static void StateCough()

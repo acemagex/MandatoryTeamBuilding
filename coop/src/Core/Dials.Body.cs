@@ -19,7 +19,7 @@ namespace ShipCoop
 
             public static readonly Dial PullAhead = Dial.Look("Air pulls, boots ahead", 80, 0, 100, "°", "How far air that pulls turns the body, with the boots ahead.");
             public static readonly Dial PullAside = Dial.Look("Air pulls, boots aside", 60, 0, 90, "°", "The same with the boots to the side or behind.");
-            public static readonly Dial PullEase = Dial.Look("Air pulls, how soon", 0.7f, 0.05f, 3, "s", "The time to turn there and back.");
+            public static readonly Dial PullEase = Dial.Look("Air pulls, how soon", 1.4f, 0.05f, 3, "s", "The time to turn there and back.");
 
             public static readonly Dial SwingAhead = Dial.Look("Legs trail, ahead", 9, 0, 30, "° per m/s", "How far the legs trail when the body flies ahead or back.");
             public static readonly Dial SwingSide = Dial.Look("Legs trail, aside", 6, 0, 30, "° per m/s", "The same to the side.");
@@ -58,6 +58,12 @@ namespace ShipCoop
             public static readonly Dial FadeTurn = Dial.Look("Fade, joints", 270, 100, 2000, "° per s", "A joint turns no faster while a move fades into another.");
             public static readonly Dial BusyArms = Dial.Look("Blow on busy arms", 25, 0, 100, "%", "How much of a blow the arms show while the hands are busy.");
             public static readonly Dial ThrustAfter = Dial.Look("Thrust shows after", 0.15f, 0, 1, "s", "A push lasts this long before the body stretches out for it.");
+        }
+
+        // Which move plays, where there is more than one.
+        public static class Moves
+        {
+            public static readonly Dial Fire = Dial.Look("Burning, which move", 0, 0, 2, "", "0: by chance, once for each fire. 1: always the first. 2: always the second. From the next fire on.").By(1).Next();
         }
 
         // Those that went limp. The joints' own limits aren't here: they are how far a person bends.

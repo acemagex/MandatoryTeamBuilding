@@ -267,7 +267,8 @@ namespace ShipCoop
 
         static void HipsPulled()
         {
-            var feel = new BodyFeel(); var h = new Hips(); Action<Q4, P3, float, bool> pull = (view, to, seconds, busy) => { for (var i = 0; i < Math.Round(seconds * 60); i++) { h.Step(feel, 1 / 60f, view, false, busy, to); Check(h.Spin.Length < 750, "no jump: " + h.Spin.Length); } };
+            var feel = new BodyFeel { PullEase = 0.7f };   // the times below go by that
+            var h = new Hips(); Action<Q4, P3, float, bool> pull = (view, to, seconds, busy) => { for (var i = 0; i < Math.Round(seconds * 60); i++) { h.Step(feel, 1 / 60f, view, false, busy, to); Check(h.Spin.Length < 750, "no jump: " + h.Spin.Length); } };
             // Boots along the pull, wherever the player looks, and no further off the view than a back and a neck can bend.
             foreach (var view in new[] { Q4.None, Looking(40, 120) }) foreach (var c in new[] { new[] { 0, -1, 0, 0 }, new[] { 0, -1, 1, 0 }, new[] { 1, -1, 0, 0 }, new[] { 0, 0, 1, 10 }, new[] { 1, 0, 0, 30 }, new[] { -1, 0, 0, 30 }, new[] { 0, 0, -1, 30 } })
             {
@@ -293,7 +294,7 @@ namespace ShipCoop
         // Somebody who holds on and looks at that hand, with the hole behind: the hand stays, the boots go to the hole, and the head goes on looking.
         static void BodyPulled()
         {
-            var feel = new BodyFeel(); var m = new BodyMotion(Person()); var clip = Hanging(); var hold = new P3(-0.15f, 0, 0.3f); var behind = 0f;
+            var feel = new BodyFeel { PullEase = 0.7f }; var m = new BodyMotion(Person()); var clip = Hanging(); var hold = new P3(-0.15f, 0, 0.3f); var behind = 0f;
             for (var i = 0; i < 180; i++)
             {
                 var now = Looks(new P3(), Q4.None); now.LeftHand = new Grip { On = true, At = hold }; now.ClipLegs = 1; if (i >= 60) now.Pull = -P3.Ahead; m.Step(feel, now, clip);

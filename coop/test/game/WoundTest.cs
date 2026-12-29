@@ -85,6 +85,8 @@ namespace ShipCoop
             yield return Marks();
             yield return Dead();
             yield return ByOneCall();
+            // Has nothing to do with wounds: it only needs four figures, for 40 s.
+            foreach (var a in sFigures) a.Hide(); var ahead = Eyes.position + Eyes.forward * 3.4f + Eyes.up * 0.6f; var faces = Quaternion.LookRotation(-Eyes.forward, Eyes.up) * Quaternion.Euler(0, 25, 0); yield return MovesTest.Run(coop, Enumerable.Range(0, 4).Select(i => Figure(i, ahead, faces)).ToArray(), ahead, Eyes.right, faces, folder, say);
             coop.GoreLevel.Value = level; foreach (var a in sFigures) UnityEngine.Object.Destroy(a.Root); sFigures.Clear();
         }
 
