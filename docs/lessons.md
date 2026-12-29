@@ -95,6 +95,7 @@ Things that went wrong once and could again. One entry each: the rule, why, the 
 - **Never search a whole drive, least of all beside an open game.** `find /` from Git Bash goes through every drive and all their mods, ran for two minutes beside the game and found nothing. Look in the repository, the main checkout's `local` folder and the session notes, whose `reading-the-game` folder has the scripts that read the game's code and assets. (2026-12-27)
 - **The secret scan takes long names with digits for keys.** Ten of the game's names in the table of its story stopped a commit. The way out is a line for exactly that shape in `.secret-scan-ignore`, never a whole file. Then put a made-up key into the same file once and see that it is still found. (2026-12-27)
 - **A new parameter can be a variable that the script has already,** as PowerShell doesn't look at upper and lower case. `-With <folder>` in `game-run.ps1` would have been the `$with` that `-Values` and the kept ships use, and a typed parameter turns whatever is put into it into text. So search the whole script for the name first, without its case. Found while reading it over, before it ran. (2026-12-27)
+- **A video in a browser is a load like any other.** Stills were being picked out of films, page after page, when somebody else's measurement began on the same PC, and its first minutes had them running beside it. Look whether something is being measured before each page, not only before the first. (2026-12-29)
 
 ## The game
 
