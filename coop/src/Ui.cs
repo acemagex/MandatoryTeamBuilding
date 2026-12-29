@@ -246,9 +246,11 @@ namespace ShipCoop
             var title = Ui.Label(mRoot, text, 32, Ui.Orange, "Bold", TextAlignmentOptions.BottomLeft);
             title.characterSpacing = 3;
             title.enableWordWrapping = false;
-            Ui.Place(title, Pad, mY, Width - 2 * Pad, 40);
             var small = Ui.Label(mRoot, right, 15, Ui.Dim, "Medium", TextAlignmentOptions.BottomRight);
             small.characterSpacing = 2;
+            var room = Width - 2 * Pad - small.preferredWidth - 16; var wide = title.preferredWidth;
+            if (wide > room) title.fontSize = Mathf.Max(20, title.fontSize * room / wide);   // a long name gets smaller letters, and doesn't run into the text at its right
+            Ui.Place(title, Pad, mY, Width - 2 * Pad, 40);
             Ui.Place(small, Pad, mY, Width - 2 * Pad, 34);
             mY += 46;
             Line(Ui.Orange, 2);

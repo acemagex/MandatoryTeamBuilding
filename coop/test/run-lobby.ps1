@@ -40,6 +40,6 @@ if ($Finish) {
     Get-Process -Id $id -ErrorAction SilentlyContinue | Where-Object ProcessName -eq 'Shipbreaker' | ForEach-Object { 'THE GAME HUNG or took too long, closing it'; Stop-Process -Id $_.Id -Force -Confirm:$false; [void]$_.WaitForExit(20000) }   # this script started it
     $result = Join-Path $folder 'autotest-result.txt'
     "Result: $(if (Test-Path $result) { Get-Content $result } else { 'none' })"
-    Select-String -Path $log -Pattern 'Ship Co-op|Comp\. HSSB|ShipCoop|Exception' | ForEach-Object Line
+    Select-String -Path $log -Pattern 'Mandatory Team Building|ShipCoop|Exception' | ForEach-Object Line
     Remove-Item $plan, $tests -ErrorAction SilentlyContinue
 }

@@ -70,7 +70,7 @@ function Test-Miscount([string]$line) {
 }
 # An error of ours in the game's log, which a run can have although all its lines passed: 38 of them did while a click with the mouse threw (28 December 2026). Only what the mod itself logs as one. An error of the
 # game's can have our code in its stack and be harmless (runs 64 and 67). Not what a test breaks on purpose, as 63 and 116 do.
-$modName = [regex]::Escape([regex]::Match([IO.File]::ReadAllText("$(Split-Path $PSScriptRoot -Parent)\src\Core\ModName.cs"), 'Short = "([^"]+)"').Groups[1].Value)
+$modName = [regex]::Escape([regex]::Match([IO.File]::ReadAllText("$(Split-Path $PSScriptRoot -Parent)\src\Core\ModName.cs"), 'Name = "([^"]+)"').Groups[1].Value)
 function Test-OurError([string]$line) { $line -cmatch "^\[(Error|Fatal) *: *$modName\]" -and $line -notmatch 'a test asked for this' }
 $noPieces = 'Joined pieces counted here 0 and 0, by the host 0 and 0 FAIL: the host had none'   # 223 salvages only single parts, so its guest never has any to compare
 # What piece U found on 2026-12-24. Ship 12 with seed 3 leaks coolant and has three radioactive filters; with seed 2 no ship has anything

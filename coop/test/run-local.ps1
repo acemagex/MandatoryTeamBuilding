@@ -98,7 +98,7 @@ $build = & $getId (Resolve-Path "$PSScriptRoot\..\ShipCoop.dll").Path
 $version = [regex]::Match([IO.File]::ReadAllText("$PSScriptRoot\..\src\Plugin.cs"), 'Version = "([^"]+)"').Groups[1].Value
 $code = 'LOCALTEST'
 if ($FromZip) {
-    $zip = "$PSScriptRoot\..\dist\ShipCoop-$version-$($build.Substring(0, 8))-for-friends.zip"
+    $zip = "$PSScriptRoot\..\dist\MandatoryTeamBuilding-$version-$($build.Substring(0, 8))-for-friends.zip"
     if (-not (Test-Path -LiteralPath $zip)) { throw "There is no $zip. tools\release.ps1 makes it" }
     Remove-Item -LiteralPath "$Game\BepInEx\plugins\ShipCoop.dll" -Confirm:$false   # or a zip without the mod would pass, with the one that is there
     $unpacked = Join-Path ([IO.Path]::GetTempPath()) ('shipcoop-zip-' + [Guid]::NewGuid().ToString('N'))
@@ -241,4 +241,4 @@ if ($Torn) {   # the moment of each death, as the one who died says it, against 
 }
 if ($Training) { "The other player was told why hosting ended. RESULT $(if (Select-String -Path "$PSScriptRoot\obj\peer-1.txt" -SimpleMatch 'ended: The host has started a training') { 'PASS' } else { 'FAIL' })" }
 '== game'; Get-Item "$PlayerFolder\Player.log" -ErrorAction SilentlyContinue | Where-Object LastWriteTime -ge $began |   # not the one of an earlier start
-    Select-String -Pattern 'Ship Co-op|Comp\. HSSB|ShipCoop|Exception' | ForEach-Object Line
+    Select-String -Pattern 'Mandatory Team Building|ShipCoop|Exception' | ForEach-Object Line

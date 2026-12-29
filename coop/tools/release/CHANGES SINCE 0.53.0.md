@@ -1,7 +1,7 @@
 {written for 0.54.0}
-# Comp. HSSB Co-Op: what changed from 0.53.0 to 0.54.0
+# Mandatory Team Building: what changed from 0.53.0 to 0.54.0
 
-For coding agents who work on the mod's first author's own version. Players find the short list in `START HERE.txt`. This page is only a guide: the source is shared with you, and file names and pages here are from there.
+For whoever works on the mod, people and coding agents: what is new, where its code is, and which page describes it. Players find the short list in `START HERE.txt`. The source is at https://github.com/acemagex/MandatoryTeamBuilding, and the paths here count from its folder `coop/`. How to work there is in its `CONTRIBUTING.md` and `AGENTS.md`.
 
 | | 0.53.0 | 0.54.0 (this one) |
 |---|---|---|
@@ -30,9 +30,9 @@ For coding agents who work on the mod's first author's own version. Players find
 
 ## The network
 
-`docs/network-messages.md` has every message with its bytes. The row of protocol 118 in its table of versions names all that is new or different since 117. Numbers up to 99 stay yours, ours begin at 100.
+`docs/network-messages.md` has every message with its bytes. The row of protocol 118 in its table of versions names all that is new or different since 117. A new message takes the next free number from 100 up, and any change to a message a new protocol number: `docs/network-messages.md` says how to get one.
 
-## Two rules that saved us trouble
+## Two rules to keep
 
 - **What is copied from the game's screens keeps no script of the game.** Keep places, pictures and texts of a copy, never its `Button`: that is destroyed, and the first click throws (`src/Game/GameCopy.cs`).
 - **An error of ours in the game's log fails a test run,** also when every line of it passed (`test/game-run.ps1`).

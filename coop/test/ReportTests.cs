@@ -39,7 +39,7 @@ namespace ShipCoop
             var kept = Reports.Pick(new[] { "Loading textures", "[Info   :Ship Co-op] 12:00:00 Connected to Bob", "Chat window opened", "NullReferenceException: Object", "  at Some.Method ()", "  at Other.Method ()", "Back to normal", "  at nothing" });
             Check(string.Join("|", kept) == "[Info   :Ship Co-op] 12:00:00 Connected to Bob|NullReferenceException: Object|  at Some.Method ()|  at Other.Method ()", string.Join("|", kept));
             // By the name that it has now, and by those before.
-            foreach (var name in new[] { ModName.Short, "Comp. HSSB Co-Op", "Ship Co-op" }) Check(Reports.Pick(new[] { "[Info   :" + name + "] 12:00:00 Hosting", "[Info   :Another mod] ready" }).Length == 1, "the lines of " + name);
+            foreach (var name in new[] { ModName.Name, "Comp. HSSB Co-Op", "Ship Co-op" }) Check(Reports.Pick(new[] { "[Info   :" + name + "] 12:00:00 Hosting", "[Info   :Another mod] ready" }).Length == 1, "the lines of " + name);
             // Some errors have a second line in front of where they happened.
             kept = Reports.Pick(new[] { "ArgumentOutOfRangeException: < 0 || > this.Length", "Parameter name: startIndex", "  at System.String.LastIndexOfAny ()", "  at Some.Method ()", "Back to normal", "Parameter name: other", "  at nothing" });
             Check(string.Join("|", kept) == "ArgumentOutOfRangeException: < 0 || > this.Length|Parameter name: startIndex|  at System.String.LastIndexOfAny ()|  at Some.Method ()", string.Join("|", kept));
