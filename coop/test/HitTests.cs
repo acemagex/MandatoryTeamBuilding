@@ -24,6 +24,7 @@ namespace ShipCoop
             Test("a kit closes what was open, and nothing made later", KitCloses);
             Test("a limb is gone only once", LimbOnce);
             Test("a new limb is sold once, and whoever cut it off pays", LimbSold);
+            Test("the number of a wound is given once", NumbersOnce);
             Test("a sale is said again to whoever missed it", SoldAgain);
             Test("who pays when they aren't there", LimbUnpaid);
             Test("without an answer the figure is whole again", Unanswered);
@@ -214,6 +215,17 @@ namespace ShipCoop
             Check(Ask(j, 2, Off(1, 12, Bones.RightElbow, 2)) == ShipCoop.Refusal.None && Sold(j, 1, tool, out back) == ShipCoop.Refusal.None && back.Payer == 2 && back.Last == 5, "the new one comes off too, by somebody else");
             Ask(j, 0, Off(1, 13, Bones.RightElbow, 4)); Ask(j, 0, Shot(1, 14, HitDoes.Deadly, 5, Bones.Head)); Check(Sold(j, 1, tool, out _) == ShipCoop.Refusal.Dead, "the host has counted a deadly hit"); j.Died(1, 100, 14); Check(Sold(j, 1, tool, out _) == ShipCoop.Refusal.Dead, "dead");
             j.Lives(1, 101, 20); Check(Sold(j, 1, tool, out _, 101) == ShipCoop.Refusal.LimbThere, "a new clone has all of them"); Check(Sold(j, 3, tool, out _) == ShipCoop.Refusal.NobodyThere, "nobody");
+        }
+
+        // A limb that came off is called after its wound for as long as it lies there: past a new limb, a new life and the next ship.
+        static void NumbersOnce()
+        {
+            var j = Crew(); var claims = 0; var names = new List<int>();
+            void Loses(int player, double when) { var why = j.Judge(0, Off(player, when, Bones.RightElbow, ++claims), true, true, 50, 1, when, out var news); Check(why == ShipCoop.Refusal.None, "an arm of player " + player + " at " + when + " s: " + why); names.Add(BodyCut.Loose(news.Number)); }
+            Loses(1, 10); Loses(2, 11); Check(Sold(j, 1, OpenWounds.ToolArm, out _) == ShipCoop.Refusal.None, "a new arm"); Loses(1, 12);
+            j.Died(1, 100, 13); j.Lives(1, 101, 14); Loses(1, 24); j.Whole(); Loses(1, 25);
+            j.Clear(); for (var i = 0; i < 3; i++) { j.Here(i, true); j.Lives(i, 200 + i, 30); } Loses(1, 40);
+            Check(names.Count == 6 && names.Distinct().Count() == 6 && names.All(n => n < 0), "names of the six arms: " + string.Join(" ", names));
         }
 
         // Whoever's connection was gone in that moment hears of it later, and nobody pays twice.

@@ -154,7 +154,7 @@ namespace ShipCoop
                 if (!mPieces.TryGetValue(piece, out var it)) return;
                 kept.Mover = (byte)it.Track.Mover; kept.Is.Turn = it.Track.Turn; if (it.Track.Mover != Me) kept.Is.Rests = it.Placed;   // only its mover looks whether it rests
             });
-            all = all.Where((k, i) => !all.Skip(i + 1).Any(o => o.Is(k.Player, k.Number))).ToList();   // a name once: of two loose limbs that are called the same, the newer one
+            all = all.Where((k, i) => !all.Skip(i + 1).Any(o => o.Is(k.Player, k.Number))).ToList();   // a name once, or nobody could read the list
             return new BodiesHere { Visit = mCoop.Visit, All = all.ToArray() };
         }
 
@@ -173,7 +173,7 @@ namespace ShipCoop
             }
             var own = mCoop.Dead.Own; var mine = said.All.FirstOrDefault(k => k.Down && k.Player == Me);   // this player lay dead when the connection broke, and still does
             if (own != null && mine != null && Whose(own) == null) Add(new One { Dead = own, Player = Me, Number = mine.Number, Mover = Me });
-            var all = said.All.Where(k => !mAll.Any(o => o.Player == k.Player && o.Number == k.Number && (k.Number >= 0 || o.Dead.Old == k.Old))).ToArray(); mCuts.Drop(c => all.Any(k => k.Is(c.Player, c.Number)) && !Comes(c.Player, c.Number));   // made already, before the host said this. But one that is still being made is as the first list had it, and what came since isn't in that
+            var all = said.All.Where(k => Find(k.Player, k.Number) == null).ToArray(); mCuts.Drop(c => all.Any(k => k.Is(c.Player, c.Number)) && !Comes(c.Player, c.Number));   // made already, before the host said this. But one that is still being made is as the first list had it, and what came since isn't in that
             foreach (var piece in all.SelectMany(k => k.Pieces)) if (piece.Is.Rests) mRested[piece.Is.Piece] = new KeyValuePair<int, BodyMoves>(piece.Mover, piece.Is); else mRested.Remove(piece.Is.Piece);
             mAwaited.RemoveAll(a => all.Any(k => k.Down && k.Player == a.Value.Player)); mCoop.Dead.Lay(all);
             mCoop.Log.LogInfo("Bodies: " + said.All.Length + " lie here by the host's word, and " + all.Length + " of them are new here");
@@ -196,8 +196,9 @@ namespace ShipCoop
         One Whose(DeadBody dead) => mAll.FirstOrDefault(o => o.Dead == dead);
         One Whose(LimpBody piece) { foreach (var one in mAll) if (one.Dead.Pieces.Contains(piece)) return one; return null; }
 
-        // The newest of that name: a limb of somebody's earlier life can have the same, as those are called after their wounds. From before this shift they have a number that nobody else has.
-        One Find(int player, int number) { for (var i = mAll.Count - 1; i >= 0; i--) if (mAll[i].Player == player && mAll[i].Number == number && !(number < 0 && mAll[i].Dead.Old)) return mAll[i]; return null; }
+        // By its name, whether its player has a new life or a new limb since or not. A name is given once: the host counts deaths and wounds on for as long as its game runs (HitJudge), and whoever begins to host
+        // names all that lies there anew (Begin).
+        One Find(int player, int number) => mAll.FindLast(o => o.Player == player && o.Number == number);
 
         // A body as every PC calls it, and the one that is called so here. False and null: it is only on one PC.
         public bool Shares(DeadBody dead, out int player, out int number)

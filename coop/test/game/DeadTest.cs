@@ -112,9 +112,32 @@ namespace ShipCoop
             var ice = last.Pieces[0]; var froze = ice.Fate.ToString(); ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(sFolder, "bodies-dead-frozen.png")); var asked = BodyFates.Thawed; yield return Until(() => !ice.Fate.Any, 8); Dials.Deaths.Thaws.Now = usual;
             say("DEAD, frozen: another player's body was " + froze + ", and is " + ice.Fate + " after this PC has asked " + (BodyFates.Thawed - asked) + " time(s) for it to thaw" + Passed(shared.Made > made && froze == "frosted, stiff" && !ice.Fate.Any && BodyFates.Thawed == asked + 1));
             Order(23, stood, 0); yield return Until(() => coop.Visible().Contains(other), 4);
+            yield return OldLimb(other);
 
             yield return Until(() => coop.Dead.Pieces.All(p => p.Calming.Rests || shared.MoverOf(p) != coop.Me), 40); say("DEAD at the end: " + shared.Summary()); Order(0, stood, 0);
             yield return Later();
+        }
+
+        static bool Plane(ref int bone, out P3 normal, out float away)
+        {
+            var kit = sCoop.Kit.Body; var axis = kit.SkinTurned[bone].Back * (kit.SkinAt[bone + 1] - kit.SkinAt[bone]); normal = axis.Unit;
+            return Wound.Across(kit, sCoop.Own.Body.Look.Shape, ref bone, axis * 0.5f, ref normal, out away);
+        }
+
+        // This player's leg comes off, and they get a new one, as from the kiosk. The old one is still the same for everybody: the stand-in carries it off, and then it is cut through the shin.
+        static IEnumerator OldLimb(int other)
+        {
+            const int Number = 9001; var shared = sCoop.SharedDead; var me = sCoop.Me; var eyes = LynxCameraController.MainCameraTransform; int hip = Bones.LeftHip, knee = Bones.LeftKnee;
+            if (!Plane(ref hip, out var normal, out var away) || !Plane(ref knee, out var way, out var far)) { sSay("DEAD, a leg of an earlier life: no cut through it. RESULT FAIL"); yield break; }
+            sCoop.Wounds.Limb(me, Number, hip, normal, away, Vector3.zero); yield return Until(() => sCoop.Dead.All.Any(d => d.Limb && d.Wound == Number), 5);
+            var leg = sCoop.Dead.All.LastOrDefault(d => d.Limb && d.Wound == Number); if (leg == null) { sSay("DEAD, a leg of an earlier life: it didn't come off. RESULT FAIL"); yield break; }
+            sCoop.Wounds.NewLimb(me, new[] { Number }); var piece = leg.Pieces[0]; MachineTest.Put(piece, eyes.position + eyes.forward * 2.5f + eyes.right);
+            yield return Until(() => piece.Calming.Rests, 10); var told = shared.Told; yield return Until(() => shared.Told > told, 2);   // the stand-in has to know where it lies, as above
+
+            var from = piece.Middle(); Order(21, from, 0); yield return Until(() => shared.MoverOf(piece) == other, 5); var taken = shared.MoverOf(piece) == other; yield return Steps.Seconds(5);
+            var up = piece.Middle().y - from.y; var left = shared.Off(piece); sCoop.Dead.Ask(leg, new BodyCut { Is = CutKind.Limb, Bone = (byte)knee, Way = way, Away = far }); yield return Until(() => leg.Pieces.Count > 1, 6);
+            sSay("DEAD, a leg of an earlier life: marked as that " + leg.Old + ", another player has it " + taken + ", it went " + up.ToString("F2") + " m up of 1.5 and lies " + (left * 1000).ToString("F1") + " mm from where they said, and a cut makes " + leg.Pieces.Count + " pieces of it"
+                + Passed(leg.Old && taken && Mathf.Abs(up - 1.5f) < 0.1f && left >= 0 && left < 0.005f && leg.Pieces.Count == 2));
         }
 
         // For who comes later. Hosting, the stand-in asks. As a guest, this player leaves and is back. The stand-in can't say what was done to a body, so it is told that here and gives it back.
