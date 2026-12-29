@@ -1,4 +1,4 @@
-# What the PCs tell each other (0.54.0, protocol 118)
+# What the PCs tell each other (0.55.0, protocol 118)
 
 ## Who decides
 

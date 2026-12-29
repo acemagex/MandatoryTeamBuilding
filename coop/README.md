@@ -1,4 +1,4 @@
-# Comprehensive Hardspace Shipbreaker Co-Op mod 0.54.0
+# Comprehensive Hardspace Shipbreaker Co-Op mod 0.55.0
 
 "Comp. HSSB Co-Op" for short. (The file is still ShipCoop.dll, so settings and installs carry over.)
 
