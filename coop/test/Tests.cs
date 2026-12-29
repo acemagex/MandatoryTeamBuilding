@@ -95,11 +95,11 @@ namespace ShipCoop
             Test("a goodbye still gets through a slow connection", RoughBye);
         }
 
-        // These two wait for real seconds to pass, so each has a group of its own.
+        // These two take some seconds over a real connection, so each has a group of its own.
         [Group("loose")]
         static void LooseTests()
         {
-            Test("a PC that stands still isn't taken for lost positions", StoodStill);
+            Test("nothing that may get lost stays behind here", AllLeave);
             Test("a lost position doesn't hold up the next ones", LooseTalk);
         }
 
@@ -862,74 +862,92 @@ namespace ShipCoop
             }
         }
 
-        // The longest time without a position while other messages came in. Where nothing came in at all, neither way, the PC stood still and no lost
-        // position did it. So such a stretch counts for 150 ms at most: a lost message holds up the old way for about that long, and that isn't the PC.
-        static double Without(IEnumerable<double> positions, IEnumerable<double> others)
+        // Over a connection that loses nothing, each position and each movement comes. So one that doesn't was never sent. The next position is
+        // only sent when this one is there, as it would take its place.
+        static void AllLeave()
         {
-            var first = positions.Min();
-            double last = first, since = 0, most = 0;
-            foreach (var c in positions.Select(t => new { At = t, Position = true }).Concat(others.Select(t => new { At = t, Position = false })).Where(c => c.At > first).OrderBy(c => c.At))
+            using (var host = new Session(Make(true)))
+            using (var join = new Session(Make(false)))
             {
-                since += Math.Min(c.At - last, 0.15); last = c.At;
-                most = Math.Max(most, since);
-                if (c.Position) since = 0;
+                Next(host, Msg.Connected); Next(join, Msg.Connected);
+                for (int turn = 0, moves = 0; turn < 100; turn++)
+                {
+                    host.SendPose(Said(new Pose { Time = turn, Qw = 1 }));
+                    for (var i = 0; i < 3; i++) { host.SendLoose(Msg.Moves, BitConverter.GetBytes(turn * 3 + i)); host.Send(Msg.Gone, new byte[4]); }
+                    var posed = false;
+                    Wait(() =>
+                    {
+                        for (Frame f; join.TryReceive(out f); )
+                        {
+                            if (f.Type == Msg.Pose) { Check((int)ShipCoop.Posed.From(f.Body).Pose.Time == turn, "another position than that of turn " + turn); posed = true; }
+                            if (f.Type == Msg.Moves) Check(BitConverter.ToInt32(f.Body, 0) == moves++, "movement " + (moves - 1) + " didn't come");
+                        }
+                        return posed && moves == turn * 3 + 3;
+                    }, "the position and the three movements of turn " + turn, 30);
+                }
+                Check(join.Others().Single().LooseLost == 0, "some count as lost");
             }
-            return most;
-        }
-
-        // Made-up times, so that it can't depend on the PC: one of each every 30 ms, for 3 s.
-        static void StoodStill()
-        {
-            var quiet = Enumerable.Range(0, 100).Select(i => i * 0.03).ToArray();
-            Near(Without(quiet, quiet), 0.03, 1e-6, "a quiet PC");
-            var stood = quiet.Select(t => t < 1.5 ? t : t + 0.45).ToArray();
-            Near(Without(stood, stood), 0.15, 1e-6, "everything stood still for 0.48 s");
-            var some = quiet.Where((t, i) => i < 40 || i >= 56).ToArray();
-            Near(Without(some, quiet), 0.51, 1e-6, "16 positions in a row are lost, and the rest comes");
-            Near(Without(some, quiet.Where((t, i) => i < 45 || i >= 49)), 0.51, 1e-6, "and the old way is held up by 0.15 s meanwhile");
-            Near(Without(quiet.Take(80), quiet), 0.6, 1e-6, "no more positions, to the end");
         }
 
         // The same lossy connection twice: positions sent loosely, and sent as they were before 0.13.2, where a lost one held up the rest.
+        // A busy PC sends less in a second and stretches every gap. So nothing here goes by its clock: a turn lasts until its last certain message is
+        // there, and there are turns until enough has been lost. Two times are only compared when both messages left one right after the other.
         static void LooseTalk()
         {
+            const int each = 10, most = 400;   // of either kind in a turn, so that a lost one has others right behind it; and turns. About 60 are enough
+            const double late = 0.05;          // seconds. A lost one that is sent again takes 0.1 longer than the others, and the wobble is 0.01
             using (var host = new Session(Make(true)))
-            using (var join = JoinRough("ping=70 wobble=10 loss=3"))
+            using (var join = JoinRough("ping=70 wobble=10 loss=5"))
             {
                 Next(host, Msg.Connected); Next(join, Msg.Connected);
-                var order = 0; var sent = 0; var poses = 0; var moves = 0; var olds = 0;
-                var movesAt = new Dictionary<int, double>(); var oldAt = new Dictionary<int, double>();   // when each arrived; the two with one number were sent together
-                var posesAt = new List<double>();
-                double lastPose = 0, lastOld = 0, gap = 0, oldGap = 0; var long_ = 0; var oldLong = 0;
-                var end = Session.Now + 12;
-                while (Session.Now < end)
+                var info = join.Others().Single(); var posed = new HashSet<int>();                              // the turns whose position came
+                var looseAt = new Dictionary<int, double>(); var certainAt = new Dictionary<int, double>();   // when each arrived; the two with one number were sent together
+                int turns = 0, settled, lost, behind, waited, heldUp, unposed, inARow;
+                do
                 {
-                    host.SendPose(Said(new Pose { Time = Session.Now, Qw = 1 }));
-                    host.SendLoose(Msg.Moves, BitConverter.GetBytes(sent));
-                    host.Send(Msg.Gone, BitConverter.GetBytes(sent++));
-                    Thread.Sleep(20);
-                    Frame f;
-                    while (join.TryReceive(out f))
+                    host.SendPose(Said(new Pose { Time = turns, Qw = 1 }));
+                    for (var i = turns * each; i < (turns + 1) * each; i++) { host.SendLoose(Msg.Moves, BitConverter.GetBytes(i)); host.Send(Msg.Gone, BitConverter.GetBytes(i)); }
+                    turns++;
+                    Wait(() =>
                     {
-                        if (f.Type == Msg.Pose) { if (lastPose > 0) { gap = Math.Max(gap, f.At - lastPose); if (f.At - lastPose > 0.15) long_++; } lastPose = f.At; poses++; posesAt.Add(f.At); }
-                        if (f.Type == Msg.Moves) { Check(f.Loose, "not marked as loose"); movesAt[BitConverter.ToInt32(f.Body, 0)] = f.At; moves++; }
-                        if (f.Type == Msg.Gone) { Check(BitConverter.ToInt32(f.Body, 0) == order, "order"); oldAt[order++] = f.At; if (lastOld > 0) { oldGap = Math.Max(oldGap, f.At - lastOld); if (f.At - lastOld > 0.15) oldLong++; } lastOld = f.At; olds++; }
+                        for (Frame f; join.TryReceive(out f); )
+                        {
+                            if (f.Type == Msg.Pose) { Check(f.Loose, "a position isn't marked as loose"); posed.Add((int)ShipCoop.Posed.From(f.Body).Pose.Time); }
+                            if (f.Type == Msg.Moves) { Check(f.Loose, "not marked as loose"); looseAt[BitConverter.ToInt32(f.Body, 0)] = f.At; }
+                            if (f.Type == Msg.Gone) { Check(BitConverter.ToInt32(f.Body, 0) == certainAt.Count, "order"); certainAt[certainAt.Count] = f.At; }
+                        }
+                        return certainAt.Count == turns * each;
+                    }, "the certain messages of turn " + turns, 30);
+
+                    // What left three turns ago is here by now, or lost: the host wrote it before a certain message that has come in since.
+                    settled = Math.Max(0, turns - 3);
+                    lost = behind = waited = heldUp = unposed = inARow = 0;
+                    for (int turn = 0, row = 0; turn < settled; turn++)
+                    {
+                        var held = false;
+                        for (int n = 0, i = turn * each; n < each; n++, i++)
+                        {
+                            double at, before, after;
+                            if (looseAt.TryGetValue(i, out at)) { held |= certainAt[i] - at > late; continue; }
+                            lost++;
+                            if (n == 0 || n == each - 1 || !looseAt.TryGetValue(i - 1, out before) || !looseAt.TryGetValue(i + 1, out after)) continue;
+                            behind++; if (after - before > late) waited++;
+                        }
+                        if (held) heldUp++;
+                        if (posed.Contains(turn)) row = 0; else { unposed++; inARow = Math.Max(inARow, ++row); }
                     }
                 }
-                var info = join.Others().Single();
-                Console.WriteLine("     gaps on a connection that loses 3%: loosely at most " + (gap * 1000).ToString("F0") + " ms, " + long_ + " over 150 ms; the old way " + (oldGap * 1000).ToString("F0") + " ms, " + oldLong + " over 150 ms. " + info.LooseLost + " of " + (info.LooseIn + info.LooseLost) + " lost");
-                // Compared in pairs, not by the longest gaps: a PC that is busy for a moment stretches both of those the same.
-                var both = movesAt.Keys.Where(oldAt.ContainsKey).ToArray();
-                var held = both.Count(i => movesAt[i] - oldAt[i] > 0.05); var oldHeld = both.Count(i => oldAt[i] - movesAt[i] > 0.05);
-                Console.WriteLine("     held up by a lost one: " + held + " sent loosely, " + oldHeld + " the old way, of " + both.Length);
-                Check(oldHeld > 0 && held * 5 < oldHeld, "held up: " + held + " sent loosely, " + oldHeld + " the old way");
-                Check(poses > 0, "no position came");
-                var without = Without(posesAt, movesAt.Values.Concat(oldAt.Values));
-                Console.WriteLine("     without a position while others came in: at most " + (without * 1000).ToString("F0") + " ms");
-                Check(without < 0.35, "no position for " + without + " s, while others came in");
-                // Only a player's newest position waits to be sent. So the last one of these also notices when our own sending stops for more than about 1.4 s in all.
-                Check(moves < sent && moves > sent * 0.85 && poses > sent * 0.85, "moves " + moves + ", positions " + poses + " of " + sent);
-                Check(info.LooseLost > 0, "no loss counted");
+                while (turns < most && (behind < 20 || heldUp < 10 || unposed < 3));
+
+                var counted = info.LooseLost;
+                Console.WriteLine("     " + turns + " turns on a connection that loses 5%: " + lost + " of " + settled * each + " sent loosely were lost, and " + waited + " of " + behind + " right behind one waited; the old way was held up in " + heldUp + " turns");
+                Console.WriteLine("     " + unposed + " positions didn't come, at most " + inARow + " in a row; " + counted + " counted as lost, pings too");
+                Check(behind >= 20 && unposed >= 3, "hardly anything was lost, so it isn't sent loosely: " + lost + " messages, " + unposed + " positions");
+                Check(heldUp >= 10, "a lost one held up the old way in only " + heldUp + " turns, so there is nothing to compare with");
+                Check(waited * 2 < behind, "held up: " + waited + " of the " + behind + " right behind a lost one");
+                // All that didn't come was lost on the way, and none of it here. Of the positions one may also have made room for the next before it left.
+                Check(lost <= counted && lost < settled * each * 0.15, lost + " of " + settled * each + " didn't come, " + counted + " counted as lost");
+                Check(inARow < 8, inARow + " positions in a row didn't come");
             }
         }
 
