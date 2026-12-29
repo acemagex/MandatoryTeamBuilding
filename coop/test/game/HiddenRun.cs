@@ -41,9 +41,13 @@ namespace ShipCoop
             Box all, now; all.L = GetSystemMetrics(76); all.T = GetSystemMetrics(77); all.R = all.L + GetSystemMetrics(78) - 1; all.B = all.T + GetSystemMetrics(79);
             ClipCursor(ref all); GetClipCursor(out now);
             if (sHolds != 1 || now.R == all.R) { foreach (var d in sInstead) d.Undo(); Free(IntPtr.Zero); throw new InvalidOperationException("The game would hold the mouse of whoever uses the PC"); }
-            sHolds = 0;
+            sHolds = 0; Application.quitting += GiveBack;
             harmony.Patch(AccessTools.Method(typeof(LynxUserOptions), "ApplyAllOptions"), postfix: new HarmonyMethod(typeof(HiddenRun), nameof(InWindow)));
         }
+
+        // Unity uses the two once more after Mono has ended, and with C# behind them every hidden game ended with the fault 0xE0000001. So Windows gets them
+        // back when the game begins to close. The lock goes first, while they still do nothing: then all that Unity can ask for is to let go of the mouse.
+        static void GiveBack() { Cursor.lockState = CursorLockMode.None; foreach (var d in sInstead) d.Undo(); }
 
         static void Lead(string name, Delegate to) { sInstead.Add(new NativeDetour(GetProcAddress(GetModuleHandle("user32.dll"), name), Marshal.GetFunctionPointerForDelegate(to))); }
 
