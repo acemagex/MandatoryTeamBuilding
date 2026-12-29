@@ -1,0 +1,11 @@
+<Solution>
+  <Project Path="ShipCoop.csproj" />
+  <Project Path="test/game/ShipCoop.Tests.csproj" />
+  <Project Path="test/BankTest.csproj" />
+  <Project Path="test/FakePeer.csproj" />
+  <Project Path="test/GameTest.csproj" />
+  <Project Path="test/PatchTest.csproj" />
+  <Project Path="test/Tests.csproj" />
+  <Project Path="tools/NameCheck.csproj" />
+  <Project Path="tools/sounds/MakeSounds.csproj" />
+</Solution>

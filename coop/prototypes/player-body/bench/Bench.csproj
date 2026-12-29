@@ -1,0 +1,13 @@
+<!-- The offline bench. build.ps1 -Bench builds and runs it. Mod: the folder with the mod's source, from build.ps1. -->
+<Project>
+  <PropertyGroup><ImportDirectoryBuildProps>false</ImportDirectoryBuildProps></PropertyGroup>
+  <Import Project="$(Mod)\Directory.Build.props" />
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <PropertyGroup><OutputType>Exe</OutputType><Optimize>true</Optimize></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;..\..\player-rig\Glb.cs" />
+    <Compile Include="$(Mod)\src\Core\**\*.cs" />   <!-- all that knows nothing of the game, the body too, as in test\NoGame.props -->
+    <Reference Include="System;System.Core;System.Drawing" />   <!-- Drawing: the words on a sheet of pictures. It is in Windows -->
+  </ItemGroup>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+</Project>

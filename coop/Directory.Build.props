@@ -1,0 +1,51 @@
+<!-- What all projects here have in common. build.ps1 builds them, and says more. -->
+<Project>
+  <PropertyGroup>
+    <Game Condition="'$(Game)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Hardspace Shipbreaker</Game>
+    <Managed>$(Game)\Shipbreaker_Data\Managed</Managed>
+    <Core>$(Game)\BepInEx\core</Core>
+    <Root>$(MSBuildThisFileDirectory)</Root>
+
+    <!-- C# 9 is the newest whose code runs in the game's Mono without surprises: docs\compiler.md. -->
+    <LangVersion>9.0</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
+    <DisableImplicitConfigurationDefines>true</DisableImplicitConfigurationDefines>
+    <DisableDiagnosticTracing>true</DisableDiagnosticTracing>
+    <ImplicitUsings>disable</ImplicitUsings>
+
+    <!-- Of the SDK's analyzers only the rules in .editorconfig. 9 are the compiler's own newer warnings: a Vector3 compared with null, for one. -->
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>10.0</AnalysisLevel>
+    <AnalysisMode>None</AnalysisMode>
+    <DiscoverGlobalAnalyzerConfigFiles>false</DiscoverGlobalAnalyzerConfigFiles>
+    <WarningLevel>9</WarningLevel>
+
+    <!-- The same source gives the same file in every folder, so also the same build number. -->
+    <Deterministic>true</Deterministic>
+    <PathMap>$(Root)=/</PathMap>
+    <DebugType>none</DebugType>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+
+    <!-- The .NET Framework that is in Windows, not Microsoft's package with its reference files: nothing is downloaded. -->
+    <TargetFramework>net472</TargetFramework>
+    <FrameworkPathOverride>$(WINDIR)\Microsoft.NET\Framework64\v4.0.30319</FrameworkPathOverride>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <NuGetAudit>false</NuGetAudit>
+    <!-- BepInEx's own files ask for the .NET Framework 3.5 and get 4. That is fine, and was never a warning before. -->
+    <MSBuildWarningsAsMessages>MSB3276</MSBuildWarningsAsMessages>
+
+    <!-- Everything goes to test\obj, which git ignores. No compiler stays in memory afterwards. -->
+    <BaseIntermediateOutputPath>$(Root)test\obj\build\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <OutputPath>$(Root)test\obj\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <UseSharedCompilation>false</UseSharedCompilation>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets>
+  </PropertyGroup>
+</Project>

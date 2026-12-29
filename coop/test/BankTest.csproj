@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="BankTest.cs;game\Loudness.cs;..\src\Core\Body\Gore.cs;..\src\Core\CryCuts.cs;..\src\Core\GameTakes.cs;..\src\Core\RadioFilter.cs;..\src\Core\SoundBank.cs;..\src\Core\SoundList.cs;..\src\Core\Voices.cs" />
+    <Reference Include="System;System.Core" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,179 @@
+{written for 0.54.0}
+Comp. HSSB Co-Op {version} (build {build}) - play test
+=====================================================
+
+EVERYONE needs exactly this one: version {version}, build {build}. It can't connect to any other,
+0.53.0 included: if you have that one, replace it on every PC before you play together.
+
+TRY THIS TOGETHER (first in a Free Play ship, where dying costs nothing)
+1. Cut an arm or a leg off each other with the splitsaw. Same stump and same limb for both?
+   In Free Play that kills after 15 seconds, and no patch kit helps there. It is meant so.
+2. Cut each other in two. You look out of your own body, and are back after 3 seconds.
+3. Both cut the same dead body, and then both pull it: by hand, and with the grapple.
+4. Then a career shift, in a career with lives to spare: lose the LEFT arm, use a patch kit,
+   and get air. Do you live?
+For 5 seconds after someone has come back, nobody can hurt them.
+Anything odd: press F9 on BOTH PCs, right away. TEST SESSION.txt has more to try.
+
+INSTALL (every player)
+1. Close Hardspace: Shipbreaker. If you have an older ShipCoop.dll in BepInEx\plugins, copy
+   it to your desktop first: it is your way back.
+2. If you don't have BepInEx yet: download BepInEx 5.4.23.6 for Windows x64 from the
+   official page https://github.com/BepInEx/BepInEx/releases and unzip it into the game
+   folder (Steam > Hardspace: Shipbreaker > Manage > Browse local files).
+   Start the game once and quit, so BepInEx makes its folders.
+3. Copy the BepInEx folder from this zip into the game folder (it only adds
+   BepInEx\plugins\ShipCoop.dll; replace the old one if asked).
+4. Start the game. The main menu shows "Comp. HSSB Co-Op {version}" and build {build}
+   at the bottom right. Everyone must show the same version and build.
+5. Whoever hosts: numbers that you changed in F8 > Values stay, also from 0.53.0, and the main
+   menu tells you: "... values are changed". To play with the usual ones, press "Reset all" at
+   the top of F8. Yours are then kept in F8 > Values as "before the reset".
+
+BACK TO THE VERSION BEFORE (every player, as the two can't play together)
+Close the game and copy your old ShipCoop.dll from the desktop over the new one in
+BepInEx\plugins. If you had none, delete the new one. Your careers stay as they are. Never keep
+two of them in BepInEx\plugins, also not under another name.
+
+PLAY
+- Host: CO-OP in the main menu or the pause menu, then Host for Steam friends, then Invite.
+- Friends: accept the Steam invite (or CO-OP, then Join next to the host's name).
+  If CO-OP is ever missing from the menus, the same is in F8.
+- Host then continues their career or starts a Free Play ship; everyone loads it.
+- For a career shift, every guest needs a career of their own past the training.
+- Before each career shift: everyone goes to the job board in the Hab and presses READY.
+
+KEYS
+- CO-OP in the main menu and the pause menu: players, invite, leave, the crew's rules
+- F8  test menu: the same once more, and Values. F8 or Esc closes it
+      Values has every number that can be tuned, for the host. Changes stay after you close
+      the game, until "Reset all" at the top of F8.
+- Enter  type a chat message, Enter sends, Esc cancels (T stays the scanner)
+- B  ping a part or place
+- N  skip what is being said, for you only
+- Patch kit  the game's own key: closes holes and stumps. After that your suit needs air
+- F7  play-test checklist
+- F9  send a problem report (please press it when something goes wrong). A box opens: say what
+      went wrong, Enter sends it, Esc sends it without
+- Right click  with a player on your grapple: reels them in, as it does a part. F throws them
+
+THE CHECKLIST (F7)
+- Most rows tick themselves. Four are for you to judge and tick by hand: others' cuts and
+  tools look right, thrown parts keep going, same salvage total for everyone, sounds are
+  right. To get the mouse, open the pause menu FIRST (Esc), then press F7.
+- Text chat only ticks once a line has gone each way: write one, and get one back.
+- Esc opens the pause menu and leaves the list open. F7 closes it.
+- The list starts empty again with every new version.
+
+NEW IN {version}
+Tested on one PC, apart from what NOT SEEN IN THE GAME YET names below. None of it has been
+played between real PCs yet.
+
+- CO-OP is in the game's own main menu and pause menu: host, invite, join, leave, go back to the
+  host's ship, who is there, and the crew's rules. F8 stays for test values and reports.
+- The host is asked before a shift ends for the whole crew, and before they leave the others
+  alone. For a guest the way home is grey: SITE LEAD ONLY.
+- Whoever comes out of the host's ship finds the way back: a career, then CO-OP, then GO THERE.
+- The story works in a crew. The host's story counts for everybody, and a guest's own scenes
+  wait. What you finish together is noted for each of you, and your own career then offers to
+  skip it. If somebody has something important due, the host reads it before the start.
+- The kiosk sells a new arm or leg for $100,000, also to somebody without hands. Whoever cut
+  the old one off pays.
+- A body shows what killed it: charred, frozen stiff, or with broken joints. Beside a reactor it
+  is burnt, too.
+- Everybody sees the others burn, freeze, choke and get shocked.
+- The dead stay: they lie there for whoever joins later, in the next shift on the same ship, and
+  after the game was closed.
+- Cut bodies show bones and organs. A splitsaw's cut sparks, sizzles and glows for a moment.
+- The new blood hangs together in ropes and drops and leaves painted stains.
+- Cries sound like a radio, and a cut that kills cuts the scream off.
+- The others' jets, tethers and scanner can be heard.
+- A guest sees that a reactor or a power cell is live, and finds pulled valves and switches as
+  they are, also after joining late.
+- A hand that holds a player closes around the arm or leg, and lies flat on the chest.
+- Names, pings, chat and messages look like the helmet's own display.
+
+NEW IN 0.53.0, if 0.52.0 was your last one
+
+- A player on your grapple hangs on the line as a part does: right click reels them in, and
+  without it the line keeps its length. Right click throws nobody and places no tether then.
+- Throws in Free Play go at the speed the host has set, and no faster. The one thrown was
+  pushed a second time right after, so they flew up to twice as fast. You also see and hear
+  the push when you throw somebody.
+- F9 opens a box to say what went wrong. Type at once, Enter sends it, Esc sends it without.
+  The others read it too. The report is about the moment you pressed F9.
+- Everyone's job board shows the host's ships. Pick one to vote for it.
+- Getting ready is on the job board now, on the game's own screen. The panel at the side of
+  the Hab is gone. The crew is at the right, each on a card, and the big button says READY,
+  then UNREADY to take it back. Once everyone is ready, the shift starts in 3 seconds. The
+  host can hold START SHIFT there to begin without waiting: then the others have 10 seconds.
+  A host who picks another ship is ready with that one.
+- Whoever is in the main menu only sees who is ready. To come along, open a career first.
+- Kills, deaths, pay and all the other numbers of the team are in the game's own shift
+  breakdown. The screen in front of it is gone.
+- With others in the ship, switching to another window no longer pauses the game for you: it
+  runs on, your tools and keys let go, and the mouse is free. Being in the pause menu, the
+  shop or another window no longer protects you, and no longer stops the shift's clock. The
+  clock also runs on while the host is on the death screen.
+- The reticle turns red on another player who is in reach of the tool in your hand. With the
+  grapple and tethers it goes to the spot that would be caught.
+- The stinger's beam ends on the suit, right where you aim it, and the hole comes there.
+- A hole outside the visor leaves the visor whole. Air rushes out of the hole, and it pushes
+  you.
+- A med kit also stops a lost arm or leg from bleeding. Only a patch kit closes the suit.
+- A patch kit now sticks a grey patch over both ends of each hole, and a grey cap over a
+  stump. Everyone sees them.
+- Your hands (Z and X) take hold of other players too, and of the dead: pull them along, push
+  off or throw them. Whoever is held taps thrust up to break free, and you get a shock, as
+  with the grapple.
+- One death leaves one body, also when you die in the shop, in a menu or while another window
+  is in front. Before, there could be two, and you only died once the menu was closed.
+- One swing of the splitsaw cuts a body once. That was the thin extra slice after a cut in two.
+- The furnace and the processor take bodies. In a career the furnace pays $5 for one.
+- Hitting something hard folds the body round the place that was struck, and it leans away from
+  the blow for a moment. Bits of the suit fly off: the faster, the more. A push folds it too,
+  but less, and nothing flies off.
+- Whoever is hurt cries out, and groans for as long as it is bad. The others hear it over the
+  radio, up to 100 m away, in the voice that player has chosen.
+- Your screen shows when you are dying. Without air it gets dark and ice grows on the visor.
+  When you bleed, the colours fade and the edges turn dark red. Above the bars for health and
+  fuel you see your heart and the time you have left. All of it is gone as soon as you are
+  saved.
+- A part that is whole for the host no longer stays loose beside its place for a guest, as the
+  casing of a door did.
+
+NOT SEEN IN THE GAME YET
+We built this and expect it to work, but the last tests in the game didn't get to it. Look twice
+here, and press F9 if something is wrong:
+- Burning, freezing, choking and what each leaves of a body: an earlier state of this version
+  passed, the test of the finished one was cut short.
+- A limb torn off by a blast, and a stinger's hole in somebody who moves.
+- A new arm or leg from the kiosk: it worked in the state before this one.
+- Much blood at once: whether it costs frames.
+- The story's own ship, Industrial Action, with a crew: the first talk, the goals and the end.
+  Also somebody who joins in the middle of it.
+  If the story goes wrong in a crew, the host and the guests can turn our part of it off: set
+  StoryInCrew = false in BepInEx\config\local.shipcoop.cfg and start the game again.
+- A guest's next shift after an evening scene that the host's start cut off: the tests went up
+  to READY there, and not into that shift.
+- The host skips an evening of the story while the others are with them.
+- A career that lost steps of the story in an older version: the question whether to play them.
+- After closing the game's own OPTIONS in the main menu: does CO-OP still open?
+- For a guest: the pause key, after a shift that ended while their pause menu was open.
+
+NOT FIXED OR NOT SHARED YET
+- The view jumping by itself. This version records what moved you: press F9 within ten
+  seconds of a jump.
+- The airlock that cycled for one player only: the likely cause is fixed, but not proven.
+- If two pull at one body, it goes to whoever took hold of it last.
+- The dead look unfinished: burnt and frozen bodies get better looks in the next version.
+- In the next shift, a body that was burnt or frozen lies there without those marks.
+- After a long roll, others can see your hips a little crooked.
+- Someone who leans on a wall that slants towards their feet can have a foot in it.
+- When the host's story goes on with no ship in the bay, the Hab loads again for everyone. If your
+  screen is black after that, press any key: the room is behind it.
+- Guests don't see Lou's visit in the host's Hab. Your own career offers it later, to play or skip.
+- A guest can read "CHARACTER NAME, CHARACTER LOCATION, NO TEXT AVAILABLE" as the subtitle of
+  what somebody says. Only the words are missing.
+
+Full details are in README.md. For coding agents: CHANGES SINCE 0.53.0.md.

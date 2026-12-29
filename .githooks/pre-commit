@@ -1,0 +1,7 @@
+#!/bin/sh
+# The quick checks, on exactly what is about to be committed. tools\setup.ps1 turns this on, once per clone, for all its worktrees.
+if [ ! -f tools/check.ps1 ]; then
+    echo "Not committed: nothing could be checked, as tools/check.ps1 doesn't exist." >&2
+    exit 1
+fi
+exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/check.ps1 -Quick

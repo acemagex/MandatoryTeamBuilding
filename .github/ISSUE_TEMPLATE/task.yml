@@ -1,0 +1,23 @@
+name: Something to do
+description: Work that somebody, or somebody's agent, can take
+labels: ["type:task"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What, and why?
+      description: Name the decision or the page it comes from, if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: How do we see that it's done?
+      placeholder: Which test, which run in the game, or what somebody has to look at
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where, and what to leave alone
+      placeholder: Files, pages, other issues it waits for

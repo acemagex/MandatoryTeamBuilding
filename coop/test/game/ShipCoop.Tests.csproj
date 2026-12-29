@@ -1,0 +1,9 @@
+<!-- The tests that run in the real game. ShipCoop.dll loads this when BepInEx\ShipCoop\autotest.txt is there. Players don't get it. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\Game.props" />
+  <ItemGroup>
+    <Compile Include="**\*.cs" />
+    <ProjectReference Include="..\..\ShipCoop.csproj" Private="false" />
+    <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(Managed)\UnityEngine.ImageConversionModule.dll" Private="false" />   <!-- the film in SufferingTest.cs -->
+  </ItemGroup>
+</Project>

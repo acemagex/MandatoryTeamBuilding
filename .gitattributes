@@ -1,0 +1,14 @@
+# Text is stored and checked out with LF on every PC, whatever core.autocrlf says there.
+# Git, PowerShell 5.1 and the Windows C# compiler all read LF. Tools here write LF too,
+# which is what caused the "LF will be replaced by CRLF" warnings.
+* text=auto eol=lf
+
+# Never touched: releases, and any asset we make ourselves.
+*.zip binary
+*.dll binary
+*.png binary
+*.jpg binary
+*.wav binary
+*.ogg binary
+*.fbx binary
+*.casc binary

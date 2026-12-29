@@ -1,0 +1,36 @@
+name: Something is broken
+description: A crash, something that doesn't work, or something that looks wrong
+labels: ["type:bug"]
+body:
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options:
+        - Co-op
+        - Ship builder
+        - Both together
+        - Building, checks or docs
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and build
+      description: The co-op menu shows it, and so does the name of the zip.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what should have happened?
+      description: How many players, who was the host, career or Free Play. The steps to see it again, if you know them.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: The report
+      description: >-
+        F9 in the game writes one, into BepInEx\ShipCoop\reports in the host's game folder. It holds the players' names and what was typed.
+        This page is public, so replace the names before you attach it.

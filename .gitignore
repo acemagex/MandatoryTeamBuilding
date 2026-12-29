@@ -1,0 +1,6 @@
+# Work files of this PC, and what only this clone's setup needs
+/local/
+/CLAUDE.local.md
+/.claude/
+
+# What the mods build and make is in the .gitignore of each one's folder

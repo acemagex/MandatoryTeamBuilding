@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: What was decided, and why
+    url: https://github.com/acemagex/MandatoryTeamBuilding/blob/main/docs/goals.md
+    about: Look here first when you want to propose something.

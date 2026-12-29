@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="GameTest.cs" />
+    <Reference Include="System;System.Core" />
+    <FromGame Include="netstandard;BBI.Unity.Game;Unity.Collections;Unity.Entities;Unity.Mathematics;UnityEngine.CoreModule" />
+    <Reference Include="@(FromGame)" HintPath="$(Managed)\%(Identity).dll" Private="false" />
+    <Reference Include="BepInEx;0Harmony" HintPath="$(Core)\%(Identity).dll" Private="false" />
+  </ItemGroup>
+</Project>

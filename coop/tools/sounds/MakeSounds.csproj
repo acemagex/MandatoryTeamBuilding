@@ -1,0 +1,8 @@
+<!-- Makes the takes in sounds\ from the downloads: tools\sounds.ps1. Nothing of the game is needed. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;..\..\src\Core\Body\Gore.cs;..\..\src\Core\CryCuts.cs;..\..\src\Core\GameTakes.cs;..\..\src\Core\RadioFilter.cs;..\..\src\Core\SoundBank.cs;..\..\src\Core\SoundList.cs" />
+    <Reference Include="System;System.Core;System.IO.Compression" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,7 @@
+<!-- What the offline tests and the stand-in player are built from: all of src\Core\, which knows nothing of the game. A file there that uses the game doesn't compile here. -->
+<Project>
+  <ItemGroup>
+    <Compile Include="..\src\Core\**\*.cs" />
+    <Reference Include="System;System.Core" />
+  </ItemGroup>
+</Project>

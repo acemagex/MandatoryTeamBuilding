@@ -1,0 +1,746 @@
+{
+ "Document": [
+  {
+   "Title": "Body",
+   "Sections": [
+    {
+     "Section": "Body",
+     "Names": [
+      {
+       "Bone name": "pelvis",
+       "Joint name": "rig_pelvis",
+       "Joint path": []
+      },
+      {
+       "Bone name": "stomach",
+       "Joint name": "rig_spine1",
+       "Joint path": [
+        "rig_pelvis"
+       ]
+      },
+      {
+       "Bone name": "chest",
+       "Joint name": "rig_spine2",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1"
+       ]
+      },
+      {
+       "Bone name": "neck",
+       "Joint name": "rig_neck1",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3"
+       ]
+      },
+      {
+       "Bone name": "head",
+       "Joint name": "rig_head",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_neck1",
+        "rig_neck2"
+       ]
+      }
+     ]
+    },
+    {
+     "Section": "Left arm",
+     "Names": [
+      {
+       "Bone name": "clavicle_l",
+       "Joint name": "rig_left_collarbone",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3"
+       ]
+      },
+      {
+       "Bone name": "arm_l",
+       "Joint name": "rig_left_shoulder",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone"
+       ]
+      },
+      {
+       "Bone name": "forearm_l",
+       "Joint name": "rig_left_elbow",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder"
+       ]
+      },
+      {
+       "Bone name": "hand_l",
+       "Joint name": "rig_left_hand",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder",
+        "rig_left_elbow"
+       ]
+      }
+     ]
+    },
+    {
+     "Section": "Right arm",
+     "Names": [
+      {
+       "Bone name": "clavicle_r",
+       "Joint name": "rig_right_collarbone",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3"
+       ]
+      },
+      {
+       "Bone name": "arm_r",
+       "Joint name": "rig_right_shoulder",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone"
+       ]
+      },
+      {
+       "Bone name": "forearm_r",
+       "Joint name": "rig_right_elbow",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder"
+       ]
+      },
+      {
+       "Bone name": "hand_r",
+       "Joint name": "rig_right_hand",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder",
+        "rig_right_elbow"
+       ]
+      }
+     ]
+    },
+    {
+     "Section": "Left leg",
+     "Names": [
+      {
+       "Bone name": "thigh_l",
+       "Joint name": "rig_left_hip",
+       "Joint path": [
+        "rig_pelvis"
+       ]
+      },
+      {
+       "Bone name": "calf_l",
+       "Joint name": "rig_left_knee",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_left_hip"
+       ]
+      },
+      {
+       "Bone name": "foot_l",
+       "Joint name": "rig_left_foot",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_left_hip",
+        "rig_left_knee"
+       ]
+      },
+      {
+       "Bone name": "toe_l",
+       "Joint name": "rig_left_toe",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_left_hip",
+        "rig_left_knee",
+        "rig_left_foot"
+       ]
+      }
+     ]
+    },
+    {
+     "Section": "Right leg",
+     "Names": [
+      {
+       "Bone name": "thigh_r",
+       "Joint name": "rig_right_hip",
+       "Joint path": [
+        "rig_pelvis"
+       ]
+      },
+      {
+       "Bone name": "calf_r",
+       "Joint name": "rig_right_knee",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_right_hip"
+       ]
+      },
+      {
+       "Bone name": "foot_r",
+       "Joint name": "rig_right_foot",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_right_hip",
+        "rig_right_knee"
+       ]
+      },
+      {
+       "Bone name": "toe_r",
+       "Joint name": "rig_right_toe",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_right_hip",
+        "rig_right_knee",
+        "rig_right_foot"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Title": "Left hand",
+   "Sections": [
+    {
+     "Section": "Thumb",
+     "Names": [
+      {
+       "Bone name": "thumb_l_1",
+       "Joint name": "rig_left_hand_thumb0",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder",
+        "rig_left_elbow",
+        "rig_left_hand"
+       ]
+      },
+      {
+       "Bone name": "thumb_l_2",
+       "Joint name": "rig_left_hand_thumb1",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder",
+        "rig_left_elbow",
+        "rig_left_hand",
+        "rig_left_hand_thumb0"
+       ]
+      },
+      {
+       "Bone name": "thumb_l_3",
+       "Joint name": "rig_left_hand_thumb2",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder",
+        "rig_left_elbow",
+        "rig_left_hand",
+        "rig_left_hand_thumb0",
+        "rig_left_hand_thumb1"
+       ]
+      }
+     ]
+    },
+    {
+     "Section": "Index finger",
+     "Names": [
+      {
+       "Bone name": "index_finger_l_1",
+       "Joint name": "rig_left_hand_index1",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder",
+        "rig_left_elbow",
+        "rig_left_hand"
+       ]
+      },
+      {
+       "Bone name": "index_finger_l_2",
+       "Joint name": "rig_left_hand_index2",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder",
+        "rig_left_elbow",
+        "rig_left_hand",
+        "rig_left_hand_index1"
+       ]
+      },
+      {
+       "Bone name": "index_finger_l_3",
+       "Joint name": "rig_left_hand_index3",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder",
+        "rig_left_elbow",
+        "rig_left_hand",
+        "rig_left_hand_index1",
+        "rig_left_hand_index2"
+       ]
+      }
+     ]
+    },
+    {
+     "Section": "Middle finger",
+     "Names": [
+      {
+       "Bone name": "middle_finger_l_1",
+       "Joint name": "rig_left_hand_middle1",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder",
+        "rig_left_elbow",
+        "rig_left_hand"
+       ]
+      },
+      {
+       "Bone name": "middle_finger_l_2",
+       "Joint name": "rig_left_hand_middle2",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder",
+        "rig_left_elbow",
+        "rig_left_hand",
+        "rig_left_hand_middle1"
+       ]
+      },
+      {
+       "Bone name": "middle_finger_l_3",
+       "Joint name": "rig_left_hand_middle3",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder",
+        "rig_left_elbow",
+        "rig_left_hand",
+        "rig_left_hand_middle1",
+        "rig_left_hand_middle2"
+       ]
+      }
+     ]
+    },
+    {
+     "Section": "Ring finger",
+     "Names": [
+      {
+       "Bone name": "ring_finger_l_1",
+       "Joint name": "rig_left_hand_ring1",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder",
+        "rig_left_elbow",
+        "rig_left_hand"
+       ]
+      },
+      {
+       "Bone name": "ring_finger_l_2",
+       "Joint name": "rig_left_hand_ring2",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder",
+        "rig_left_elbow",
+        "rig_left_hand",
+        "rig_left_hand_ring1"
+       ]
+      },
+      {
+       "Bone name": "ring_finger_l_3",
+       "Joint name": "rig_left_hand_ring3",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder",
+        "rig_left_elbow",
+        "rig_left_hand",
+        "rig_left_hand_ring1",
+        "rig_left_hand_ring2"
+       ]
+      }
+     ]
+    },
+    {
+     "Section": "Pinky",
+     "Names": [
+      {
+       "Bone name": "pinky_l_1",
+       "Joint name": "rig_left_hand_pinky1",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder",
+        "rig_left_elbow",
+        "rig_left_hand"
+       ]
+      },
+      {
+       "Bone name": "pinky_l_2",
+       "Joint name": "rig_left_hand_pinky2",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder",
+        "rig_left_elbow",
+        "rig_left_hand",
+        "rig_left_hand_pinky1"
+       ]
+      },
+      {
+       "Bone name": "pinky_l_3",
+       "Joint name": "rig_left_hand_pinky3",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_left_collarbone",
+        "rig_left_shoulder",
+        "rig_left_elbow",
+        "rig_left_hand",
+        "rig_left_hand_pinky1",
+        "rig_left_hand_pinky2"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Title": "Right hand",
+   "Sections": [
+    {
+     "Section": "Thumb",
+     "Names": [
+      {
+       "Bone name": "thumb_r_1",
+       "Joint name": "rig_right_hand_thumb0",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder",
+        "rig_right_elbow",
+        "rig_right_hand"
+       ]
+      },
+      {
+       "Bone name": "thumb_r_2",
+       "Joint name": "rig_right_hand_thumb1",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder",
+        "rig_right_elbow",
+        "rig_right_hand",
+        "rig_right_hand_thumb0"
+       ]
+      },
+      {
+       "Bone name": "thumb_r_3",
+       "Joint name": "rig_right_hand_thumb2",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder",
+        "rig_right_elbow",
+        "rig_right_hand",
+        "rig_right_hand_thumb0",
+        "rig_right_hand_thumb1"
+       ]
+      }
+     ]
+    },
+    {
+     "Section": "Index finger",
+     "Names": [
+      {
+       "Bone name": "index_finger_r_1",
+       "Joint name": "rig_right_hand_index1",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder",
+        "rig_right_elbow",
+        "rig_right_hand"
+       ]
+      },
+      {
+       "Bone name": "index_finger_r_2",
+       "Joint name": "rig_right_hand_index2",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder",
+        "rig_right_elbow",
+        "rig_right_hand",
+        "rig_right_hand_index1"
+       ]
+      },
+      {
+       "Bone name": "index_finger_r_3",
+       "Joint name": "rig_right_hand_index3",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder",
+        "rig_right_elbow",
+        "rig_right_hand",
+        "rig_right_hand_index1",
+        "rig_right_hand_index2"
+       ]
+      }
+     ]
+    },
+    {
+     "Section": "Middle finger",
+     "Names": [
+      {
+       "Bone name": "middle_finger_r_1",
+       "Joint name": "rig_right_hand_middle1",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder",
+        "rig_right_elbow",
+        "rig_right_hand"
+       ]
+      },
+      {
+       "Bone name": "middle_finger_r_2",
+       "Joint name": "rig_right_hand_middle2",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder",
+        "rig_right_elbow",
+        "rig_right_hand",
+        "rig_right_hand_middle1"
+       ]
+      },
+      {
+       "Bone name": "middle_finger_r_3",
+       "Joint name": "rig_right_hand_middle3",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder",
+        "rig_right_elbow",
+        "rig_right_hand",
+        "rig_right_hand_middle1",
+        "rig_right_hand_middle2"
+       ]
+      }
+     ]
+    },
+    {
+     "Section": "Ring finger",
+     "Names": [
+      {
+       "Bone name": "ring_finger_r_1",
+       "Joint name": "rig_right_hand_ring1",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder",
+        "rig_right_elbow",
+        "rig_right_hand"
+       ]
+      },
+      {
+       "Bone name": "ring_finger_r_2",
+       "Joint name": "rig_right_hand_ring2",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder",
+        "rig_right_elbow",
+        "rig_right_hand",
+        "rig_right_hand_ring1"
+       ]
+      },
+      {
+       "Bone name": "ring_finger_r_3",
+       "Joint name": "rig_right_hand_ring3",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder",
+        "rig_right_elbow",
+        "rig_right_hand",
+        "rig_right_hand_ring1",
+        "rig_right_hand_ring2"
+       ]
+      }
+     ]
+    },
+    {
+     "Section": "Pinky",
+     "Names": [
+      {
+       "Bone name": "pinky_r_1",
+       "Joint name": "rig_right_hand_pinky1",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder",
+        "rig_right_elbow",
+        "rig_right_hand"
+       ]
+      },
+      {
+       "Bone name": "pinky_r_2",
+       "Joint name": "rig_right_hand_pinky2",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder",
+        "rig_right_elbow",
+        "rig_right_hand",
+        "rig_right_hand_pinky1"
+       ]
+      },
+      {
+       "Bone name": "pinky_r_3",
+       "Joint name": "rig_right_hand_pinky3",
+       "Joint path": [
+        "rig_pelvis",
+        "rig_spine1",
+        "rig_spine2",
+        "rig_spine3",
+        "rig_right_collarbone",
+        "rig_right_shoulder",
+        "rig_right_elbow",
+        "rig_right_hand",
+        "rig_right_hand_pinky1",
+        "rig_right_hand_pinky2"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,24 @@
+# The analyzers' rules that stop the build. Each finds a mistake that is one for certain; why these, and which not: docs\compiler.md.
+root = true
+
+[*.cs]
+# ReferenceEquals on two structs or numbers: always false
+dotnet_diagnostic.CA2013.severity = error
+# Cast<T> or OfType<T> to a type that the things can't be
+dotnet_diagnostic.CA2021.severity = error
+# Stream.Read without a look at how much came in
+dotnet_diagnostic.CA2022.severity = error
+# "throw e" instead of "throw": the place of the error is lost
+dotnet_diagnostic.CA2200.severity = error
+# A Dispose that forgets its base class
+dotnet_diagnostic.CA2215.severity = error
+# An exception thrown in a finally: it hides the first one
+dotnet_diagnostic.CA2219.severity = error
+# string.Format with too few or too many values
+dotnet_diagnostic.CA2241.severity = error
+# "== float.NaN": always false
+dotnet_diagnostic.CA2242.severity = error
+# "a.Next = a = b": which a is meant?
+dotnet_diagnostic.CA2246.severity = error
+# HasFlag with a flag of another enum
+dotnet_diagnostic.CA2248.severity = error

@@ -1,0 +1,23 @@
+Licence for animations, art and sounds: Mandatory Team Building
+
+Copyright (c) 2026 acemagex and drag0nothutch-glitch. All rights reserved,
+except for the sounds below.
+
+What this covers:
+- the animations in coop/assets/ and the scenes, rigs and poses for them in
+  coop/prototypes/ (files ending in .clip, .casc and .qrigcasc)
+- any picture, model or other art that is added to this repository
+
+What you may do with it:
+- look at it, study it, fork this repository, and send in changes to it here
+- play with it, as part of a release of these mods, and pass that release on
+  as it is
+What you may not do without written permission from the copyright holders:
+- use, publish or sell it anywhere else
+
+The sounds in coop/sounds/ are cut from recordings that their makers gave away
+under CC0 1.0, and stay under CC0 1.0: do with them what you like. Who made
+which one is in coop/reference/assets.csv.
+
+Hardspace: Shipbreaker and everything in it belong to its makers. Nothing of
+it is in this repository.

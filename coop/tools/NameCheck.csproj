@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="NameCheck.cs" />
+    <Reference Include="System;System.Core" />
+    <Reference Include="Mono.Cecil" HintPath="$(Core)\Mono.Cecil.dll" Private="false" />
+  </ItemGroup>
+</Project>

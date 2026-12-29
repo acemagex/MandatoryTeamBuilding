@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><StartupObject>ShipCoop.Tests</StartupObject></PropertyGroup>   <!-- the stand-in player has a Main too -->
+  <Import Project="NoGame.props" />
+  <ItemGroup>
+    <Compile Include="**\*.cs" Exclude="obj\**;game\**;PatchTest.cs;GameTest.cs;BankTest.cs" />
+    <EmbeddedResource Include="..\src\**\*.cs" LogicalName="src\%(RecursiveDir)%(Filename)%(Extension)" />   <!-- MessageTests.cs reads it -->
+    <EmbeddedResource Include="..\assets\clips\*.clip" LogicalName="clip.%(Filename)" />   <!-- as in the mod, for ClipTests.cs -->
+    <EmbeddedResource Include="..\sounds\*.wav" LogicalName="sounds/%(Filename)" />
+  </ItemGroup>
+</Project>

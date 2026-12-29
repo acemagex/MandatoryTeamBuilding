@@ -1,0 +1,17 @@
+# Build output
+/ShipCoop.dll
+/ShipCoop.Tests.dll
+/test/obj/
+
+# Lists made from each PC's own copy of the game
+/reference/game-index/
+
+# Anything extracted from the game, and other local work files
+/local/
+
+# Session worktrees and personal settings
+/.claude/worktrees/
+/.claude/settings.local.json
+
+# Releases for friends, made by tools\release.ps1
+/dist/

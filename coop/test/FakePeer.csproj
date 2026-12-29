@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <Import Project="NoGame.props" />
+  <ItemGroup>
+    <Compile Include="FakePeer.cs" />
+    <Compile Include="Dummy.cs" />
+    <Compile Include="HostsHab.cs" />
+    <Compile Include="RecordedMessages.cs" />
+  </ItemGroup>
+</Project>

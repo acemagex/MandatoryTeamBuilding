@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="PatchTest.cs;..\src\**\PatchSet.cs;..\src\**\Private.cs" />
+    <Reference Include="System;System.Core" />
+    <Reference Include="0Harmony" HintPath="$(Core)\0Harmony.dll" Private="false" />
+  </ItemGroup>
+</Project>

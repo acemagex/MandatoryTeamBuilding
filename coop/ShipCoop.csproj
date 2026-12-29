@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="Game.props" />
+  <ItemGroup>
+    <Compile Include="src\**\*.cs" />
+    <!-- Our own animations, by name. ClipStore reads them at the start. -->
+    <EmbeddedResource Include="assets\clips\*.clip" LogicalName="clip.%(Filename)" />
+    <EmbeddedResource Include="sounds\*.wav" LogicalName="sounds/%(Filename)" />   <!-- made by tools\sounds.ps1 -->
+  </ItemGroup>
+</Project>

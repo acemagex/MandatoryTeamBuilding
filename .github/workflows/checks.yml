@@ -1,0 +1,34 @@
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    # tools\github.ps1 makes this name a condition for main. Change both together.
+    name: Offline checks
+    runs-on: windows-latest # the tests are programs for the .NET Framework that is in Windows
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell # Windows PowerShell 5.1, as on everybody's PC
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: coop/global.json
+      - name: Version numbers, links, game files, personal paths
+        run: .\tools\check.ps1 -Quick
+      - name: Secrets, in every file
+        run: .\tools\secret-scan.ps1
+      - name: The co-op mod's offline tests
+        run: .\coop\build.ps1 -Test
