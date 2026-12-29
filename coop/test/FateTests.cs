@@ -16,6 +16,26 @@ namespace ShipCoop
             Test("a fate there and back, and nonsense is refused", FateSent);
             Test("whoever dies of a blast is thrown by it, once and not twice", FateThrows);
             Test("right beside a reactor nothing is left", FateGone);
+            Test("a blow brings a joint to where it bends it, and it stays there", FateSnap);
+        }
+        // One joint in the physics' steps, as the game's physics counts a spring and a damper. most: something slows the limb down, as a helmet that it passes, in radians a second. Ends: how far it is off after 1.5 s, in degrees.
+        static float Snapped(float heavy, float goes, float most, Func<float, bool> drives, out float furthest)
+        {
+            const float Step = 0.02f, Hold = 5.6f, Damp = 6.3f; float at = -goes / 57.3f, speed = 0, spring = 0, damper = 0; furthest = 0;   // what holds a broken arm: 20 Nm, 0.7, 40% and 45%
+            for (var n = 0; n < 75; n++)
+            {
+                if (n % 2 == 0) { float k = 0, c = 0; if (drives(n * Step)) Snap.Drive(n * Step, heavy, out k, out c); spring = Math.Max(k, Hold); damper = Math.Max(c, Damp); }   // it is told at every second step
+                speed = (speed - Step * spring / heavy * at) / (1 + Step * damper / heavy + Step * Step * spring / heavy); speed = Math.Max(-most, Math.Min(most, speed)); at += Step * speed; furthest = Math.Max(furthest, at * 57.3f);
+            }
+            return Math.Abs(at) * 57.3f;
+        }
+        static void FateSnap()
+        {
+            foreach (var heavy in new[] { 0.3f, 0.6f, 1, 2, 3 }) foreach (var goes in new[] { 20f, 60, 126, 170 }) foreach (var most in new[] { 8f, 12, 20, 30 })
+            {
+                var off = Snapped(heavy, goes, most, t => true, out var past); Check(off < 3 && past < 5, "with " + heavy + " kg m², " + goes + " degrees and at most " + most + " rad/s it is " + off + " off, and was " + past + " too far");
+            }
+            Snapped(1, 126, 12, t => t < 0.15f, out var flew); Check(flew > 30, "let go at once, an arm flies on, or this would show nothing: " + flew);
         }
 
         static Joints FateStand() { var pose = new Joints(Person()); pose.Set(Person().Standing); return pose; }

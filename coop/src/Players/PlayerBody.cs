@@ -166,7 +166,7 @@ namespace ShipCoop
 
         Material Painted(BodyPart part)
         {
-            if (part.Material == ShapePart.Grey) return BodyCuts.Grey; if (part.Material == ShapePart.Torn) return BodyCuts.Lining;
+            if (part.Material == ShapePart.Grey) return BodyCuts.Grey; if (part.Material == ShapePart.Torn) return BodyCuts.Lining; if (part.Material == ShapePart.Edge) return BodyCuts.Bare;
             if (part.Material < 0) return BodyCuts.End(part.Wound <= mStumps.Patched, mPlayer);
             var m = mKit.Materials[part.Material]; return m == null ? null : mPaint(m);
         }

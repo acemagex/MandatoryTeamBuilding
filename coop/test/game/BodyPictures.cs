@@ -15,7 +15,7 @@ namespace ShipCoop
     public static class BodyPictures
     {
         const float Back = 3, Gap = 1.15f, Up = 0.75f;   // metres: from the eyes to the bodies, from one body to the next, and from the middle of a body up to its eyes
-        const int Sees = ~(1 << 2 | 1 << 28);                 // not the game's invisible walls: they stop the player and no light
+        internal const int Sees = ~(1 << 2 | 1 << 28);                 // not the game's invisible walls: they stop the player and no light
         static readonly int Ice = Shader.PropertyToID("_FreezingIntensity");   // how far a part is frozen, in the game's own shader
         static readonly Vector3[] sWays = (from x in new[] { 0, -1, 1 } from y in new[] { 0, -1, 1 } from z in new[] { 0, -1, 1 } where x != 0 || y != 0 || z != 0 select new Vector3(x, y, z).normalized).ToArray();
 
@@ -105,10 +105,16 @@ namespace ShipCoop
             foreach (var (name, bone, way, speed, view) in new[] { ("knee", Bones.LeftKnee, P3.Ahead * -1, 15f, 90f), ("shoulder", Bones.LeftShoulder, P3.Right, 15f, 180f), ("head", Bones.Head, P3.Ahead, 22f, 90f) })
             {
                 yield return Lay(figures, at => Beside(at, view), Vector3.zero, (1, Gap / 2 - 0.3f), (2, -Gap / 2 - 0.3f)); if (!Lies("broken")) yield break;
-                var piece = sLaid[0].Pieces[0]; sCoop.Dead.Become(sLaid[0], piece, Fates.Of(HurtCause.Impact, Element.None, speed, stands.At(bone), way, stands)); yield return Hold(0.3f); var soon = WoundTest.Missed(piece, sCoop.Kit.Body);
+                var piece = sLaid[0].Pieces[0]; sCoop.Dead.Become(sLaid[0], piece, Fates.Of(HurtCause.Impact, Element.None, speed, stands.At(bone), way, stands)); yield return Hold(0.3f); var soon = WoundTest.Missed(piece, sCoop.Kit.Body); var first = WoundTest.Bent(piece, sCoop.Kit.Body);
                 yield return Hold(1.2f); yield return Shot("lit-broken-" + name); var off = WoundTest.Missed(piece, sCoop.Kit.Body);
-                sSay("PICTURES, broken by a blow at the " + name + ": " + piece.Fate + ", each joint within " + soon.ToString("F0") + " degrees of where it bends it after 0.3 s, and within " + off.ToString("F0") + " after 1.5 s" + Passed(piece.Fate.Broken != 0 && soon < WoundTest.Near && off < WoundTest.Near)); Away(); yield return null; yield return null;
+                sSay("PICTURES, broken by a blow at the " + name + ": " + piece.Fate + ", each joint within " + soon.ToString("F0") + " degrees of where it bends it after 0.3 s, and within " + off.ToString("F0") + " after 1.5 s: " + first + "; then " + WoundTest.Bent(piece, sCoop.Kit.Body) + Passed(piece.Fate.Broken != 0 && soon < WoundTest.Near && off < WoundTest.Near)); Away(); yield return null; yield return null;
             }
+        }
+
+        // The same from so near that the body fills the picture: from the side that it turns to these eyes.
+        static IEnumerator Near(string name, DeadBody dead)
+        {
+            Vector3 eyes = sEyes, place = sPlace; sPlace = dead.Pieces[0].Middle() + Vector3.up * 0.15f; sEyes = sPlace + (eyes - sPlace).normalized * 1.6f; yield return Hold(0.4f); yield return Shot(name); sEyes = eyes; sPlace = place; yield return Hold(0.2f);
         }
 
         // Beside one who went limp: what two things leave of a suit. Once from the front and from behind, and once at the head and at a thigh, that one with the gore off: the suit is as broken there.
@@ -117,12 +123,12 @@ namespace ShipCoop
             var stands = new Joints(sCoop.Kit.Body); stands.Set(sCoop.Kit.Body.Standing); var level = Ends.Level; P3 chest = stands.At(Bones.Spine3), head = stands.At(Bones.Head), thigh = P3.Mix(stands.At(Bones.RightHip), stands.At(Bones.RightKnee), 0.5f);
             try
             {
-                foreach (var (name, one, other, way, view, gore) in new[] { ("chest", chest + P3.Ahead * 0.5f, chest - P3.Ahead * 0.6f, P3.Ahead * -1, 150f, Gore.Full), ("pack", chest + P3.Ahead * 0.5f, chest - P3.Ahead * 0.6f, P3.Ahead * -1, -30f, Gore.Full), ("head", head - P3.Right * 0.5f, thigh + P3.Right * 0.5f, P3.Right, 180f, Gore.Off) })
+                foreach (var (name, one, other, way, view, gore) in new[] { ("chest", chest + P3.Ahead * 0.5f, chest - P3.Ahead * 0.6f, P3.Ahead * -1, 15f, Gore.Full), ("pack", chest + P3.Ahead * 0.5f, chest - P3.Ahead * 0.6f, P3.Ahead * -1, 165f, Gore.Full), ("head", head + P3.Up * 0.2f - P3.Right * 0.3f, thigh + P3.Right * 0.5f, P3.Right, 30f, Gore.Off) })
                 {
                     Ends.Level = gore; yield return Lay(figures, at => Beside(at, view), Vector3.zero, (1, Gap / 2 - 0.3f), (2, -Gap / 2 - 0.3f)); if (!Lies("crushed")) yield break;
                     var piece = sLaid[0].Pieces[0]; var fate = Fates.Crushed(Fate.Whole, sCoop.Kit.Look.Shape, stands, one, other, way, 5); var from = Time.time; sCoop.Dead.Become(sLaid[0], piece, fate);
-                    while (!Torn(piece) && Time.time < from + 4) yield return Hold(0.02f); var took = Time.time - from; yield return Hold(1); yield return Shot("lit-crushed-" + name);
-                    sSay("PICTURES, " + fate + ", with the gore " + gore + ": the suit is broken after " + took.ToString("F2") + " s, and the one beside it is whole" + Passed(fate.Crushed != null && fate.Crushed.Length == 2 && Torn(piece) && !Torn(sLaid[1].Pieces[0]))); Away(); yield return null; yield return null;
+                    while (!Torn(piece) && Time.time < from + 4) yield return Hold(0.02f); var took = Time.time - from; yield return Hold(1); yield return Shot("lit-crushed-" + name + "-beside"); yield return Near("lit-crushed-" + name, sLaid[0]);
+                    sSay("PICTURES, " + fate + ", with the gore " + gore + ": the suit is broken after " + took.ToString("F2") + " s, and the one beside it is whole" + Passed(fate.Crushed != null && fate.Crushed.Length == 2 && (name != "head" || Bones.Limb(fate.Crushed[0].Bone) == 5) && Torn(piece) && !Torn(sLaid[1].Pieces[0]))); Away(); yield return null; yield return null;
                 }
             }
             finally { Ends.Level = level; }

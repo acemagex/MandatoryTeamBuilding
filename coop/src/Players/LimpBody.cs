@@ -12,6 +12,7 @@ namespace ShipCoop
         public const int Layer = 20;            // the game's "Barge_Salvaged". Hands, the grapple, parts and players meet it; cutters, the game's own blasts and its crushing leave it out
         const float Strongest = 400;            // Nm. How stiff the suit is: Dials.Bodies
         const float MostSpin = 30;              // rad/s. Unity's own limit of 7 would hold back what a blast throws
+        const int Finely = 14;                  // how often the physics goes over a body's joints in each step
         const float Unstuck = 1.5f;             // m/s: how fast shapes that are in each other come apart
 
         public readonly PlayerBody Figure;
@@ -59,7 +60,7 @@ namespace ShipCoop
         }
 
         // Frozen: a second joint beside each one keeps it as it is bent now. The first one is made standing, so its spring would pull the body straight, and its limits would work against the second one without end where the pose lies outside them.
-        void Lock() { if (Fate.Stiff) for (var i = 1; i < Limbs.Count; i++) if (Limbs.Has(Plan.Joined, i) && mLocks[i] == null) { mLocks[i] = Locked(i, Limbs.Up[i]); mLocks[i].projectionDistance = 0.005f; mLocks[i].projectionAngle = 1; } }   // closer than cloth: also a hard pull bends nothing that anybody could see
+        void Lock() { if (Fate.Stiff) for (var i = 1; i < Limbs.Count; i++) if (Limbs.Has(Plan.Joined, i) && mLocks[i] == null) { mLocks[i] = Locked(i, Limbs.Up[i]); mLocks[i].projectionDistance = 0.005f; mLocks[i].projectionAngle = 1; if (mJoints[i] != null) Bends(i); } }   // closer than cloth: also a hard pull bends nothing that anybody could see
         void Unlock(int limb) { if (mLocks[limb] != null) UnityEngine.Object.DestroyImmediate(mLocks[limb]); mLocks[limb] = null; }
 
         // Such a joint keeps two limbs as they lay when it was made. So once they were put somewhere else, those of the cloth and those of the frost are made anew.
@@ -112,7 +113,7 @@ namespace ShipCoop
             var bone = Carries(limb); mHulls[limb] = new GameObject("touch") { layer = Layer }; mHulls[limb].transform.SetParent(bone, false);
             var body = mLimbs[limb] = bone.gameObject.AddComponent<Rigidbody>();
             body.useGravity = false; body.drag = body.angularDrag = Limbs.Drag; body.maxAngularVelocity = MostSpin; body.maxDepenetrationVelocity = Unstuck;
-            body.solverIterations = 14; body.solverVelocityIterations = 4; body.interpolation = RigidbodyInterpolation.Interpolate; body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            body.solverIterations = Fate.Stiff ? Finely * 3 : Finely; body.solverVelocityIterations = 4; body.interpolation = RigidbodyInterpolation.Interpolate; body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
         }
 
         Collider Shape(LimpHull h)
@@ -131,8 +132,7 @@ namespace ShipCoop
             // Its own X is the line from left to right and its Y the one to the front. So Y is to the side, and Z about the limb.
             j.axis = BodyMeshes.V(back * P3.Right); j.secondaryAxis = BodyMeshes.V(back * P3.Ahead);
             j.autoConfigureConnectedAnchor = false; j.connectedBody = mLimbs[Limbs.Up[limb]]; j.anchor = Vector3.zero; j.connectedAnchor = BodyMeshes.V(skin.SkinTurned[up].Back * (skin.SkinAt[bone] - skin.SkinAt[up]));
-            j.xMotion = j.yMotion = j.zMotion = ConfigurableJointMotion.Locked; j.rotationDriveMode = RotationDriveMode.Slerp; Bends(limb);
-            j.projectionMode = JointProjectionMode.PositionAndRotation; j.projectionDistance = 0.02f; j.projectionAngle = 5; j.enablePreprocessing = false;
+            j.rotationDriveMode = RotationDriveMode.Slerp; Bends(limb); j.projectionDistance = 0.02f; j.projectionAngle = 5; j.enablePreprocessing = false;
         }
 
         // How far a joint bends and how hard the suit pulls it back, always by what has become of it. So a broken one stays broken when somebody turns a dial.
@@ -142,6 +142,8 @@ namespace ShipCoop
             // Unity counts how far the other body has turned as seen from this one, so low and high change places.
             j.lowAngularXLimit = new SoftJointLimit { limit = -bend.High }; j.highAngularXLimit = new SoftJointLimit { limit = -bend.Low };
             j.angularYLimit = new SoftJointLimit { limit = bend.Side }; j.angularZLimit = new SoftJointLimit { limit = bend.Twist };
+            // In a frozen one the lock holds everything (Lock), and this joint nothing at all. When it still held the place, both asked for their errors to be put right, and a forearm that was pulled with 600 N gave way by 11 degrees (run 133, 2026-12-29). A body from an earlier shift may not even have come to rest: its places are kept to 2 mm (Brief), the lock takes them as they are, and this joint would close the gaps (run 50).
+            var ice = Fate.Stiff && mLocks[limb] != null; j.xMotion = j.yMotion = j.zMotion = ice ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Locked; j.projectionMode = ice ? JointProjectionMode.None : JointProjectionMode.PositionAndRotation;
             j.angularXMotion = j.angularYMotion = j.angularZMotion = Fate.Stiff ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Limited; j.slerpDrive = Spring(limb); j.targetRotation = Aims(to);
         }
 
@@ -169,14 +171,13 @@ namespace ShipCoop
             return sum;
         }
 
-        const float Snaps = 0.15f, Quick = 40;   // seconds, and radians a second: so long and so fast a blow drives what it breaks
-        double mSnaps;                            // until when, by Time.timeAsDouble, or 0
+        double mSnaps;                            // until when a blow drives what it broke (Snap), by Time.timeAsDouble, or 0
 
         // A broken joint is driven to where the blow bends it, and then hangs loosely around that. Without a blow that somebody knows it has no spring at all. What slows it down stays, or the limb would swing for long.
         JointDrive Spring(int limb)
         {
-            var gives = Limbs.Has(Fate.Broken, limb) && Fate.Gives(limb).Length > 0; if (gives && mSnaps > 0) { var heavy = Heavy(limb); return new JointDrive { positionSpring = heavy * Quick * Quick, positionDamper = heavy * Quick * 1.6f, maximumForce = float.MaxValue }; }
-            var stiff = Fate.Stiff ? 0 : Dials.Bodies.Stiff * Limbs.Bends[limb].Stiff; return new JointDrive { positionSpring = gives ? stiff * Dials.Deaths.BreaksHold / 100 : Limbs.Has(Fate.Broken, limb) ? 0 : stiff, positionDamper = stiff * Dials.Bodies.Damp / 100, maximumForce = Strongest };
+            float spring = 0, damper = 0, most = Strongest; var gives = Limbs.Has(Fate.Broken, limb) && Fate.Gives(limb).Length > 0; if (gives && mSnaps > 0) { Snap.Drive(Snap.Lasts - (float)(mSnaps - Time.timeAsDouble), Heavy(limb), out spring, out damper); most = float.MaxValue; }
+            var stiff = Fate.Stiff ? 0 : Dials.Bodies.Stiff * Limbs.Bends[limb].Stiff; return new JointDrive { positionSpring = Mathf.Max(spring, gives ? stiff * Dials.Deaths.BreaksHold / 100 : Limbs.Has(Fate.Broken, limb) ? 0 : stiff), positionDamper = Mathf.Max(damper, stiff * Dials.Bodies.Damp / 100), maximumForce = most };
         }
 
         // Somebody turned a dial: what was made with the old number gets the new one. A tie is stiffer than any suit, and stays.
@@ -277,7 +278,8 @@ namespace ShipCoop
             Fate = fate; if (!fate.Stiff) for (var i = 1; i < Limbs.Count; i++) Unlock(i);
             if (pose == null) Lock();
             else { Pose(out var place, out var facing); var stands = new Joints(mKit.Body); stands.Set(pose); stands.All(out var at, out var turned); Put(b => at[b], b => turned[b], place, facing); Relock(); }
-            mSnaps = fate.Broken != 0 ? Time.timeAsDouble + Snaps : 0; for (var i = 1; i < Limbs.Count; i++) if (mJoints[i] != null) Bends(i);
+            mSnaps = fate.Broken != 0 ? Time.timeAsDouble + Snap.Lasts : 0; for (var i = 1; i < Limbs.Count; i++) if (mJoints[i] != null) Bends(i);
+            foreach (var body in mLimbs) if (body != null) body.solverIterations = fate.Stiff ? Finely * 3 : Finely;   // a hard pull at a hand goes through three locks
             Pairs(true); Figure.Wears(fate.Coat); Stir();   // one that sleeps doesn't notice that its joints have changed
         }
 
@@ -319,13 +321,13 @@ namespace ShipCoop
             }
         }
 
-        // The blow has bent its broken joints. From here on they only hang around that.
-        void Snapped() { mSnaps = 0; for (var i = 1; i < Limbs.Count; i++) if (mJoints[i] != null && Limbs.Has(Fate.Broken, i)) mJoints[i].slerpDrive = Spring(i); }
+        // The broken joints, as the blow drives them just now, or as they hang around that later.
+        void Holds() { for (var i = 1; i < Limbs.Count; i++) if (mJoints[i] != null && Limbs.Has(Fate.Broken, i)) mJoints[i].slerpDrive = Spring(i); }
 
         // Every second physics step: whether it calms down. A body at rest costs next to nothing.
         public void Look(double now, bool held)
         {
-            if (mSnaps > 0 && Time.timeAsDouble >= mSnaps) Snapped();
+            if (mSnaps > 0) { if (Time.timeAsDouble >= mSnaps) mSnaps = 0; Holds(); }
             if (mTuned != Dials.Number) Tuned();
             var sum = Vector3.zero; float mass = 0, fastest = 0, turns = 0;
             for (var i = 0; i < Limbs.Count; i++) if (mLimbs[i] != null) { var speed = mLimbs[i].velocity; sum += speed * Plan.Mass[i]; mass += Plan.Mass[i]; fastest = Mathf.Max(fastest, speed.magnitude); turns = Mathf.Max(turns, mLimbs[i].angularVelocity.magnitude); }
@@ -362,7 +364,7 @@ namespace ShipCoop
                 var limb = mLimbs[i]; if (limb == null) continue; var to = at[k++]; var turn = Vectors.Q(to.Turn); var place = Vectors.V(to.At) - turn * BodyMeshes.V(Plan.Middle[i]);
                 Carries(i).SetPositionAndRotation(place, turn); limb.position = place; limb.rotation = turn; limb.velocity = Vectors.V(to.Speed); limb.angularVelocity = Vectors.V(to.Spin);   // both, as in Joints
             }
-            Relock(); if (mSnaps > 0) Snapped();   // it lies as it should already, and one that still drifts would get a kick
+            Relock(); if (mSnaps > 0) { mSnaps = 0; Holds(); }   // it lies as it should already, and one that still drifts would get a kick
             if (rests) foreach (var limb in mLimbs) if (limb != null) { limb.velocity = limb.angularVelocity = Vector3.zero; limb.Sleep(); }
         }
 

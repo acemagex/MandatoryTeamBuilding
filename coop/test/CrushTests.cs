@@ -36,10 +36,10 @@ namespace ShipCoop
 
         static void CrushWhole(BodyShape was, Wounded made, string what)
         {
-            var s = made.Shape; AddsUp(s.Skin, what); Check(s.Tri.All(i => i >= 0 && i < s.At.Length) && s.Tri.Length % 3 == 0 && s.Parts.Length == was.Parts.Length + 1 && made.Same.Length == was.Parts.Length, what + ": its parts");
+            var s = made.Shape; AddsUp(s.Skin, what); Check(s.Tri.All(i => i >= 0 && i < s.At.Length) && s.Tri.Length % 3 == 0 && s.Parts.Skip(was.Parts.Length).All(p => p.Kind == SuitPart.Broken && p.Count > 0) && s.Parts.Length > was.Parts.Length && made.Same.Length == was.Parts.Length, what + ": its parts");
             Check(s.At.All(p => p.Length < 9) && s.Tri.All(i => Math.Abs(s.Out[i].Length - 1) < 0.01f) && s.Piece.All(p => p >= 0 && p < s.Pieces), what + ": numbers that make no sense");
             for (var p = 0; p < was.Parts.Length; p++) if (made.Same[p]) { P3[] Of(BodyShape x) => Enumerable.Range(x.Parts[p].First, x.Parts[p].Count).Select(t => x.At[x.Tri[t]]).ToArray(); Check(Of(was).SequenceEqual(Of(s)), what + ": part " + p + " is said to be the same"); }
-            var broken = s.Parts.Last(); Check(broken.Kind == SuitPart.Broken && broken.Material == ShapePart.Torn && broken.Count > 0, what + ": the dark inside");
+            Check(s.Parts.Any(p => p.Material == ShapePart.Torn) || s.Parts.Any(p => p.Material == ShapePart.Edge), what + ": what is behind it");
         }
 
         static void CrushWhere()
@@ -57,6 +57,8 @@ namespace ShipCoop
             var p = s.Parts[plate]; var pieces = Enumerable.Range(p.First, p.Count).Select(t => s.Piece[s.Tri[t]]).Distinct().Count(); Check(pieces == 2 || pieces == 3, "the plate is in " + pieces + " pieces"); Check(!made.Same[plate], "it is said to be the same");
             float Whole(BodyShape x, int part) { var sum = 0f; for (var t = x.Parts[part].First; t < x.Parts[part].First + x.Parts[part].Count; t += 3) sum += Area(x.At, x.Tri, t).Length; return sum; }
             Near(Whole(s, plate), Whole(suit, plate), Whole(suit, plate) * 0.002, "nothing of the plate is lost"); var off = Enumerable.Range(p.First, p.Count).Select(t => s.At[s.Tri[t]].Z - 0.15f - Person().SkinAt[Bones.Spine2].Z).ToArray(); Check(off.Max() > 0.005f && off.Max() < 0.055f && off.Min() > -0.012f, "crooked from " + off.Min() + " to " + off.Max() + " m");
+            // Where it broke it is pale, and that has to be seen from straight ahead: the strip along the front, not only the sides of the pieces.
+            var edge = s.Parts.First(x => x.Material == ShapePart.Edge); var pale = 0f; for (var t = edge.First; t < edge.First + edge.Count; t += 3) { var area = Area(s.At, s.Tri, t); if (area.Unit.Z > 0.8f) pale += area.Length; } Check(pale > 0.0008f, "a crack that nobody sees from the front: " + pale + " m2");
             Check(Enumerable.Range(0, suit.At.Length).All(i => s.Under[i] == -1), "the cloth under it is still hidden"); for (var limb = 1; limb < plate; limb++) Check(made.Same[limb], "part " + limb + " has changed");
             Check(clock.ElapsedMilliseconds < 1500, clock.ElapsedMilliseconds + " ms");   // on another thread
         }

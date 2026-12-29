@@ -68,6 +68,20 @@ namespace ShipCoop
         public bool Same(LimpHull other) { return Limb == other.Limb && Bone == other.Bone && Radius == other.Radius && (From - other.From).Length < 1e-5f && (To - other.To).Length < 1e-5f; }
     }
 
+    // How a blow drives a joint that it breaks: hard and fast at first, and then ever more gently, until the loose hold of a broken joint is all that is left. That hold is far too weak to catch an arm. When the drive ended all at
+    // once, after 0.15 s, an arm that was still on its way flew 44 degrees too far (run 260, 2026-12-29).
+    public static class Snap
+    {
+        public const float Lasts = 0.6f; const float Hard = 0.2f, Quick = 40, Late = 6, Damps = 1.6f, Brakes = 4;   // seconds; how quick the joint is at first and at the end, in radians a second; how much it is braked, at first and at the end: 2 is without any swing
+
+        // since: seconds since the blow. heavy: how hard it is to turn all that hangs on the joint, in kg m². In Nm for each radian, and for each radian a second.
+        public static void Drive(float since, float heavy, out float spring, out float damper)
+        {
+            var fades = Math.Max(0, (since - Hard) / (Lasts - Hard)); float Down(float from, float to) => from * (float)Math.Pow(to / from, fades);
+            var quick = since < Lasts ? Down(Quick, Late) : 0; spring = heavy * quick * quick; damper = heavy * quick * Down(Damps, Brakes);   // the brake fades later than the spring, or a limb that comes late flies on
+        }
+    }
+
     // What a piece of a body is as a limp one.
     public sealed class LimpPlan
     {

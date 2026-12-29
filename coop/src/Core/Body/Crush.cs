@@ -122,7 +122,7 @@ namespace ShipCoop
 
         sealed class Work
         {
-            readonly BodyShape mSuit; int mPieces; readonly bool[] mChanged; readonly List<int>[] mTri; readonly List<int> mTorn = new List<int>();
+            readonly BodyShape mSuit; int mPieces; readonly bool[] mChanged; readonly List<int>[] mTri; readonly List<int> mTorn = new List<int>(), mEdge = new List<int>();
             readonly List<P3> mAt, mOut; readonly List<float> mSide, mUv, mWeight; readonly List<int> mBone, mUnder; readonly List<bool> mMay = new List<bool>(), mSoft, mCut;   // mCut: on the line of a crack
             public readonly List<int> Piece;
 
@@ -147,13 +147,15 @@ namespace ShipCoop
             // The hard pieces that reach this near to a place, the nearest first: how large each is, how far it is, and where it comes nearest. pane: the visor, which bursts in its own way.
             public List<(int Is, float Size, float Far, P3 At)> Near(P3 place, float reach, int pane)
             {
-                var all = new Dictionary<int, (float Far, P3 At)>(); var least = new Dictionary<int, P3>(); var most = new Dictionary<int, P3>();
+                var fars = new float[mPieces]; for (var p = 0; p < fars.Length; p++) fars[p] = float.MaxValue; var ats = new P3[mPieces]; var least = new P3[mPieces]; var most = new P3[mPieces];
+                var seen = new bool[mAt.Count];   // each point once: six triangles meet at one, and there are 100000 corners
                 for (var p = 0; p < mTri.Length; p++) if (IsHard(p)) foreach (var i in mTri[p])
                 {
-                    var piece = Piece[i]; if (piece == pane || !mMay[i]) continue; var at = mAt[i]; var far = (at - place).Length; if (!all.TryGetValue(piece, out var had) || far < had.Far) all[piece] = (far, at);
-                    least[piece] = least.TryGetValue(piece, out var low) ? new P3(Math.Min(low.X, at.X), Math.Min(low.Y, at.Y), Math.Min(low.Z, at.Z)) : at; most[piece] = most.TryGetValue(piece, out var high) ? new P3(Math.Max(high.X, at.X), Math.Max(high.Y, at.Y), Math.Max(high.Z, at.Z)) : at;
+                    if (seen[i]) continue; seen[i] = true; var piece = Piece[i]; if (piece == pane || !mMay[i]) continue; var at = mAt[i]; var far = (at - place).Length; var first = fars[piece] == float.MaxValue; if (far < fars[piece]) { fars[piece] = far; ats[piece] = at; }
+                    if (first) { least[piece] = most[piece] = at; continue; }
+                    P3 low = least[piece], high = most[piece]; least[piece] = new P3(Math.Min(low.X, at.X), Math.Min(low.Y, at.Y), Math.Min(low.Z, at.Z)); most[piece] = new P3(Math.Max(high.X, at.X), Math.Max(high.Y, at.Y), Math.Max(high.Z, at.Z));
                 }
-                return all.Where(a => a.Value.Far < reach).OrderBy(a => a.Value.Far).ThenBy(a => a.Key).Select(a => (a.Key, (most[a.Key] - least[a.Key]).Length, a.Value.Far, P3.Mix(a.Value.At, (least[a.Key] + most[a.Key]) * 0.5f, 0.3f))).ToList();   // a little towards its middle, or only a corner would break off
+                return Enumerable.Range(0, fars.Length).Where(p => fars[p] < reach).OrderBy(p => fars[p]).ThenBy(p => p).Select(p => (p, (most[p] - least[p]).Length, fars[p], P3.Mix(ats[p], (least[p] + most[p]) * 0.5f, 0.3f))).ToList();   // a little towards its middle, or only a corner would break off
             }
 
             // Which way the suit faces around a place, or nothing.
@@ -228,16 +230,22 @@ namespace ShipCoop
                 }
             }
 
-            // The side of what broke, as thick as it is, in the dark of the lining.
-            void Side(List<int> rim, float thick)
+            // The side of what broke, as thick as it is. Cloth is dark there. Something hard is bare and pale, and its paint has come off along the front as well, or nobody would see a crack that they look at straight.
+            void Side(List<int> rim, float thick, bool hard)
             {
+                var into = hard ? mEdge : mTorn;
                 for (var t = 0; t < rim.Count; t += 2)
                 {
                     int a = rim[t], b = rim[t + 1]; var faces = P3.Cross(mAt[b] - mAt[a], mOut[a] + mOut[b]).Unit; if (faces.Length < 0.5f) continue;   // out of what stays, into the gap
                     int from = Copy(a, Piece[a]), to = Copy(b, Piece[b]), low = Copy(a, Piece[a]), high = Copy(b, Piece[b]); mAt[low] = mAt[a] - mOut[a] * thick; mAt[high] = mAt[b] - mOut[b] * thick;
-                    foreach (var i in new[] { from, to, low, high }) { mOut[i] = faces; mUnder[i] = -1; } mTorn.AddRange(new[] { to, from, low, to, low, high });
+                    foreach (var i in new[] { from, to, low, high }) { mOut[i] = faces; mUnder[i] = -1; } into.AddRange(new[] { to, from, low, to, low, high }); if (!hard) continue;
+                    int near = Copy(a, Piece[a]), next = Copy(b, Piece[b]), off = Copy(a, Piece[a]), last = Copy(b, Piece[b]); mAt[near] += mOut[a] * Over; mAt[next] += mOut[b] * Over; mAt[off] += mOut[a] * Over - faces * Chipped(mAt[a]); mAt[last] += mOut[b] * Over - faces * Chipped(mAt[b]);
+                    foreach (var i in new[] { near, next, off, last }) mUnder[i] = -1; into.AddRange(new[] { near, next, off, next, last, off });
                 }
             }
+
+            const float Over = 0.0008f;   // metres: so far above the paint, or the two would flicker
+            static float Chipped(P3 at) => 0.005f + 0.003f * Jags(at.X + at.Y + at.Z, 0.023f, 0.3f);   // how wide a strip lost its paint: by the place, so it is the same on both sides of a corner and on every PC
 
             // All edges along the cracks in these pieces, once every line has gone through them: an edge that no second triangle has.
             public void Edges(List<int> pieces)
@@ -248,7 +256,7 @@ namespace ShipCoop
                     if (!pieces.Contains(Piece[mTri[p][t]])) continue;
                     for (var k = 0; k < 3; k++) { int a = mTri[p][t + k], b = mTri[p][t + (k + 1) % 3]; if (!mCut[a] || !mCut[b]) continue; if (pass == 0) all.Add((a, b)); else if (!all.Contains((b, a))) { rim.Add(a); rim.Add(b); } }
                 }
-                Side(rim, Rim);
+                Side(rim, Rim, true);
             }
 
             // One hard piece becomes two. Returns the new one, or -1 when the line goes past it.
@@ -311,7 +319,7 @@ namespace ShipCoop
                 }
                 if (!did) return false; var facing = new P3(); foreach (var i in rim) facing += mOut[i]; facing = facing.Unit; var curled = new HashSet<int>();
                 for (var p = 0; p < mTri.Length; p++) if (IsSoft(p)) foreach (var i in mTri[p]) if (Soft(i) && curled.Add(i)) { var much = Math.Min(0, open(mAt[i])); if (much <= -Lip) continue; var near = 1 + much / Lip; mLifts.Add(new KeyValuePair<int, P3>(i, facing * (Curls * near * near))); mChanged[p] = true; }
-                foreach (var lift in mLifts) mAt[lift.Key] += lift.Value; mLifts.Clear(); Side(rim, Frays); Within(open, lining); return true;
+                foreach (var lift in mLifts) mAt[lift.Key] += lift.Value; mLifts.Clear(); Side(rim, Frays, false); Within(open, lining); return true;
             }
 
             // The inner side of the cloth around a tear. The game draws cloth only from outside, so at the edge of an arm one would look right through it.
@@ -330,7 +338,7 @@ namespace ShipCoop
             {
                 var n = mAt.Count; var skin = new Skin(n); mBone.CopyTo(skin.Bone); mWeight.CopyTo(skin.Weight); var tri = new List<int>(); var parts = new List<ShapePart>();
                 for (var p = 0; p < mTri.Length; p++) { parts.Add(mSuit.Parts[p].At(tri.Count, mTri[p].Count)); if (mChanged[p]) parts[p].Plane = null; tri.AddRange(mTri[p]); }
-                parts.Add(new ShapePart { Name = "broken", Kind = SuitPart.Broken, Material = ShapePart.Torn, First = tri.Count, Count = mTorn.Count }); tri.AddRange(mTorn);
+                foreach (var (all, material) in new[] { (mTorn, ShapePart.Torn), (mEdge, ShapePart.Edge) }) if (all.Count > 0) { parts.Add(new ShapePart { Name = "broken", Kind = SuitPart.Broken, Material = material, First = tri.Count, Count = all.Count }); tri.AddRange(all); }
                 return new Wounded { Same = mChanged.Select(c => !c).ToArray(), Shape = new BodyShape { At = mAt.ToArray(), Out = mOut.ToArray(), Side = mSide.ToArray(), Uv = mUv.ToArray(), Skin = skin, Tri = tri.ToArray(), Parts = parts.ToArray(), Piece = Piece.ToArray(), Under = mUnder.Select(u => u == Bared ? -1 : u).ToArray(), Pieces = mPieces, Lump = mSuit.Lump } };
             }
         }
