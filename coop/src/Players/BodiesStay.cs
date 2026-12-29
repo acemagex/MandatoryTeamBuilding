@@ -196,6 +196,7 @@ namespace ShipCoop
             if (dead.Pieces.Count == 0 && !of.Down) return;
             for (var i = 0; i < dead.Pieces.Count; i++) for (var k = i + 1; k < dead.Pieces.Count; k++) Past(dead.Pieces[i], dead.Pieces[k].Touch);
             mAll.Insert(mAll.FindLastIndex(d => d.Again) + 1, dead); Hides(of); foreach (var piece in dead.Pieces) Under(piece);   // before whoever died meanwhile: the oldest goes first
+            Breaks(dead);
             mCoop.Log.LogInfo("Bodies: player " + of.Player + "'s from before is here again, " + (dead.Limb ? "a limb" : "in " + dead.Pieces.Count) + ", and " + mAll.Count + " are here");
             if (Came != null) Came(dead, of);
         }

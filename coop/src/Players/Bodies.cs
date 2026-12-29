@@ -368,15 +368,15 @@ namespace ShipCoop
             {
                 mUnsettled--; mDue.Remove(due);
                 foreach (var one in due.Pieces) if (Still(dead, one) != null) Try("what has become of a body", () => Becomes(dead, one, fate, stood));
-                Breaks(dead);
+                Breaks(dead, due.Pieces);
             });
         }
 
-        // Where two things met them the suit is broken (Crush.cs), at every gore level: each place on the piece that has it now, so also on a body that was cut, or made again. Does nothing for anybody else.
-        internal void Breaks(DeadBody dead)
+        // Where two things met them the suit is broken (Crush.cs), at every gore level: each place on the piece that has it now, so also on a body that was cut, or made again. Does nothing for anybody else. only: just those of its pieces.
+        internal void Breaks(DeadBody dead, List<LimpBody> only = null)
         {
-            var places = dead.Pieces.Count == 0 ? null : dead.Pieces[0].Fate.Crushed; if (places == null) return;
-            foreach (var its in places.GroupBy(m => With(dead, m.Bone, m.At))) { var piece = its.Key; if (piece != null) mCoop.Wounds.Cuts.Broken(() => Still(dead, piece), its.ToArray(), Dials.Deaths.CrushTears / 100); }
+            var places = (only ?? dead.Pieces).FirstOrDefault()?.Fate.Crushed; if (places == null) return;
+            foreach (var its in places.GroupBy(m => With(dead, m.Bone, m.At))) { var piece = its.Key; if (piece != null && (only == null || only.Contains(piece))) mCoop.Wounds.Cuts.Broken(() => Still(dead, piece), its.ToArray(), Dials.Deaths.CrushTears / 100); }
         }
 
         // What waits for its turn. Whatever comes off a piece until then gets the same: a splitsaw that kills somebody cuts them in two first, and both halves are charred.

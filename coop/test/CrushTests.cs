@@ -92,6 +92,8 @@ namespace ShipCoop
         {
             var made = Crush.Break(Person(), Armored(), new[] { CrushChest() }, 0.25f); var two = Wound.InTwo(Person(), made.Shape, Bending(), P3.Up, Person().SkinAt[Bones.Spine2].Y + 0.05f); Check(two != null && two.Length == 2, "cut in two");
             foreach (var half in two) { AddsUp(half.Shape.Skin, "a half"); Check(half.Shape.At.All(p => p.Length < 9), "its points"); }
+            // And the other way round, as with a body that is made again: all its cuts come first.
+            var halves = Wound.InTwo(Person(), Armored(), Bending(), P3.Up, Person().SkinAt[Bones.Spine1].Y); foreach (var half in halves) { var it = Crush.Break(Person(), half.Shape, new[] { CrushChest() }, 0.25f); if (half.Shape.Has(Bones.Spine3)) CrushWhole(half.Shape, it, "a half that breaks"); }
         }
 
         // The bytes of a place throw the dice for its cracks. The dead are said again to whoever comes later, and written beside the save.
