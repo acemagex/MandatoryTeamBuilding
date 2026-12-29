@@ -24,6 +24,7 @@ namespace ShipCoop
         string mFolder;
         Dictionary<string, string> mPlan;
         Steps mSteps;
+        readonly FrameCount mFrames = new FrameCount();
 
         public void Begin(Coop coop, ManualLogSource log, string folder)
         {
@@ -43,6 +44,7 @@ namespace ShipCoop
         void Update()
         {
             if (mSteps == null) return;
+            mFrames.Frame();
             try
             {
                 if (Time.realtimeSinceStartup > (mPlan.ContainsKey("limit") ? int.Parse(mPlan["limit"]) : mPlan.ContainsKey("ships") || mPlan.ContainsKey("checks") ? 3000 : mPlan.ContainsKey("career") && mPlan["career"] == "1" ? 900 : mPlan.ContainsKey("lobby") ? (Get("role", "host") == "host" ? 1800 : 600) : Limit + float.Parse(Get("stayout", "0"), System.Globalization.CultureInfo.InvariantCulture))) throw new TimeoutException("Test took too long. " + mCoop.Note);
@@ -55,6 +57,8 @@ namespace ShipCoop
         void Finish(string result)
         {
             mSteps = null;
+            Say(mFrames.Line());
+            if (HiddenRun.On) Say(HiddenRun.Line());
             Say(result);
             File.WriteAllText(Path.Combine(mFolder, "autotest-result.txt"), result);
             Application.Quit();
