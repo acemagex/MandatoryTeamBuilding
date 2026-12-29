@@ -42,7 +42,7 @@ namespace ShipCoop
         bool Carried(RaycastHit hit) => mPart != null && mOn != null && hit.transform.IsChildOf(mOn);   // what they carry flies along
 
         // A body that starts anew looks at once.
-        public void Reset() { mNext = 0; mPart = null; mHands = false; mClaspRight.Off(); mClaspLeft.Off(); }
+        public void Reset() { mNext = 0; mPart = null; mHands = false; mHoldsOn.Reset(); mClaspRight.Off(); mClaspLeft.Off(); }
 
         // How near a wall is below the hips, and which way. walls: the layers that count, the same as for the cutter's beam. 0: don't look.
         public void Walls(ref BodyInput now, PlayerBody body, int walls)
@@ -78,6 +78,17 @@ namespace ShipCoop
             var steep = Vector3.Dot(down, -hit.normal); if (steep > 0.5f) mWall = -hit.normal; else steep = 1;
             mRoom = Mathf.Max(0.01f, hit.distance * steep);
         }
+
+        // Holding on to something that doesn't move, and pushing off from it. After Holds with the part, which finds out what it hangs on.
+        public void Braces(PlayerBody body, Push push, double time)
+        {
+            if (!body.Motion.Known) { mHoldsOn.Reset(); return; }
+            var on = mPart == null || mOn == null ? null : mOn.GetComponentInParent<Rigidbody>(); var still = mHands && (on == null || on.isKinematic || on.mass >= HoldsOn.Heavy);
+            if (mHoldsOn.Step(still, body.Motion.Speed, BodyInput.Uses(push), time)) body.Clips.PushesOff();
+            if (mHoldsOn.Holds) body.Is |= BodyState.Bracing; else if (mBraces) body.Is &= ~BodyState.Bracing;   // a test can say it too
+            mBraces = mHoldsOn.Holds;
+        }
+        readonly HoldsOn mHoldsOn = new HoldsOn(); bool mBraces;
 
         // part: what this player has in their hands, or null. The places are found once, when they take hold of it, and then go with the part.
         public void Holds(ref BodyInput now, GameObject part, PlayerBody body)

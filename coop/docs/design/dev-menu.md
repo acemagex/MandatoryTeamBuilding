@@ -677,7 +677,7 @@ B2 to B4. `src/Core/Body/BodyFeel.cs` and `BodyMotion.cs`. Looks at first. **Fro
 | `body.spineShare` | 60% | 0 to 100 | Of the turn; the neck has the rest |
 | `body.pullAhead` | 80° | 0 to 100 ! | How far air that pulls turns the body, with the boots ahead of the player |
 | `body.pullAside` | 60° | 0 to 90 | and to the side or behind |
-| `body.pullEase` | 0.7 s | 0.05 to 3 | The way there and back |
+| `body.pullEase` | 1.4 s | 0.05 to 3 | The way there and back |
 | `body.swingAhead`, `swingSide`, `foldUp` | 9, 6, 8° per m/s | 0 to 30 | How far the legs trail |
 | `body.swingTurn` | 0.1 | 0 to 1 | The same when the hips turn: degrees for each degree a second |
 | `body.swingMost` | 32° | 0 to 60 ! | at most. It adds up with `tuckThigh` and the clip's own bend, and a thigh has no stop in the code |
@@ -707,6 +707,7 @@ B2 to B4. `src/Core/Body/BodyFeel.cs` and `BodyMotion.cs`. Looks at first. **Fro
 | `body.blowHead` | 28° | 0 to 40 | How far the head goes on, at most. Only on others |
 | `body.busyArms` | 25% | 0 to 100 | How much of a blow the arms show while a clip needs the hands |
 | `body.thrustAfter` | 0.15 s | 0 to 1 | A push must last so long to be shown, and is shown for so long after it ends |
+| `moves.fire` | 0 | 0 to 2 | Which of burning's two moves plays. 0: by chance, once for each fire. 1: always the first. 2: always the second. From the next fire on |
 
 **Built,** in [`Core/Dials.Body.cs`](../../src/Core/Dials.Body.cs), all of this table. `BodyFeel` takes them from there.
 

@@ -12,7 +12,7 @@ The code for the build steps B1 to B4 of the [player rig](player-rig.md), and th
 | B2 | Hips that stay behind the view, legs that trail, hands on tools and parts, a chest that leans | The same |
 | B3 | The own body: no sleeves, helmet or plate, with its shadow, 60% of the turn in the spine | In the mod, not yet seen in the game. `OwnBody = false` in the settings file turns it off |
 | B4 | Clips with fading, layers and events; `glb2clip.py` with a test | The 53 placeholders from `assets/clips/` play in the mod, not yet seen in the game |
-| B4, second part | Any move with start, hold and stop; blows on top; braking as a thrust; a hand on a stump | Thrusts, braking, rolls, the tool change and holding it play. Blows, choking, burning, bracing, being pulled and stumps wait for the damage lane, or for a message |
+| B4, second part | Any move with start, hold and stop; blows on top; braking as a thrust; a hand on a stump | Thrusts, braking, rolls, the tool change, holding it, burning, choking, bracing and being pulled play. Blows and stumps wait for the damage lane, or for a message |
 | B7 | Limp bodies: eleven limbs with stiff joints, coming to rest, the last eight stay, the dead player's view on the limp head | In the mod for whoever plays alone, seen in runs 132 and 133 (2026-12-25). The others get them with N6 |
 | B9, B10 | Holes, cuts and torn limbs, all numbers on a second thread, one mesh per frame. Every piece is there also when cutting fails. The gore setting | In the mod, seen in run 133, and on the living in runs 170 and 171 (2026-12-25). Your own cutter cuts the dead and, by a claim to the host, the living |
 | B10b | A limb off someone who lives on, at any place, also in the own arms | The same: `Wounds.Limb` is there, and only a test calls it |
@@ -249,12 +249,14 @@ Tests: `build.ps1 -Test become`. Run 133 has a picture of each, `bodies-wound-fa
 
   | Plays | Moves | Who asks for it |
   |---|---|---|
-  | While it lasts, before any push. The first that is true counts | `stump_arm_right`, `stump_arm_left`, `stump_leg_right`, `stump_leg_left`, `choke`, `burn`, `air_pull`, `brace` | The stumps: `Lose` and `Patch`. The others: `body.Is` |
+  | While it lasts, before any push. The first that is true counts | `stump_arm_right`, `stump_arm_left`, `stump_leg_right`, `stump_leg_left`, `choke`, `burn` or `burn_b`, `air_pull`, `brace` | The stumps: `Lose` and `Patch`. The others: `body.Is` |
   | While a push lasts, longer than a tap | `thrust`, `thrust_back`, `thrust_up`, `thrust_down`, `thrust_left`, `thrust_right`, `roll_left`, `roll_right` | The thrusters, as they are sent today |
   | Over those, on the upper body | `switch_tool`, `tool_ready` | The tool in the hand |
   | Once, on top of everything | `hit_belly`, `hit_arm_left`, `hit_arm_right`, `hit_leg_left`, `hit_leg_right` | `body.Clips.Struck(bone)` |
   | Once | `push_off`, `fire_pat_out`, any other | `body.Clips.Act(name)` |
   | Else | `drift` | |
+
+  **A fire has two moves,** `burn` and `burn_b`, until the owner has felt out which is better (28 December 2026). `FireMoves` (`src/Core/PlayerState.cs`) picks one for each fire, from the ship, the player and how many fires they had in it. So no message is needed, and everybody who saw the same fires sees the same move. `moves.fire` in the dev menu makes it always the first or always the second.
 
 - **An arm's stump is held by the upper body,** so the thrusters still have the legs. All else that lasts takes the whole body. When it begins, it ends an act that plays; an act that comes later plays first.
 - **`tool_ready`** plays while a tool is in the hand, also over a thrust, so then only the legs show the thrust. It gives way to what lasts on the whole body and to clips that need the hands.
@@ -272,14 +274,14 @@ Tests: `build.ps1 -Test become`. Run 133 has a picture of each, `bodies-wound-fa
 
 - **`--head` gives the clip the whole body:** no trailing legs, no turn in the spine. A glove that pats a burning leg must find it where the clip has it.
 - **`--legs`** is for clips in which the legs trail already: all thrusts and rolls, `air_pull`, `brace`, `push_off` and the leg's stump.
-- **Clips made without that tail work too, and today that is all of them:** `BodyClips.Known` knows by its name what each of the 26 moves keeps, and the events of `switch_tool`, `fire_pat_out` (slaps at 18, 28, 37, 55, 61, 67, 73, 79 and 86), `burn_hold` and `push_off` (`let_go` at 20). It can go when the files say it themselves.
+- **Clips made without that tail work too, as most of today's are:** `BodyClips.Known` knows by its name what each of the 26 moves keeps, and the events of `switch_tool`, `fire_pat_out` (slaps at 18, 28, 37, 55, 61, 67, 73, 79 and 86). It can go when the files say it themselves.
 - **The tool in the hand is `Clips.Shown`,** not the one just chosen: it changes at the event `swap`.
 - **Today's 53 clips are placeholders:** the owner wants all moves made again with Cascadeur's own tools. **An approved one takes the place of its file in `assets/clips/`,** under the same name, and nothing else has to change: the build puts every file there into the mod, and a test reads each. A new name also needs a line in `reference/assets.csv`, and something in `ClipPlayer.cs` that plays it. Playing, fading and all offline tests depend on no clip's length or frames. What does, and has to be looked at with the new ones:
 
   | Where | What | With the new clips |
   |---|---|---|
-  | `BodyClips.Known` | The events by frame of `switch_tool` (22), `push_off` (20), `fire_pat_out` and `burn_hold`, and what each move keeps, by name. Only for files that don't say it themselves | Write both into the files with `glb2clip.py`, then delete `Known`. **Until then a new clip without its events silently gets the old frames** |
-  | `body.stumpEase`, `body.pullEase` in `Dials.Body.cs` | 1.05 s and 0.7 s: as long as `stump_*_start` and `air_pull_start` take | Set them to the new lengths |
+  | `BodyClips.Known` | The events by frame of `switch_tool` (22), `fire_pat_out`, and what each move keeps, by name. Only for files that don't say it themselves | Write both into the files with `glb2clip.py`, then delete `Known`. **Until then a new clip without its events silently gets the old frames** |
+  | `body.stumpEase`, `body.pullEase` in `Dials.Body.cs` | 1.05 s and 1.4 s: as long as `stump_*_start` and `air_pull_start` take | The second has the new length, the first waits for the new stumps |
   | `Trunk.Leg` | 16.5 cm from the thigh's middle to a glove that pats it, as the clips have it | Measure again |
   | The numbers [below](#the-real-clips-on-the-real-suit) | Fastest turns, and which blow comes when | Run the trial again, one command |
 - Writing the skeleton file for Cascadeur stays with `prototypes/player-rig/`, as the file is already made.
@@ -556,8 +558,8 @@ The owner, 2026-12-25, after playing 0.52.0: a hard impact should cave the body 
 
 What a step gets, beside the pose:
 
-- **`body.Is`**, before `Step`, **not set by anything yet:** what lasts on this player, as flags of `BodyState`. `Choking` and `Burning` from what the player's PC says about air and fire, `Pulled` while air rushes out, `Bracing` while a hand holds something that doesn't move. While both are true, the pull shows and the hands stay on the wall. **`now.Pull`** says which way the air goes, one metre long in the world, and the body turns [along it](#moving-b2). Without it the clip plays, but nothing shows where the hole is. Bracing needs the grips too: the clip only bends the body, and which wall somebody holds isn't sent yet. The lost limbs it knows by itself.
-- **`body.Clips.Struck(bone)`** when a hit arrives, **not called by anything yet.** **`body.Clips.Act("push_off")`** when a braced hand lets go with a push; until the event `let_go` in `body.Clips.Happened` the hands should stay on the wall. **When a fire goes out,** `burn_stop` plays by itself. `fire_pat_out` is for a fire that somebody pats out, with `Act`.
+- **`body.Is`**, before `Step`: what lasts on this player, as flags of `BodyState`. `Suffering` sets those whose move the owner has said yes to (`Acted`). `Choking` and `Burning` from what the player's PC says about air and fire, `Pulled` while air rushes out, `Bracing` while a hand holds something that doesn't move. While both are true, the pull shows and the hands stay on the wall. **`now.Pull`** says which way the air goes, one metre long in the world, and the body turns [along it](#moving-b2). Without it the clip plays, but nothing shows where the hole is. **No message says that somebody holds on or pushes off:** `HoldsOn` tells it from the weight of what is in their hands (2 t and more counts as something that doesn't move), and from how they fly when they let go. The lost limbs it knows by itself.
+- **`body.Clips.Struck(bone)`** when a hit arrives, **not called by anything yet.** **`body.Clips.PushesOff()`** when a braced hand lets go with a push: it begins at the event `let_go`, as the others hear of it when the hands are off the wall already. Not while air pulls, or anything else lasts: air tears somebody off as fast as a push does. **When a fire goes out,** `burn_stop` plays by itself. `fire_pat_out` is for a fire that somebody pats out, with `Act`.
 - **The held part** is `Share.HeldBy(id)`, asked every 0.1 s, as it goes through all groups. On a PC that joined, a part that was only thrown counts for a moment too. The body lets go by itself when it is more than 1.6 m from a shoulder.
 - **Walls** are the layers that stop the cutter's beam (`OwnCutter.SawLooks`). Before this PC's own cutter is there it is 0, and the feet aren't pulled up.
 - **The time between two steps** comes from the poses' own time, not from the frames: the shared clock is put right now and then, and the legs would swing for that.
@@ -582,7 +584,7 @@ All in `src/Core/Dials.Body.cs`, with how far each may go. Once the dev menu is 
 | `BusyLimit` | 35° | cutting something below you: is anything in the way? |
 | `CatchUp` | 0.5 s | looking down, then thrusting: too sudden, too slow? |
 | `SpineShare` | 60% | looking straight down: is the belly in the picture? |
-| `PullAhead`, `PullAside`, `PullEase` | 80°, 60°, 0.7 s | a hole ahead of you, beside you and behind you: does the neck look broken? |
+| `PullAhead`, `PullAside`, `PullEase` | 80°, 60°, 1.4 s | a hole ahead of you, beside you and behind you: does the neck look broken? |
 | `LegSpeed`, `LegDamping`, `SwingMost` | 7, 0.65, 32° | stopping hard: do the legs swing on, or do they dangle? |
 | `TuckSoon` | 0.25 s | landing on a wall feet first: do the legs come up in time, or too early? |
 | `HandFollow`, `HandSpeed`, `HandTurn` | 0.15 s, 3 m/s, 400° a second | letting go of one part and taking the next at once: do the hands jump? |

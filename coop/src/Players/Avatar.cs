@@ -126,7 +126,7 @@ namespace ShipCoop
                 };
                 mSteppedAt = time;
                 mSenses.Walls(ref now, mBody, walls);
-                mSenses.Holds(ref now, part, mBody);
+                mSenses.Holds(ref now, part, mBody); if ((Suffering.Acted & BodyState.Bracing) != 0) mSenses.Braces(mBody, pose.Push, time);
                 mSenses.Holds(ref now, Coop.Instance.Grasp, mPlayer, mBody, Coop.Instance.Kit.Girth);
                 mBody.Step(now, pose.Push, pose.Tool);
             }
