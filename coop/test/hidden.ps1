@@ -113,15 +113,16 @@ public sealed class HiddenWatch
 
     void Watch()
     {
-        var clock = Stopwatch.StartNew(); long last = 0; Point was; var used = LastInput(); GetCursorPos(out was);
+        var clock = Stopwatch.StartNew(); long last = 0; Point was; var used = LastInput(); var still = false; GetCursorPos(out was);
         do
         {
             try
             {
                 looks++; worst = Math.Max(worst, clock.ElapsedMilliseconds - last); last = clock.ElapsedMilliseconds;
                 Rect clip; var isHeld = GetClipCursor(out clip) && Holds(clip); if (isHeld) { held++; if (firstHeld == "") firstHeld = ", first at " + DateTime.Now.ToString("HH:mm:ss.f") + " in " + clip.L + "," + clip.T + " to " + clip.R + "," + clip.B; }
-                // Moved while nobody has touched anything, from before the last look until after this one.
-                Point at; var before = LastInput(); GetCursorPos(out at); if ((at.X != was.X || at.Y != was.Y) && LastInput() == used) moved++; was = at; used = before;
+                // Moved while nobody has touched anything, from well before the last look until after this one. Windows counts in steps of up to 16 ms,
+                // so a hand that has moved it only just before a look can move it on right after that without the time of the last touch changing.
+                Point at; var before = LastInput(); GetCursorPos(out at); if (still && (at.X != was.X || at.Y != was.Y) && LastInput() == used) moved++; was = at; used = before; still = (uint)Environment.TickCount - before > 50;
 
                 if (ours == 0 && File.Exists(told)) { var id = File.ReadAllText(told); if (id.EndsWith(";")) ours = int.Parse(id.TrimEnd(';')); }
                 if (ours != 0 && Open(name).Any(id => id != ours)) TheyPlay = true;
