@@ -80,6 +80,7 @@ namespace ShipCoop
         const float Fine = 5;       // degrees of the view's turn that are worked out in one go
         const float Settled = 4.74f;   // a spring that never swings back has 5% left after this many of its time constants
 
+        internal static float RollsOn = 2;   // degrees a second: the view still rolls, though the key is let go. The game's roll runs out by itself, for two seconds. Only the test in the game changes it
         const float Overhead = 0.35f;  // how firmly the boots stay on the side where they are when the pull comes from straight above, and either side is as near
 
         public Q4 Turned { get; private set; }   // in the world
@@ -120,10 +121,11 @@ namespace ShipCoop
 
         void Small(BodyFeel feel, float seconds, Q4 view, bool used, bool busy, P3 pull)
         {
-            mView = view; var pulled = pull.Length > 0.001f;
+            var rolls = Math.Abs((mView.Back * view).AngleAbout(P3.Ahead)) > RollsOn * seconds; mView = view; var pulled = pull.Length > 0.001f;
             Split(mUnder.Back * view, out mDown, out mSide, out mRoll);
 
-            mCatching = used || pulled ? feel.CatchUp * 1.5f : Math.Max(0, mCatching - seconds);
+            // Once they are on their way they stay on it until the view has stopped rolling, or he would end up bent.
+            mCatching = used || pulled ? feel.CatchUp * 1.5f : Math.Max(0, mCatching - (rolls ? 0 : seconds));
             if (mCatching > 0)
             {
                 var drag = Settled / Math.Max(0.05f, feel.CatchUp);
