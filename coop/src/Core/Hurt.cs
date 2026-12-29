@@ -51,6 +51,7 @@ namespace ShipCoop
         public bool Placed; public Vec At;    // where on the player, in the world
         public Vec On;                        // of what they hit: the same place as their own body sees it, as that has moved on by the time they die
         public Vec Way;                       // which way it pushes them, one long, or 0 0 0
+        public Vec Against; public float Fast; // of what crushed them: On is where the one thing met them and this is where the other one did, and how fast the faster one was, in m/s
         public bool Came;                     // the part came at them, and not they at it
         public float Strength;                // m/s for what hit them, else the health that it takes
         public float Lost; public int Pips;   // of the health, before upgrades make it less, and of the suit

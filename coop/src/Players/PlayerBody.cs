@@ -166,7 +166,7 @@ namespace ShipCoop
 
         Material Painted(BodyPart part)
         {
-            if (part.Material == ShapePart.Grey) return BodyCuts.Grey;
+            if (part.Material == ShapePart.Grey) return BodyCuts.Grey; if (part.Material == ShapePart.Torn) return BodyCuts.Lining;
             if (part.Material < 0) return BodyCuts.End(part.Wound <= mStumps.Patched, mPlayer);
             var m = mKit.Materials[part.Material]; return m == null ? null : mPaint(m);
         }
@@ -255,9 +255,8 @@ namespace ShipCoop
         public Vector3 Eyes => BodyMeshes.V(Motion.Place + Motion.Turned * Motion.Joints.Eyes);
 
         // What a beam can go through (Struck.cs), as this figure stands right now. far: how much of the beam's way it is to there.
-        LimpPlan mPlan; BodyLook mPlanOf; bool mFlat;
-        public void Flat(LimpPlan plan) { mPlan = plan; mFlat = true; }   // it was pressed flat (LimpBody.Become), and stays like that
-        LimpPlan Plan { get { if (mPlanOf != Look && !mFlat) { mPlan = new LimpPlan(mKit.Body, Look.Is); mPlanOf = Look; } return mPlan; } }
+        LimpPlan mPlan; BodyLook mPlanOf;
+        LimpPlan Plan { get { if (mPlanOf != Look) { mPlan = new LimpPlan(mKit.Body, Look.Is); mPlanOf = Look; } return mPlan; } }
         void Stands(LimpHull hull, out P3 from, out P3 to) { var t = mBones[mPlan.Bone[hull.Limb]]; from = BodyMeshes.P(t.TransformPoint(BodyMeshes.V(hull.From))); to = BodyMeshes.P(t.TransformPoint(BodyMeshes.V(hull.To))); }
         public bool Meets(P3 from, P3 to, out float far)
         {

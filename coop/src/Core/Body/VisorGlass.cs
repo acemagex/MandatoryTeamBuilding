@@ -46,6 +46,9 @@ namespace ShipCoop
             public void Add(P3 p) { Least = new P3(Math.Min(Least.X, p.X), Math.Min(Least.Y, p.Y), Math.Min(Least.Z, p.Z)); Most = new P3(Math.Max(Most.X, p.X), Math.Max(Most.Y, p.Y), Math.Max(Most.Z, p.Z)); }
         }
 
+        // Which loose piece of the suit is the visor, or -1.
+        public static int Pane(BodyShape suit) { var piece = Find(suit); return piece == null ? -1 : suit.Piece[piece.Tri[0]]; }
+
         // The loose piece of the helmet that stands out furthest in front, of those that are as large as a face.
         static Piece Find(BodyShape suit)
         {

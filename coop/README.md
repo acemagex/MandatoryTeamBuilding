@@ -208,7 +208,7 @@ The newest 60 reports are kept.
 ## The dead of your ship
 
 Who lies in your half-finished ship is kept in `Ship Co-op bodies.dat`, next to the game's own `Saves` folder (see below for where that is). Your save itself stays exactly as the game writes it, so it can be played without the mod.
-The file only counts for the ship as it was saved with it: after you put back an older copy of your saves, nobody lies there. You can delete it while the game is closed.
+The file only counts for the ship as it was saved with it: after you put back an older copy of your saves, nobody lies there. The same goes once after the update to 0.55.0, which also keeps who is charred or frozen: the bodies from before it are gone then. You can delete the file while the game is closed.
 
 ## Copies of your saves
 

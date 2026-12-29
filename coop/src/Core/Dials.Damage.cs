@@ -31,9 +31,15 @@ namespace ShipCoop
             public static readonly Dial Scrap = Dial.Rule("A body in the furnace is worth", 5, 0, 1000, "$", "For the whole team together, once more than half of it is in there. Nothing in Free Play.").By(1);
             public static readonly Dial Burns = Dial.Look("The dead burn on", 5, 0, 30, "s", "Whoever was on fire when they died.");
             public static readonly Dial Smokes = Dial.Look("The dead smoke", 20, 0, 120, "s", "The same ones, and whoever a blast has killed, from their death on.");
-            public static readonly Dial Thaws = Dial.Rule("A frozen body thaws after", 60, 5, 600, "s", "Until then it stays in the pose in which it froze.");
-            public static readonly Dial Flat = Dial.Rule("A crushed body keeps", 0, 0, 100, "%", "Of its thickness, between the two things that crushed it. Never less than 8 cm. 0: it isn't pressed flat, only limp.");
-            public static readonly Dial Dent = Dial.Rule("Crushed flat within", 0, 0, 100, "cm", "Of the middle of the trunk. Farther out the body keeps its thickness. 0: all of it is flat.").By(5);
+            public static readonly Dial Breaks = Dial.Rule("A blow bends a joint by", 4, 0, 15, "\u00b0 per m/s", "Past what the joint can do. 20\u00b0 from 8.5 m/s on, where the first one breaks, and so much more for each m/s.");
+            public static readonly Dial BreaksMost = Dial.Rule("A broken joint, at most", 70, 0, 120, "\u00b0", "No blow bends it further past what it can do.");
+            public static readonly Dial BreaksHold = Dial.Rule("A broken joint holds", 40, 0, 100, "%", "How strongly it stays where the blow has bent it, next to a whole suit's stiffness. 0: it dangles.");
+            public static readonly Dial CrushTears = Dial.Rule("A crushed suit tears open over", 25, 0, 60, "cm", "The longest tear at each of the two places. Plates crack around it. 0: the suit stays whole.");
+            public static readonly Dial CrushAir = Dial.Rule("Air leaves a crushed suit for", 6, 0, 30, "s", "At both places, weaker and weaker.");
+            public static readonly Dial Cramps = Dial.Rule("Cramps last", 4, 0, 15, "s", "Of whoever died from current. 0: they are limp at once.");
+            public static readonly Dial Tense = Dial.Rule("A cramp holds", 0.6f, 0.1f, 2, "s", "So long the joints lock before they let go. The first one a third longer, the last ones shorter.");
+            public static readonly Dial Trembles = Dial.Rule("A cramp trembles by", 5, 0, 20, "\u00b0", "To all sides, while the joints are locked. About half of it can be seen.");
+            public static readonly Dial Pulls = Dial.Rule("A cramp bends", 100, 0, 150, "%", "How far it pulls arms, legs, back and neck.");
             public static readonly Dial Gone = Dial.Rule("A reactor leaves nothing within", 0, 0, 10, "m", "Of whoever dies of its blast: only soot and a few burning bits of suit. 0: a burnt body is always left.");
         }
 

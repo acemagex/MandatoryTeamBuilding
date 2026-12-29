@@ -36,8 +36,8 @@ namespace ShipCoop
         // For making it again (BodiesStay.cs): how it stood when it went limp, what their life had done to it up to this wound, and what was done to it since.
         internal BodyPose Stood; internal Vector3 Place; internal Quaternion Facing; internal List<Scar> Before = new List<Scar>(); internal int Wound = int.MaxValue; internal readonly List<Scar> Scars = new List<Scar>();
         internal bool Again;   // it was made again here
+        internal Met[] Crushed;                 // where two things met them, or null: air shoots out there for a while (SufferingDead.cs)
         internal bool Charred;                  // by its death, so it smokes. How each piece looks is LimpBody.Fate
-        internal double Froze, Asked;           // Time.timeAsDouble: since when a piece of it is frozen, and when this PC last asked to thaw it (Damage\BodyFates.cs). 0: not
         public DeadBody(int player, Remains remains, bool limb = false) { Player = player; Remains = remains; Limb = limb; }
     }
 
@@ -156,7 +156,7 @@ namespace ShipCoop
         {
             var fate = death.Fate; if (fate == null || !fate.Any) return; if (death.Pose == null) fate = new Fate(fate.Coat, gone: fate.Gone);
             var body = dead.Pieces[0]; if (fate.Gone) { mCoop.Wounds.Cuts.Then(() => Vanishes(dead, body)); return; }   // not before the holes that somebody is still at
-            dead.Charred = fate.Coat == Coat.Charred; Become(dead, body, fate, fate.Stiff || fate.Flat > 0 ? death.Pose : null);
+            dead.Charred = fate.Coat == Coat.Charred; dead.Crushed = fate.Crushed; Become(dead, body, fate, fate.Stiff ? death.Pose : null);
         }
 
         // Every PC does it by itself, by what the death said. A limb that they had lost before lies elsewhere, and stays.
@@ -340,15 +340,14 @@ namespace ShipCoop
         // ---- Holes and cuts. The same for whoever decides about them: a message, or this player's own cutter (Wounds.cs)
 
         // What this player does to a body that lies there. With others in the ship it is only done when the host says so (Do), on every PC in the same order.
-        public void Ask(DeadBody dead, BodyCut cut) { if (!cut.ByMachine && dead.Pieces.All(p => p.Flat)) return; if (Asks == null || !Asks(dead, cut)) Do(dead, cut); }
+        public void Ask(DeadBody dead, BodyCut cut) { if (Asks == null || !Asks(dead, cut)) Do(dead, cut); }
 
         public void Do(DeadBody dead, BodyCut cut)
         {
             var at = cut.At; if (cut.Is == CutKind.Limb && !Wound.Stump(mCoop.Kit.Body, cut.Bone, cut.Way, cut.Away, out at)) return;
             // In its turn: while a cut from before is still being made here, the body is whole, and all of it would go instead of the one half.
             if (cut.ByMachine) { mCoop.Wounds.Cuts.Then(() => { var its = With(dead, cut.Bone, at); if (its != null) Taken(dead, its, cut.Is); }); Note(dead.Scars, new Scar { Cut = cut }); return; }
-            var piece = With(dead, cut.Bone, at); if (piece == null || piece.Flat) return;   // after the machines, as those do take one that is flat
-            if (cut.Is == CutKind.Thawed) { if (piece.Fate.Stiff) Become(dead, piece, piece.Fate.Thawed()); return; }   // no scar: each piece is kept as it is
+            var piece = With(dead, cut.Bone, at); if (piece == null) return;
             if (cut.Is == CutKind.Hole) { if (dead.Holes < Dials.Bodies.Holes.Whole) Hole(dead, piece, cut.Bone, at - cut.Way * 0.5f, cut.Way, Moves == null || Moves(piece)); return; }
             if (!cut.Same && dead.Cuts >= Dials.Bodies.Cuts.Whole) return;
             var cuts = dead.Cuts;
@@ -359,17 +358,25 @@ namespace ShipCoop
             if (cut.Same) dead.Cuts = cuts;   // both legs at once are one cut
         }
 
-        // What its death or the cold has made of a piece: charred, frosted, frozen stiff, with broken joints, or flat (Fate.cs). Once more for one that thaws. In its turn too: a cut that was asked for before it finds the body as it
-        // was. pose: how it is put for that, from whoever decides, as every PC needs the same for one that is frozen or flat; or null for as it lies then. It counts as flat from now on, and not only once its turn comes.
+        // What its death or the cold has made of a piece: charred, frosted, frozen stiff, or with broken joints (Fate.cs). In its turn too: a cut that was asked for before it finds the body as it
+        // was. pose: how it is put for that, from whoever decides, as every PC needs the same for one that is frozen; or null for as it lies then.
         public void Become(DeadBody dead, LimpBody piece, Fate fate, BodyPose pose = null)
         {
             BodyPose stood = null; if (pose != null) { stood = new BodyPose(); stood.Copy(pose); }
-            var due = new Due { Fate = fate }; due.Pieces.Add(piece); mDue.Add(due); piece.Awaits(fate); mUnsettled++;
+            var due = new Due { Fate = fate }; due.Pieces.Add(piece); mDue.Add(due); mUnsettled++;
             mCoop.Wounds.Cuts.Then(() =>
             {
                 mUnsettled--; mDue.Remove(due);
                 foreach (var one in due.Pieces) if (Still(dead, one) != null) Try("what has become of a body", () => Becomes(dead, one, fate, stood));
+                Breaks(dead, due.Pieces);
             });
+        }
+
+        // Where two things met them the suit is broken (Crush.cs), at every gore level: each place on the piece that has it now, so also on a body that was cut, or made again. Does nothing for anybody else. only: just those of its pieces.
+        internal void Breaks(DeadBody dead, List<LimpBody> only = null)
+        {
+            var places = (only ?? dead.Pieces).FirstOrDefault()?.Fate.Crushed; if (places == null) return;
+            foreach (var its in places.GroupBy(m => With(dead, m.Bone, m.At))) { var piece = its.Key; if (piece != null && (only == null || only.Contains(piece))) mCoop.Wounds.Cuts.Broken(() => Still(dead, piece), its.ToArray(), Dials.Deaths.CrushTears / 100); }
         }
 
         // What waits for its turn. Whatever comes off a piece until then gets the same: a splitsaw that kills somebody cuts them in two first, and both halves are charred.
@@ -378,13 +385,8 @@ namespace ShipCoop
 
         void Becomes(DeadBody dead, LimpBody piece, Fate fate, BodyPose stood)
         {
-            var was = piece.Pressed; piece.Become(fate, stood); var pressed = piece.Pressed != was;
-            if (stood != null || pressed) { var lies = piece.Pose(out dead.Place, out dead.Facing); dead.Stood = stood ?? lies; }   // the way in which it was pressed is measured in this one
-            if (pressed) { Flattens(dead, piece); if (CameApart != null) CameApart(piece, new[] { piece }); }   // what was said of its eleven limbs isn't of this one any more
+            piece.Become(fate, stood); if (stood != null) { piece.Pose(out dead.Place, out dead.Facing); dead.Stood = stood; }
         }
-
-        // The suit of one that is flat, for a moment later. Also for one that is made again (BodiesStay.cs).
-        void Flattens(DeadBody dead, LimpBody piece) { if (piece.Pressed != null) mCoop.Wounds.Cuts.Flat(() => Still(dead, piece), piece.Pressed); }
 
         // The furnace or the processor has it. However many cuts and holes it has: nothing is left of this piece.
         void Taken(DeadBody dead, LimpBody piece, CutKind by)
@@ -440,7 +442,7 @@ namespace ShipCoop
         // bone, at: a place on the piece. When its turn comes, the cut before may have made two of it, and only one of those is meant.
         public void InTwo(DeadBody dead, LimpBody piece, BodyPose pose, P3 normal, float away, bool[] first = null, int bone = -1, P3 at = default(P3))
         {
-            var two = piece.Flat ? null : piece.Figure.Look.Is.InTwo(pose, normal, away, first); if (two == null) return;
+            var two = piece.Figure.Look.Is.InTwo(pose, normal, away, first); if (two == null) return;
             dead.Cuts++; Tell(dead, piece, () => Halves(piece, two, normal, away));
             var on = piece;
             mCoop.Wounds.Cuts.InTwo(() => bone < 0 ? Still(dead, piece) : (on = With(dead, bone, at))?.Figure, pose, normal, away, first, looks => Parted(dead, on, looks, () => { on.Pose(out _, out var facing); return facing * BodyMeshes.V(normal.Unit); }), SawMarks.Hot());
@@ -448,7 +450,6 @@ namespace ShipCoop
 
         public void Torn(DeadBody dead, LimpBody piece, int[] joints, int bone = -1, P3 at = default(P3))
         {
-            if (piece.Flat) return;   // a blast asks here and not in Do
             foreach (var joint in joints)
             {
                 if (piece.Plan.Limb[joint] < 0 || piece.Plan.Limb[Bones.Up[joint]] < 0) continue;
@@ -494,7 +495,7 @@ namespace ShipCoop
                 var middle = piece.Middle(); var one = way == null ? Vector3.zero : way(); var all = piece.Part(looks); var push = new Vector3[all.Length]; var sum = Vector3.zero;
                 for (var i = 0; i < all.Length; i++) { push[i] = (way != null ? (i == 0 ? one : Vector3.zero) : (all[i].Middle() - middle).normalized) * Dials.Wounds.Apart; sum += push[i] * all[i].Mass; }
                 sum /= all.Sum(p => p.Mass);   // all together they go on as before
-                foreach (var due in mDue) if (due.Pieces.Contains(piece)) foreach (var p in all) if (p != piece) { due.Pieces.Add(p); p.Awaits(due.Fate); }
+                foreach (var due in mDue) if (due.Pieces.Contains(piece)) foreach (var p in all) if (p != piece) due.Pieces.Add(p);
                 for (var i = 0; i < all.Length; i++)
                 {
                     all[i].Push(push[i] - sum); if (all[i] == piece) continue;

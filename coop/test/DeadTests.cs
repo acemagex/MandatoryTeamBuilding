@@ -40,10 +40,10 @@ namespace ShipCoop
             }
             var limp = Fallen.From(new Fallen { Visit = 7, Number = 3, Cause = HurtCause.Impact }.ToBytes()); Check(limp.Pose == null && limp.Bone == Fallen.NoBone, "a death without a body of its own");
             Check(Fallen.From(new Fallen { Visit = 7, Number = 3, Back = true }.ToBytes()).Back, "whoever is back"); Check(!limp.Fate.Any, "and with nothing on it");
-            foreach (var fate in new[] { new Fate(Coat.Charred), new Fate(Coat.Frosted, true), new Fate(broken: 1 << Limbs.Head | 1 << Limbs.LeftShin), new Fate(flat: 0.33f, press: new P3(1, 2, 0)) })
+            foreach (var fate in new[] { new Fate(Coat.Charred), new Fate(Coat.Frosted, true), new Fate(broken: 1 << Limbs.Head | 1 << Limbs.LeftShin) })
             {
                 var was = new Fallen { Visit = 7, Number = 3, Cause = HurtCause.Cold, Fate = fate, Place = new P3(1, 2, 3), Pose = DeadPose(random) }; var now = Fallen.From(was.ToBytes());
-                Check(now.Fate.ToString() == fate.ToString() && now.Fate.Broken == fate.Broken && now.Place.Z == 3, fate + " came as " + now.Fate); Close(now.Fate.Press, fate.Press, 1e-5, "pressed from the same side"); DeadSame(was.Pose, now.Pose, "the pose behind it");
+                Check(now.Fate.ToString() == fate.ToString() && now.Fate.Broken == fate.Broken && now.Place.Z == 3, fate + " came as " + now.Fate); DeadSame(was.Pose, now.Pose, "the pose behind it");
             }
         }
 
@@ -65,8 +65,7 @@ namespace ShipCoop
                 var gone = BodyCut.From(new BodyCut { Visit = 7, Number = 5, Player = 3, Is = by, Bone = Bones.Spine2, At = new P3(0, 0.1f, 0), Way = P3.Up }.ToBytes()); Check(gone.Is == by && !gone.Same && gone.Player == 3 && gone.Bone == Bones.Spine2, "gone in the " + by);
                 Check(BodyCut.From(new BodyCut { Is = by, Same = true, Way = P3.Up }.ToBytes()).Same, "the bit beside it");
             }
-            var thaws = BodyCut.From(new BodyCut { Visit = 7, Number = 5, Player = 3, Is = CutKind.Thawed, Bone = Bones.Spine2, At = new P3(0, 0.1f, 0), Way = P3.Up }.ToBytes()); Check(thaws.Is == CutKind.Thawed && !thaws.ByMachine && !thaws.Same && thaws.Bone == Bones.Spine2, "a frozen piece thaws");
-            Throws(() => BodyCut.From(new BodyCut { Is = CutKind.Thawed + 1, Way = P3.Up }.ToBytes()), "a kind that there isn't");
+            Throws(() => BodyCut.From(new BodyCut { Is = CutKind.Processor + 1, Way = P3.Up }.ToBytes()), "a kind that there isn't");
             Check(BodyCut.Loose(0) < 0 && BodyCut.Loose(1) != BodyCut.Loose(2), "the number of a loose limb is never that of a death");
         }
 

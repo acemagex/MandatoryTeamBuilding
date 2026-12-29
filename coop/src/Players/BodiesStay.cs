@@ -50,7 +50,7 @@ namespace ShipCoop
                 var scars = new List<Scar>(); foreach (var s in dead.Before.Where(s => s.Wound <= dead.Wound).Concat(dead.Scars)) Scar.Add(scars, s);
                 var pieces = dead.Pieces.Where(p => p.Plan.Has != 0).Select(p =>
                 {
-                    var one = new KeptPiece { Is = new BodyMoves { Piece = PieceName.Of(dead.Player, name.Value, p.Figure.Look.Is), Limbs = p.Plan.Has, Rests = p.Calming.Rests, At = p.Says() } }; more?.Invoke(p, one); return one;
+                    var one = new KeptPiece { Is = new BodyMoves { Piece = PieceName.Of(dead.Player, name.Value, p.Figure.Look.Is), Limbs = p.Plan.Has, Rests = p.Calming.Rests, At = p.Says() }, Fate = p.Fate }; more?.Invoke(p, one); return one;
                 }).ToArray();
                 return new KeptBody
                 {
@@ -61,7 +61,7 @@ namespace ShipCoop
             catch (Exception e) { mCoop.Log.LogWarning("Bodies: that of player " + dead.Player + " can't be kept, so it is only here and now: " + e); return null; }
         }
 
-        // From here on they lie there from before: nobody is about to get up from one, and no loose limb is of somebody who lives.
+        // From here on they lie there from before: nobody is about to get up from one, and no loose limb is of somebody who lives. What has become of them stays: also the frozen stay frozen.
         static KeptBody Older(KeptBody body) { body.Old = true; body.Down = false; return body; }
 
         // ---- When they are there
@@ -187,7 +187,8 @@ namespace ShipCoop
                 {
                     var figure = KeptPiece.Find(it.Figures, f => PieceName.Of(of.Player, of.Number, f.Look.Is), f => new LimpPlan(mCoop.Kit.Body, f.Look.Is, f.Look.Lump).Has, piece.Is); if (figure == null) continue;
                     it.Figures.Remove(figure); var limp = Make(figure, Vector3.zero, Vector3.zero); if (limp.Plan.Has != piece.Is.Limbs) { limp.Destroy(); continue; }
-                    dead.Pieces.Add(limp); limp.Lies(piece.Is.At, piece.Is.Rests);
+                    dead.Pieces.Add(limp); if (piece.Fate.Any) limp.Become(piece.Fate);   // before it is put where it lies, as that wakes it. It needs no pose: it still stands as it did when it went limp
+                    limp.Lies(piece.Is.At, piece.Is.Rests);
                 }
             }
             catch { foreach (var piece in dead.Pieces) piece.Destroy(); throw; }
@@ -195,6 +196,7 @@ namespace ShipCoop
             if (dead.Pieces.Count == 0 && !of.Down) return;
             for (var i = 0; i < dead.Pieces.Count; i++) for (var k = i + 1; k < dead.Pieces.Count; k++) Past(dead.Pieces[i], dead.Pieces[k].Touch);
             mAll.Insert(mAll.FindLastIndex(d => d.Again) + 1, dead); Hides(of); foreach (var piece in dead.Pieces) Under(piece);   // before whoever died meanwhile: the oldest goes first
+            Breaks(dead);
             mCoop.Log.LogInfo("Bodies: player " + of.Player + "'s from before is here again, " + (dead.Limb ? "a limb" : "in " + dead.Pieces.Count) + ", and " + mAll.Count + " are here");
             if (Came != null) Came(dead, of);
         }

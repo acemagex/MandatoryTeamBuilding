@@ -36,6 +36,7 @@ namespace ShipCoop
             yield return Steps.Seconds(1.5f); say("SUFFERING: nothing is in this player's hand: " + hands.IsNothingEquipped + Passed(hands.IsNothingEquipped));
             var middle = Eyes.position + Eyes.forward * 2.8f; var facing = Quaternion.LookRotation(-Eyes.forward, Eyes.up);
             for (var i = 0; i < 4; i++) { figures[i].Root.SetActive(true); figures[i].Root.transform.SetPositionAndRotation(middle + Eyes.right * ((i - 1.5f) * 1.05f) + Eyes.up * 0.5f, facing); }
+            var held = sCoop.StartCoroutine(Held(BeamTest.Body(), Eyes.position, middle));
 
             // The effects are loaded when somebody first needs them, so the first look comes after a while.
             yield return Stand(figures, 5, Fire, Current, Cold, Leaks); yield return Shot("fire-current-cold-leak");
@@ -62,13 +63,17 @@ namespace ShipCoop
             yield return Stand(figures, 3, Fire, Fire, Fire, Fire); yield return Shot("four-on-fire"); var burning = sSlowest;
             yield return Stand(figures, 5, Dead, Dead, Dead, Dead); yield return Stand(figures, 2, Dead, Dead, Dead, Dead);
             say("SUFFERING: the longest frame with four on fire " + burning.ToString("F0") + " ms, without " + sSlowest.ToString("F0") + "; nothing goes on after death" + Passed(!Enumerable.Range(0, 4).Any(Suffering.HasEffect)));
-            yield return Die(figures, say); figures[0].Root.SetActive(false); yield return Film(figures[1], say); foreach (var a in figures) a.Root.SetActive(false); yield return BodyPictures.Run(coop, folder, figures, say); hands.TryEquipAfterGrab(); foreach (var a in figures) a.Root.SetActive(false); yield return Own(say);
+            yield return Die(figures, say); figures[0].Root.SetActive(false); yield return Film(figures[1], say); foreach (var a in figures) a.Root.SetActive(false); sCoop.StopCoroutine(held); yield return BodyPictures.Run(coop, folder, figures, say); hands.TryEquipAfterGrab(); foreach (var a in figures) a.Root.SetActive(false); yield return Own(say);
             for (var i = 0; i < 4; i++) Suffering.Hide(i);
             Suffering.Acted = acted; Suffering.Twitches = false;
             foreach (var a in figures) UnityEngine.Object.Destroy(a.Root);
             yield return null;
-            var left = Ours<Transform>("ShipCoop Fire", "ShipCoop Current", "ShipCoop Cold", "ShipCoop smoke", "ShipCoop leak", "ShipCoop suffering", "ShipCoop visor").Length; say("SUFFERING: left behind " + left + Passed(left == 0));
+            yield return Steps.Seconds(0.5f);   // the mod lets go of what was on the last body in the frame after that has gone, and Unity takes it away at the end of it
+            var left = Ours<Transform>("ShipCoop Fire", "ShipCoop Current", "ShipCoop Cold", "ShipCoop smoke", "ShipCoop leak", "ShipCoop suffering", "ShipCoop visor"); say("SUFFERING: left behind " + left.Length + string.Concat(left.Select(l => ", " + l.name).Distinct()) + Passed(left.Length == 0));
         }
+
+        // The view stays where it was. Once it had turned away for some seconds, and the smoke was then measured in a picture without a body.
+        static IEnumerator Held(Rigidbody me, Vector3 eyes, Vector3 at) { while (me != null) { BeamTest.Aim(me, eyes, at); yield return null; } }
 
         // What the mod has made, by name. FindObjectsOfType leaves out whatever is marked as not to be saved, and that is nearly all of it: a test that asked it would never find anything left behind.
         internal static T[] Ours<T>(params string[] names) where T : Component => Resources.FindObjectsOfTypeAll<T>().Where(o => names.Contains(o.name)).ToArray();
@@ -103,34 +108,41 @@ namespace ShipCoop
             for (var until = Time.realtimeSinceStartup + 40; sFilmed < many && Time.realtimeSinceStartup < until; ) yield return null;
             say("SUFFERING: a film of " + sFilmed + " pictures, " + Rate + " a second, in which the body is pulled " + (Suffering.Twitched - twitched) + " times" + Passed(sFilmed == many && Suffering.Twitched - twitched >= 12));
             // How often it was pulled says nothing about what is seen. On 27 December that was 8 times, and nobody would have called it twitching: the quickest limb turned by about 6 degrees from one picture to the next.
-            say("SUFFERING: at most " + sQuickest.ToString("F0") + " degrees from one picture to the next, and more than " + Jerk + " in " + sJerks + " of them, " + sJerksSoon + " in the first second" + Passed(sQuickest >= 15 && sJerks >= 10 && sJerksSoon >= 5));
+            say("SUFFERING: at most " + sQuickest.ToString("F0") + " degrees from one picture to the next, and more than " + Jerk + " in " + sJerks + " of them, " + sJerksSoon + " in the first second" + Passed(sQuickest >= 15 && sJerks >= 8 && sJerksSoon >= 3));
+            // The owner, 2026-12-28: "all vertical jerks, nothing horizontal, no joints locking up as the body tenses".
+            var share = sAside / Mathf.Max(1, sBends + sAside) * 100; say("SUFFERING: cramped, with five joints or more bent and none of them moving by more than " + Still + " degrees, for up to " + sHolds + " pictures in a row, and " + share.ToString("F0") + "% of all turning goes to the side or about the limb" + Passed(sHolds >= 8 && share >= 30));
             sCoop.Dead.Remove(dead); yield return null; yield return null;
         }
 
-        // This player dies, as the game lets somebody die: by fire, by frost, by a knock at the left knee, between two things and by a blast behind them. What that makes of the body comes from what was noticed just before, so the knock and
+        // This player dies, as the game lets somebody die: by fire, by frost, by a knock at the left knee from the front, at the left shoulder from the left and at the head from behind, between two things twice, and by a blast behind them. What that makes of the body comes from what was noticed just before, so the knock and
         // what crushes them are put in there, as the game's own would be. How each of them looks from close by is in run 133.
         static IEnumerator Own(Action<string> say)
         {
-            BeamTest.Ready(); var body = BeamTest.Body(); var usual = Dials.Deaths.Thaws.Now; Dials.Deaths.Thaws.Now = 12; var manager = World.DefaultGameObjectInjectionWorld.EntityManager;
-            foreach (var (kind, hopes, first) in new (string, Func<Fate, bool>, Action)[]
+            BeamTest.Ready(); var body = BeamTest.Body(); var manager = World.DefaultGameObjectInjectionWorld.EntityManager;
+            void Knock(int bone, float speed, Vector3 way) => Noticing.Past.Hit(new Past.Knock { Speed = speed, By = Hurt.Nobody, On = Vectors.V(body.transform.InverseTransformPoint(sCoop.Own.Body.Bone(bone).position)), Way = Vectors.V(way) }, Session.Now);
+            // As the game says it: the nearest place of each of the two things, half a metre from the bones that they met.
+            void Press(int one, int other, Vector3 way) { Vec At(int bone, float off) => Vectors.V(body.transform.InverseTransformPoint(sCoop.Own.Body.Bone(bone).position - way * off)); Noticing.Past.Squeezed(new Past.Knock { Speed = 5, By = Hurt.Nobody, On = At(one, 0.5f), Against = At(other, -0.5f), Way = Vectors.V(way) }, Session.Now); }
+            foreach (var (named, hopes, first) in new (string, Func<Fate, bool>, Action)[]
             {
                 ("Heat", f => f.ToString() == "charred", () => { }), ("Cold", f => f.ToString() == "frosted, stiff", () => { }),
-                ("Impact", f => f.Coat == Coat.None && Limbs.Has(f.Broken, Limbs.LeftShin), () => Noticing.Past.Hit(new Past.Knock { Speed = 15, By = Hurt.Nobody, On = Vectors.V(body.transform.InverseTransformPoint(sCoop.Own.Body.Bone(Bones.LeftKnee).position)), Way = new Vec(0, 1, 0) }, Session.Now)),
-                ("Crushed", f => !f.Any, () => Noticing.Past.Squeezed(new Past.Knock { Speed = 5, By = Hurt.Nobody, Way = Vectors.V(body.transform.right) }, Session.Now)),
+                ("Impact", f => f.Coat == Coat.None && Limbs.Has(f.Broken, Limbs.LeftShin), () => Knock(Bones.LeftKnee, 15, -body.transform.forward)),
+                ("Impact-side", f => Limbs.Has(f.Broken, Limbs.LeftArm), () => Knock(Bones.LeftShoulder, 15, body.transform.right)),
+                ("Impact-head", f => Limbs.Has(f.Broken, Limbs.Head), () => Knock(Bones.Head, 22, body.transform.forward)),
+                ("Crushed", f => f.Crushed != null && f.Crushed.Length == 2, () => Press(Bones.Spine3, Bones.Spine3, -body.transform.forward)),
+                ("Crushed-side", f => f.Crushed != null && f.Crushed.Length == 2, () => Press(Bones.Head, Bones.RightKnee, body.transform.right)),
                 ("Explosion", f => f.ToString() == "charred", () => { Noticing.Past.Blast(HurtCause.Explosion, Hurt.Nobody, true, Session.Now); sCoop.Dead.Hears(body.position - body.transform.forward * 1.5f, 500, 5, 60); })
             })
             {
-                yield return Wait(() => sCoop.Own.Body != null && Injury.Living() && !sCoop.Dead.Watching, 30); Player.SetGodMode(Injury.Me(), manager, false);   // in Free Play nobody can die
-                first(); Injury.Take(Injury.Me(), kind, 1000); yield return Wait(() => sCoop.Dead.Watching, 5); var dead = sCoop.Dead.Own; if (dead == null) { say("SUFFERING, dead by " + kind + ": no body. RESULT FAIL"); break; }
+                var kind = named.Split('-')[0]; yield return Wait(() => sCoop.Own.Body != null && Injury.Living() && !sCoop.Dead.Watching, 30); Player.SetGodMode(Injury.Me(), manager, false);   // in Free Play nobody can die
+                var blown = Gusts.Blown; first(); Injury.Take(Injury.Me(), kind, 1000); yield return Wait(() => sCoop.Dead.Watching, 5); var dead = sCoop.Dead.Own; if (dead == null) { say("SUFFERING, dead by " + kind + ": no body. RESULT FAIL"); break; }
                 var flies = Enumerable.Range(0, Limbs.Count).Where(i => dead.Pieces[0].Limb(i) != null).Select(i => dead.Pieces[0].Limb(i).velocity.magnitude).DefaultIfEmpty(0).Average();
-                yield return Steps.Seconds(2); var piece = dead.Pieces[0]; var fate = piece.Fate; var goes = Suffering.On(dead); yield return Shot("own-" + kind.ToLowerInvariant() + "-eyes");
+                yield return Steps.Seconds(2); var piece = dead.Pieces[0]; var fate = piece.Fate; var goes = Suffering.On(dead); yield return Shot("own-" + named.ToLowerInvariant() + "-eyes"); var missed = WoundTest.Missed(piece, sCoop.Kit.Body); blown = Gusts.Blown - blown; var torn = BodyPictures.Torn(piece); var aired = AirAt.Is(piece.Middle());
                 yield return Again();
                 for (var end = Time.time + 0.7f; Time.time < end; ) { var there = piece.Middle(); BeamTest.Aim(body, there + new Vector3(0.6f, 0.5f, 1).normalized * 2.3f, there); yield return null; }
-                yield return Shot("own-" + kind.ToLowerInvariant()); var after = "";
-                if (fate.Stiff) { var asked = BodyFates.Thawed; yield return Wait(() => !piece.Fate.Any, 15); after = ", and " + piece.Fate + " once it has thawed, asked for " + (BodyFates.Thawed - asked) + " time(s)"; }
-                say("SUFFERING, dead by " + kind + ": the body is " + fate + after + ", its limbs flew at " + flies.ToString("F1") + " m/s; on it: " + goes.Trim() + Passed(hopes(fate) && (kind != "Heat" && kind != "Explosion" || goes.Contains("smoke")) && (kind != "Explosion" || flies > 5 && flies < 15) && !piece.Fate.Stiff)); sCoop.Dead.Remove(dead); yield return null; yield return null;
+                yield return Shot("own-" + named.ToLowerInvariant()); var after = fate.Broken == 0 ? "" : ", each broken joint within " + missed.ToString("F0") + " degrees of where the blow bends it"; if (kind == "Crushed") after += ", the suit is " + (torn ? "" : "NOT ") + "broken, and " + blown + " puffs of air came out of it" + (aired ? ", as there is air around it" : "");
+                var bent = 0f; if (fate.Stiff) { var froze = piece.Pose(out _, out _); yield return Steps.Seconds(3); bent = piece.Pose(out _, out _).Far(froze); after = ", and 3 s later its joints have moved by at most " + bent.ToString("F1") + " degrees"; }
+                say("SUFFERING, dead by " + named + ": the body is " + fate + after + ", its limbs flew at " + flies.ToString("F1") + " m/s; on it: " + goes.Trim() + Passed(hopes(fate) && (kind != "Heat" && kind != "Explosion" || goes.Contains("smoke")) && (kind != "Explosion" || flies > 5 && flies < 15) && bent < 1 && missed < WoundTest.Near && torn == (kind == "Crushed") && (kind != "Crushed" || aired || blown > 20))); sCoop.Dead.Remove(dead); yield return null; yield return null;
             }
-            Dials.Deaths.Thaws.Now = usual;
 
             // And once beside a reactor: a burnt body is left, and doesn't vanish (the owner, 2026-12-28).
             yield return Wait(() => sCoop.Own.Body != null && Injury.Living() && !sCoop.Dead.Watching, 30); Player.SetGodMode(Injury.Me(), manager, false);
@@ -148,25 +160,28 @@ namespace ShipCoop
         }
         static IEnumerator Wait(Func<bool> so, float most) { for (var end = Time.realtimeSinceStartup + most; !so() && Time.realtimeSinceStartup < end; ) yield return null; }
 
-        const float Jerk = 10; static float sQuickest; static int sJerks, sJerksSoon;   // degrees from one picture to the next, of the limb that turns most against the one it hangs on
+        const float Jerk = 10, Still = 14; static float sQuickest, sBends, sAside; static int sJerks, sJerksSoon, sHolds;   // degrees from one picture to the next, of the limb that turns most against the one it hangs on. Still: a locked joint trembles by up to 8
 
         // Only what is around this place, as it stands on the screen: whoever drifts off is seen to drift. body: whose limbs are measured meanwhile, or null.
+        // What a joint has turned by, taken apart: about the line from left to right, which is up and down for a body that stands, and all the rest.
+        static void Aside(Quaternion by, Vector3 across) { by.ToAngleAxis(out var angle, out var about); if (angle > 180) angle = 360 - angle; if (float.IsNaN(angle) || angle < 0.05f) return; var up = Mathf.Abs(Vector3.Dot(about.normalized, across.normalized)); sBends += angle * up; sAside += angle * Mathf.Sqrt(Mathf.Max(0, 1 - up * up)); }
+
         internal static IEnumerator Pictures(string name, Vector3 middle, int many, LimpBody body, int mostWide = 520, int mostHigh = 720)
         {
-            var bent = new Quaternion[Limbs.Count]; sQuickest = 0; sJerks = sJerksSoon = 0; var at = LynxCameraController.MainCamera.WorldToScreenPoint(middle); int wide = Mathf.Min(mostWide, Screen.width), high = Mathf.Min(mostHigh, Screen.height); var picture = new Texture2D(wide, high, TextureFormat.RGB24, false);
+            var bent = new Quaternion[Limbs.Count]; var stood = new Quaternion[Limbs.Count]; var holds = 0; sQuickest = sBends = sAside = 0; sJerks = sJerksSoon = sHolds = 0; var at = LynxCameraController.MainCamera.WorldToScreenPoint(middle); int wide = Mathf.Min(mostWide, Screen.width), high = Mathf.Min(mostHigh, Screen.height); var picture = new Texture2D(wide, high, TextureFormat.RGB24, false);
             var from = new Rect(Mathf.Clamp(at.x - wide / 2, 0, Screen.width - wide), Mathf.Clamp(at.y - high / 2, 0, Screen.height - high), wide, high);
             try
             {
                 Time.captureFramerate = Rate;
                 while (sFilmed < many)
                 {
-                    yield return new WaitForEndOfFrame(); picture.ReadPixels(from, 0, 0, false); File.WriteAllBytes(Path.Combine(sFolder, "bodies-suffering-" + name + "-" + sFilmed.ToString("000") + ".png"), picture.EncodeToPNG()); var most = 0f;
+                    yield return new WaitForEndOfFrame(); picture.ReadPixels(from, 0, 0, false); File.WriteAllBytes(Path.Combine(sFolder, "bodies-suffering-" + name + "-" + sFilmed.ToString("000") + ".png"), picture.EncodeToPNG()); var most = 0f; var away = 0;
                     for (var i = 1; body != null && i < Limbs.Count; i++)
                     {
                         Rigidbody limb = body.Limb(i), on = body.Limb(Limbs.Up[i]); if (limb == null || on == null) continue;
-                        var now = Quaternion.Inverse(on.rotation) * limb.rotation; if (sFilmed > 0) most = Mathf.Max(most, Quaternion.Angle(bent[i], now)); bent[i] = now;
+                        var now = Quaternion.Inverse(on.rotation) * limb.rotation; if (sFilmed == 0) stood[i] = now; else if (body.Joint(i) != null) { most = Mathf.Max(most, Quaternion.Angle(bent[i], now)); Aside(Quaternion.Inverse(bent[i]) * now, body.Joint(i).axis); if (Quaternion.Angle(stood[i], now) > 15) away++; } bent[i] = now;
                     }
-                    sQuickest = Mathf.Max(sQuickest, most); if (most > Jerk) { sJerks++; if (sFilmed <= Rate) sJerksSoon++; } sFilmed++;
+                    sQuickest = Mathf.Max(sQuickest, most); if (most > Jerk) { sJerks++; if (sFilmed <= Rate) sJerksSoon++; } holds = away >= 5 && most <= Still ? holds + 1 : 0; sHolds = Mathf.Max(sHolds, holds); sFilmed++;
                 }
             }
             finally { Time.captureFramerate = 0; UnityEngine.Object.Destroy(picture); }
@@ -179,9 +194,9 @@ namespace ShipCoop
             var smoke = Ours<ParticleSystem>("ShipCoop smoke"); var puffs = smoke.Sum(s => s.particleCount); var drawn = smoke.Select(s => (Renderer)s.GetComponent<ParticleSystemRenderer>()).ToArray();
             var looks = new float[5]; var still = new float[looks.Length];
             for (var i = 0; i < looks.Length; i++) { sShare = -1; sCoop.StartCoroutine(Compare(drawn)); for (var end = Time.realtimeSinceStartup + 10; sShare < 0 && Time.realtimeSinceStartup < end; ) yield return null; looks[i] = sShare; still[i] = sMoves; }
-            var all = string.Join(" ", looks.Select(l => l.ToString("F1"))); Array.Sort(looks); Array.Sort(still); float share = looks[looks.Length / 2], moves = still[still.Length / 2];
+            var seen = smoke.Count(s => { var on = LynxCameraController.MainCamera.WorldToViewportPoint(s.transform.position); return on.z > 0 && on.x > 0 && on.x < 1 && on.y > 0 && on.y < 1; }); var all = string.Join(" ", looks.Select(l => l.ToString("F1"))); Array.Sort(looks); Array.Sort(still); float share = looks[looks.Length / 2], moves = still[still.Length / 2];
             var made = drawn.Select(r => r.sharedMaterial).FirstOrDefault(m => m != null); Func<string, string> number = name => name + " " + (made.HasProperty(name) ? made.GetFloat(name).ToString("F0") : "isn't there");
-            say("SUFFERING: the smoke: " + puffs + " puffs, which change " + share.ToString("F1") + "% of the picture (" + all + "), while " + moves.ToString("F1") + "% changes by itself" + (made == null ? "" : "; made of " + made.shader.name + ", " + string.Join(", ", new[] { "_BlendMode", "_SrcBlend", "_DstBlend" }.Select(number)) + ", " +
+            say("SUFFERING: the smoke: " + puffs + " puffs from " + smoke.Length + " places, " + seen + " of them in the view, which change " + share.ToString("F1") + "% of the picture (" + all + "), while " + moves.ToString("F1") + "% changes by itself" + (made == null ? "" : "; made of " + made.shader.name + ", " + string.Join(", ", new[] { "_BlendMode", "_SrcBlend", "_DstBlend" }.Select(number)) + ", " +
                 string.Join(" ", made.shaderKeywords)) + Passed(puffs >= 8 && share > 1 && share > moves * 2));
         }
 

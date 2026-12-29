@@ -25,10 +25,36 @@ namespace ShipCoop
         public struct Bend { public float Low, High, Side, Twist, Stiff; public Bend(float low, float high, float side, float twist, float stiff) { Low = low; High = high; Side = side; Twist = twist; Stiff = stiff; }
             // Once the joint is broken: half of all that it can bend further to either side. Twice as far each way would be only 5 degrees more for an elbow that is bent the wrong way.
             public Bend Broken { get { var more = (High - Low) / 2; return new Bend(Math.Max(-Furthest, Low - more), Math.Min(Furthest, High + more), Math.Min(Furthest, Side * 2), Math.Min(Furthest, Twist * 2), Stiff); } }
+
+            // The same for one that a blow has bent to somewhere: it hangs loose around that, and can still go wherever it could before. Unity takes a turn apart into one about the first line and one to the side, and asks each
+            // for itself; the two to the side together, as on an egg. Which of the two it counts first, nobody says: there is room for both.
+            public Bend Around(P3 to)
+            {
+                var q = Q4.About(to.Unit, to.Length); double about = 2 * Math.Atan2(q.X, q.W), aside = 2 * Math.Atan2(Math.Sqrt(q.Y * q.Y + q.Z * q.Z), Math.Sqrt(q.X * q.X + q.W * q.W)) * Q4.Degrees, to_ = Math.Atan2(q.Z, q.Y), y = 0, z = 0;
+                foreach (var first in new[] { about / 2, -about / 2 }) { y = Math.Max(y, Math.Abs(Math.Cos(to_ + first)) * aside); z = Math.Max(z, Math.Abs(Math.Sin(to_ + first)) * aside); }
+                var x = (float)about * Q4.Degrees; var side = Math.Min(Furthest, Math.Max(Side, (float)y + Loose)); var left = Math.Sqrt(Math.Max(0.01, 1 - y * y / side / side));
+                return new Bend(Math.Max(-Furthest, Math.Min(Low, x - Loose)), Math.Min(Furthest, Math.Max(High, x + Loose)), side, Math.Min(Furthest, Math.Max(Twist, (float)(z / left) + Loose)), Stiff);
+            }
+            const float Loose = 15;
         }
         public const float Furthest = 177;   // degrees: Unity's joints go no further
         static readonly Bend sArm = new Bend(-140, 40, 80, 45, 0.7f), sForearm = new Bend(-120, 5, 5, 40, 0.5f), sThigh = new Bend(-95, 20, 30, 20, 1), sShin = new Bend(-5, 110, 5, 10, 0.7f);
         public static readonly Bend[] Bends = { new Bend(), new Bend(-15, 45, 20, 25, 1.6f), new Bend(-25, 30, 20, 45, 0.6f), sArm, sForearm, sArm, sForearm, sThigh, sShin, sThigh, sShin };
+
+        static readonly int[] sEnd = { -1, Bones.Neck1, -1, Bones.LeftElbow, Bones.LeftHand, Bones.RightElbow, Bones.RightHand, Bones.LeftKnee, Bones.LeftFoot, Bones.RightKnee, Bones.RightFoot };
+
+        // Where a limb ends: at the next joint, and the head 20 cm above the neck.
+        public static P3 End(Joints pose, int limb) => sEnd[limb] >= 0 ? pose.At(sEnd[limb]) : pose.At(Bone[limb]) + Turned(pose, limb) * P3.Up * 0.2f;
+
+        // How far a limb has turned since the suit stood.
+        public static Q4 Turned(Joints pose, int limb) => pose.Turned(Bone[limb]) * pose.Body.SkinTurned[Bone[limb]].Back;
+
+        // How a joint is bent, in degrees about its own lines: X, the one from left to right, as in Bend; Y, the one to the front, and more than 0 is to the right for what hangs down; Z, about the limb.
+        public static P3 Bent(Joints pose, int limb)
+        {
+            var by = (Turned(pose, Up[limb]).Back * Turned(pose, limb)).Unit; if (by.W < 0) by = new Q4(-by.X, -by.Y, -by.Z, -by.W);
+            var much = 2 * (float)Math.Acos(Math.Min(1, by.W)) * Q4.Degrees; var about = new P3(by.X, by.Y, by.Z).Unit * much; return new P3(about.X, about.Z, -about.Y);
+        }
 
         // Which limb each bone goes with in a whole body: the nearest one above it. The collarbones and the neck go with the chest.
         public static readonly int[] Of = Enumerable.Range(0, Bones.All).Select(b => { int limb; while ((limb = Array.IndexOf(Bone, b)) < 0) b = Bones.Up[b]; return limb; }).ToArray();
@@ -39,9 +65,7 @@ namespace ShipCoop
     {
         public int Limb, Bone;   // Bone: whose shape it is. A forearm's limb has one for the forearm and one for the hand
         public P3 From, To; public float Radius;
-        public P3 Half; public Q4 Turn;   // of a body that was pressed flat (Pressed.cs): it is a box, so large to each side of its middle, and turned like this. Otherwise nothing
-        public bool IsBox => Half.X > 0;
-        public bool Same(LimpHull other) { return Limb == other.Limb && Bone == other.Bone && Radius == other.Radius && !IsBox && !other.IsBox && (From - other.From).Length < 1e-5f && (To - other.To).Length < 1e-5f; }
+        public bool Same(LimpHull other) { return Limb == other.Limb && Bone == other.Bone && Radius == other.Radius && (From - other.From).Length < 1e-5f && (To - other.To).Length < 1e-5f; }
     }
 
     // What a piece of a body is as a limp one.
@@ -73,15 +97,6 @@ namespace ShipCoop
             }
             for (var i = 0; i < Limbs.Count; i++) Tied[i] = Bone[i] < 0 || Limbs.Has(Joined, i) || held == null ? -1 : Enumerable.Range(0, i).Where(j => Bone[j] >= 0 && lump[Bone[j]] != lump[Bone[i]] && held[Bone[j]] == held[Bone[i]]).DefaultIfEmpty(-1).First();
             Shapes();
-        }
-
-        // Pressed flat: one limb, and all that is left goes with it.
-        public LimpPlan(Skeleton body, BodyPiece piece, Pressed flat)
-        {
-            mBody = body; mPiece = piece; Has = 1 << flat.Limb;
-            for (var b = 0; b < Bones.All; b++) Limb[b] = piece.Has(b) ? flat.Limb : -1;
-            for (var i = 0; i < Limbs.Count; i++) { Bone[i] = i == flat.Limb ? flat.On : -1; Tied[i] = -1; }
-            Mass[flat.Limb] = flat.Mass; Middle[flat.Limb] = flat.Middle; Hulls.AddRange(flat.Whole.Hulls.Select(flat.Box)); Lines.AddRange(flat.Whole.Lines.SelectMany(h => flat.Beams(h)));
         }
 
         // A bone between two limbs goes with the lower one when the one above was cut off right there: the lowest of the spine with the chest, a collarbone with its arm, the neck

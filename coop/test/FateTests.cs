@@ -12,21 +12,21 @@ namespace ShipCoop
         {
             Test("each cause leaves the body that the design says", FateOfCauses);
             Test("the joints nearest to the hit break, more with more speed", FateBreaks);
+            Test("a joint bends past what it can, to where the blow pushed it", FateBends);
             Test("a fate there and back, and nonsense is refused", FateSent);
-            Test("a frozen body thaws once", FateThaws);
             Test("whoever dies of a blast is thrown by it, once and not twice", FateThrows);
             Test("right beside a reactor nothing is left", FateGone);
         }
 
         static Joints FateStand() { var pose = new Joints(Person()); pose.Set(Person().Standing); return pose; }
-        static Fate Became(HurtCause cause, Element on = Element.None, float speed = 15) => Fates.Of(cause, on, speed, FateStand().At(Bones.LeftKnee), new P3(0, 0, 2), 0.33f, FateStand());
+        static Fate Became(HurtCause cause, Element on = Element.None, float speed = 15) => Fates.Of(cause, on, speed, FateStand().At(Bones.LeftKnee), P3.Ahead * -1, FateStand());
 
         static void FateGone()
         {
-            Fate By(HurtCause cause, bool beside, Element on = Element.None) => Fates.Of(cause, on, 0, null, new P3(), 0.33f, FateStand(), beside);
+            Fate By(HurtCause cause, bool beside, Element on = Element.None) => Fates.Of(cause, on, 0, null, new P3(), FateStand(), beside);
             Check(By(HurtCause.Reactor, true).ToString() == "gone" && By(HurtCause.Reactor, true, Element.Cold).ToString() == "gone", "beside it"); Check(By(HurtCause.Reactor, false).ToString() == "charred", "further off");
             Check(By(HurtCause.Explosion, true).ToString() == "charred" && By(HurtCause.Fire, true).ToString() == "charred", "of anything else");
-            var gone = new Fate(Coat.Charred, true, 6, 0.3f, P3.Up, true); Check(gone.Any && gone.Thawed().Gone && gone.Coat == Coat.None && !gone.Stiff && gone.Broken == 0 && gone.Flat == 0, "and nothing else is said of it");
+            var gone = new Fate(Coat.Charred, true, 6, true); Check(gone.Any && gone.Coat == Coat.None && !gone.Stiff && gone.Broken == 0, "and nothing else is said of it");
             var bytes = Wire.Write(gone.Write); Check(bytes.Length == 1 && Wire.Parse(bytes, Fate.Read).Gone, "there and back in one byte");
 
             var all = new Blasts(); all.Add(new Blasts.One { At = new P3(0, 0, 0), Speed = 4, Reach = 10, Frame = 10 }); Check(!all.Reactor(new P3(), 5, 10), "another blast");
@@ -50,18 +50,17 @@ namespace ShipCoop
         static void FateOfCauses()
         {
             foreach (var cause in new[] { HurtCause.Fire, HurtCause.OwnCutter, HurtCause.Explosion, HurtCause.Reactor }) Check(Became(cause).ToString() == "charred", cause + ": " + Became(cause));
-            foreach (var cause in new[] { HurtCause.Unknown, HurtCause.Splitsaw, HurtCause.StingerHead, HurtCause.Stinger, HurtCause.Current, HurtCause.Radiation, HurtCause.NoAir, HurtCause.Helmet, HurtCause.Furnace, HurtCause.Processor, HurtCause.Barge, HurtCause.Bounds, HurtCause.LimbOff }) Check(!Became(cause).Any, cause + ": " + Became(cause));
+            foreach (var cause in new[] { HurtCause.Unknown, HurtCause.Splitsaw, HurtCause.StingerHead, HurtCause.Stinger, HurtCause.Current, HurtCause.Radiation, HurtCause.NoAir, HurtCause.Helmet, HurtCause.Crushed, HurtCause.Furnace, HurtCause.Processor, HurtCause.Barge, HurtCause.Bounds, HurtCause.LimbOff }) Check(!Became(cause).Any, cause + ": " + Became(cause));
             Check(Became(HurtCause.Cold).ToString() == "frosted, stiff", "cold: " + Became(HurtCause.Cold));
-            var flat = Became(HurtCause.Crushed); Check(flat.ToString() == "33% as thick" && flat.Press.Z == 1 && flat.Broken == 0, "crushed: " + flat);
-            var air = Became(HurtCause.Decompression); Check(air.Coat == Coat.Frosted && !air.Stiff && air.Broken != 0, "decompression: " + air);
-            var knock = Became(HurtCause.Impact); Check(knock.Coat == Coat.None && !knock.Stiff && knock.Broken != 0 && knock.Flat == 0, "impact: " + knock);
+            var air = Became(HurtCause.Decompression); Check(air.ToString() == "frosted, stiff", "decompression: " + air); Check(Became(HurtCause.Decompression, Element.Fire).ToString() == "charred", "and while they burnt");
+            var knock = Became(HurtCause.Impact); Check(knock.Coat == Coat.None && !knock.Stiff && knock.Broken != 0, "impact: " + knock);
 
             // What was on them stays on them, whatever killed them in the end.
             Check(Became(HurtCause.Splitsaw, Element.Fire).ToString() == "charred", "cut in two while they burnt"); Check(Became(HurtCause.NoAir, Element.Cold).ToString() == "frosted, stiff", "choked while frozen");
             var both = Became(HurtCause.Impact, Element.Fire); Check(both.Coat == Coat.Charred && both.Broken != 0, "burnt and then the wall: " + both);
-            var ice = Became(HurtCause.Impact, Element.Cold); Check(ice.Stiff && ice.Broken == 0, "a frozen one breaks as a whole or not at all: " + ice); Check(!Became(HurtCause.Crushed, Element.Cold).Stiff, "flat is stiff enough");
+            var ice = Became(HurtCause.Impact, Element.Cold); Check(ice.Stiff && ice.Broken == 0, "a frozen one breaks as a whole or not at all: " + ice);
             Check(!Became(HurtCause.Splitsaw, Element.Current).Any && !Became(HurtCause.Splitsaw, Element.Unknown).Any, "current leaves nothing");
-            Check(Fates.Of(HurtCause.Impact, Element.None, 20, null, new P3(), 0, FateStand()).Broken == 0, "nobody knows where it hit"); Check(!Fates.Of(HurtCause.Crushed, Element.None, 0, null, new P3(), 0.33f, FateStand()).Any, "nobody knows from where");
+            Check(Fates.Of(HurtCause.Impact, Element.None, 20, null, P3.Ahead, FateStand()).Broken == 0, "nobody knows where it hit");
         }
 
         static void FateBreaks()
@@ -73,6 +72,44 @@ namespace ShipCoop
             Check(!Limbs.Has(Fates.Breaks(pose, pose.At(Limbs.Bone[Limbs.Chest]), 9), Limbs.Chest) && Fates.Breaks(pose, new P3(), 10) == Fates.AllJoints && Fates.Breaks(pose, new P3(), 99) == Fates.AllJoints, "the chest goes last");
         }
 
+        // Turns a limb from how the suit stands to a bend, as the physics does.
+        static Joints FateBent(int limb, P3 to)
+        {
+            var pose = FateStand(); var bone = Limbs.Bone[limb]; var skin = pose.Body.SkinTurned; var about = new P3(to.X, -to.Z, to.Y);
+            pose.Put(bone, Limbs.Turned(pose, Limbs.Up[limb]) * Q4.About(about.Unit, about.Length) * skin[bone]); return pose;
+        }
+
+        static void FateBends()
+        {
+            foreach (var to in new[] { new P3(40, 0, 0), new P3(-25, 0, 0), new P3(0, 30, 0), new P3(0, 0, 20), new P3(30, -40, 10) }) for (var limb = 1; limb < Limbs.Count; limb++) Close(Limbs.Bent(FateBent(limb, to), limb), to, 0.1, "read back, joint " + limb);
+            var stand = FateStand(); int Knee = Limbs.LeftShin, Elbow = Limbs.LeftForearm; var knee = stand.At(Bones.LeftKnee);
+            P3 Bends(int limb, P3 hit, P3 way, float speed = 15) => Fates.Gives(stand, 1 << limb, hit, way, speed)[limb];
+
+            var wrong = Bends(Knee, knee, P3.Ahead * -1); Check(wrong.X < Limbs.Bends[Knee].Low - 20 && Math.Abs(wrong.Y) < 15, "a knee that is hit from the front: " + wrong);
+            foreach (var side in new[] { 1, -1 })
+            {
+                var to = Bends(Knee, knee, P3.Right * side); Check(Math.Abs(to.Y) > Limbs.Bends[Knee].Side + 20 && (Limbs.End(FateBent(Knee, to), Knee) - Limbs.End(stand, Knee)).X * side < -0.1f, "a knee that is hit from the side, " + side + ": " + to);
+                to = Bends(Knee, stand.At(Bones.LeftFoot), P3.Right * side); Check((Limbs.End(FateBent(Knee, to), Knee) - Limbs.End(stand, Knee)).X * side > 0.1f, "a foot that is hit from the side, " + side + ": " + to);
+            }
+
+            var ways = new[] { P3.Ahead, P3.Ahead * -1, P3.Right, P3.Right * -1, P3.Up, P3.Up * -1, new P3(1, 1, 1).Unit, new P3(-1, 0.5f, -1).Unit };
+            for (var limb = 1; limb < Limbs.Count; limb++) foreach (var way in ways) foreach (var out_ in new[] { 0f, 1f })
+            {
+                var at = stand.At(Limbs.Bone[limb]); var end = Limbs.End(stand, limb); var to = Bends(limb, P3.Mix(at, end, out_), way); var can = Limbs.Bends[limb]; var around = can.Around(to); var what = "joint " + limb + ", pushed to " + way + " at " + out_ + ": " + to;
+                Check(to.Length > 20 && to.Length <= 171 && !float.IsNaN(to.X + to.Y + to.Z), what);
+                Check(to.X > can.High + 5 || to.X < can.Low - 5 || Math.Abs(to.Y) > can.Side + 5, "no further than it can: " + what);
+                var q = Q4.About(to.Unit, to.Length); var about = 2 * Math.Atan2(q.X, q.W) * Q4.Degrees; var twist = Q4.About(P3.Right, (float)about).Back;
+                foreach (var swing in new[] { q * twist, twist * q }) { double y = 2 * Math.Asin(Math.Min(1, Math.Abs(swing.Y))) * Q4.Degrees / around.Side, z = 2 * Math.Asin(Math.Min(1, Math.Abs(swing.Z))) * Q4.Degrees / around.Twist; Check(Math.Abs(swing.X) < 0.001 && y * y + z * z < 1, "the joint doesn't let it to the side: " + what); }
+                Check(around.Low <= about && around.High >= about && around.Low <= can.Low && around.High >= can.High && around.Side >= can.Side && around.Twist >= can.Twist && around.High <= Limbs.Furthest && around.Low >= -Limbs.Furthest && around.Side <= Limbs.Furthest && around.Twist <= Limbs.Furthest, "the joint doesn't let it: " + what);
+                var along = (end - at).Unit; var went = Limbs.End(FateBent(limb, to), limb) - end; if (way.Across(along).Length > 0.5f) Check(P3.Dot(went, way) * (out_ > 0.5f ? 1 : -1) > -0.12f, "to the wrong side by " + P3.Dot(went, way) + " m: " + what);
+            }
+
+            Check(Bends(Knee, knee, P3.Right, 9).Length < Bends(Knee, knee, P3.Right, 14).Length && Bends(Knee, knee, P3.Right, 40).Length == Bends(Knee, knee, P3.Right, 90).Length, "further with more speed, and there is a most");
+            Check(Bends(Elbow, stand.At(Bones.LeftElbow), new P3()).Length == 0, "nobody knows which way: it dangles");
+            var many = Became(HurtCause.Impact, Element.None, 25); Check(Enumerable.Range(1, Limbs.Count - 1).All(i => Limbs.Has(many.Broken, i) == many.Gives(i).Length > 20), "each broken joint and no other");
+            var bytes = FateBytes(many); var back = FateBack(bytes); Check(bytes.Length == 3 + 3 * 3, bytes.Length + " bytes"); for (var i = 0; i < Limbs.Count; i++) Close(back.Gives(i), many.Gives(i), 1.4, "there and back, joint " + i);
+        }
+
         static byte[] FateBytes(Fate fate) { using (var s = new MemoryStream()) using (var w = new BinaryWriter(s)) { fate.Write(w); w.Flush(); return s.ToArray(); } }
         static Fate FateBack(byte[] body) { using (var r = new BinaryReader(new MemoryStream(body))) { var fate = Fate.Read(r); if (r.BaseStream.Position != body.Length) throw new InvalidDataException("Something is left over"); return fate; } }
 
@@ -81,21 +118,13 @@ namespace ShipCoop
             Check(FateBytes(Fate.Whole).Length == 1 && FateBytes(Became(HurtCause.Fire)).Length == 1, "one byte for most");
             foreach (var cause in (HurtCause[])Enum.GetValues(typeof(HurtCause))) foreach (var on in new[] { Element.None, Element.Fire, Element.Cold })
             {
-                Fate said = Became(cause, on), back = FateBack(FateBytes(said)); Check(back.ToString() == said.ToString() && back.Broken == said.Broken && Math.Abs(back.Flat - said.Flat) < 0.003f, said + " came as " + back); Close(back.Press, said.Press, 1e-5, "which way it was pressed");
+                Fate said = Became(cause, on), back = FateBack(FateBytes(said)); Check(back.ToString() == said.ToString() && back.Broken == said.Broken, said + " came as " + back);
             }
-            Check(FateBytes(Became(HurtCause.Crushed)).Length <= 16, "a flat one: " + FateBytes(Became(HurtCause.Crushed)).Length);
-            byte[] nowhere = FateBytes(Became(HurtCause.Crushed)), noNumber = (byte[])nowhere.Clone(); Array.Clear(nowhere, 2, 12); new byte[] { 0, 0, 0xC0, 0x7F }.CopyTo(noNumber, 2);   // pressed from nowhere
-            foreach (var from in new[] { new P3(), new P3(float.NaN, 0, 1), new P3(float.PositiveInfinity, 0, 0) }) Check(!new Fate(flat: 0.3f, press: from).Any, "flat, pressed from " + from.X); Near(new Fate(flat: 0.3f, press: new P3(0, 0, 7)).Press.Z, 1, 1e-5, "one long");
-            foreach (var bad in new[] { new byte[] { 3 }, new byte[] { 33 }, new byte[] { 64 }, new byte[] { 255 }, new byte[] { 8, 0, 0 }, new byte[] { 8, 1, 0 }, new byte[] { 8, 0, 8 }, nowhere, noNumber })
+            foreach (var cause in (HurtCause[])Enum.GetValues(typeof(HurtCause))) foreach (var on in (Element[])Enum.GetValues(typeof(Element))) { var fate = Became(cause, on); Check(fate.Coat == Coat.Frosted == fate.Stiff && !(fate.Stiff && fate.Broken != 0), "frost without the lock, or a joint that is loose in it: " + cause + " with " + on + ": " + fate); }
+            foreach (var bad in new[] { new byte[] { 3 }, new byte[] { 16 }, new byte[] { 33 }, new byte[] { 48 }, new byte[] { 96 }, new byte[] { 255 }, new byte[] { 8, 0, 0 }, new byte[] { 8, 1, 0 }, new byte[] { 8, 0, 8 }, new byte[] { 8, 2, 0, 1, 1 }, new byte[] { 8, 2, 0, 127, 0, 0 }, new byte[] { 8, 2, 0, 90, 90, 90 } })
             {
-                var refused = false; try { FateBack(bad); } catch (InvalidDataException) { refused = true; } Check(refused, "taken: " + BitConverter.ToString(bad));
+                var refused = false; try { Wire.Parse(bad, Fate.Read); } catch (InvalidDataException) { refused = true; } Check(refused, "taken: " + BitConverter.ToString(bad));
             }
-        }
-
-        static void FateThaws()
-        {
-            var ice = Became(HurtCause.Cold); Check(!ice.Thawed().Any && ice.Stiff, "all of it goes, and the old one stays as it was");
-            var air = Became(HurtCause.Decompression); Check(air.Thawed().ToString() == air.ToString(), "frost on one that isn't stiff stays: " + air.Thawed());
         }
     }
 }

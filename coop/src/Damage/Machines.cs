@@ -175,7 +175,7 @@ namespace ShipCoop
             it.Asked = now; return true;
         }
 
-        // The order for a whole piece to go, or to thaw (BodyFates.cs), with a place that surely is on it: in its heaviest limb.
+        // The order for a whole piece to go, with a place that surely is on it: in its heaviest limb.
         internal static BodyCut Gone(LimpBody piece, CutKind by)
         {
             var limb = -1; for (var i = 0; i < Limbs.Count; i++) if (piece.Plan.Bone[i] >= 0 && (limb < 0 || piece.Plan.Mass[i] > piece.Plan.Mass[limb])) limb = i; if (limb < 0) return null;

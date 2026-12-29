@@ -37,7 +37,7 @@ namespace ShipCoop
 
     public static class Wire
     {
-        public const int Protocol = 118;
+        public const int Protocol = 119;
         public const int MaxBeforeLogin = 1024, MaxFrame = 8 * 1024 * 1024;
         public const int MaxName = 24;
 
