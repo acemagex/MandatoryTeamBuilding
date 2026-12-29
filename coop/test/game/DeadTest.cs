@@ -32,6 +32,9 @@ namespace ShipCoop
             sSay("DEAD, and " + how + " where their body lies: in each other " + inside + ", the body went " + (went * 100).ToString("F1") + " cm, and this player moves at " + drifts.ToString("F2") + " m/s" + Passed(inside && went < 0.05f && drifts < 0.05f));
         }
 
+        // Of a piece that somebody else moves, this PC never says that it rests.
+        static bool Still(LimpBody piece) => piece.Calming.Rests || (sCoop.SharedDead.MoverOf(piece) != sCoop.Me && Enumerable.Range(0, Limbs.Count).Select(piece.Limb).All(l => l == null || l.velocity.magnitude < Calming.SlowMove));
+
         static IEnumerator Until(Func<bool> so, float most) { for (var end = Time.realtimeSinceStartup + most; !so() && Time.realtimeSinceStartup < end; ) yield return null; }
 
         public static IEnumerator Run(Coop coop, string folder, Action<string> say)
@@ -114,7 +117,8 @@ namespace ShipCoop
             Order(23, stood, 0); yield return Until(() => coop.Visible().Contains(other), 4);
             yield return OldLimb(other);
 
-            yield return Until(() => coop.Dead.Pieces.All(p => p.Calming.Rests || shared.MoverOf(p) != coop.Me), 40); say("DEAD at the end: " + shared.Summary()); Order(0, stood, 0);
+            // Settled, as the mod itself waits for it before it tells anybody who lies here: the last cut is noted only after its pieces are there.
+            yield return Until(() => coop.Dead.Settled && coop.Dead.Pieces.All(Still), 40); say("DEAD at the end: " + shared.Summary()); Order(0, stood, 0);
             yield return Later();
         }
 
