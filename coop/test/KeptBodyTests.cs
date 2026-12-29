@@ -14,6 +14,7 @@ namespace ShipCoop
             Test("a body arrives as it was, with its wounds and its pieces", StayArrives);
             Test("the same pieces come out of its wounds again", StayPieces);
             Test("also when somebody held one of them while it was cut", StayHeld);
+            Test("what has become of a piece goes along, each its own", StayFates);
             Test("a wound counts once, and when there are too many a hole goes and no cut", StayScars);
             Test("what no body can be is refused", StayRefused);
             Test("a cut waits for a body that is still being made again", StayWaits);
@@ -23,10 +24,10 @@ namespace ShipCoop
             Test("the files are left alone when they needn't be read, or can't be", StayAlone);
         }
 
-        static KeptPiece StayPiece(byte player, int number, BodyPiece of, int mover = 0, bool rests = true)
+        static KeptPiece StayPiece(byte player, int number, BodyPiece of, int mover = 0, bool rests = true, Fate fate = null)
         {
             var plan = new LimpPlan(Person(), of); var count = Enumerable.Range(0, Limbs.Count).Count(i => Limbs.Has(plan.Has, i));
-            return new KeptPiece { Mover = (byte)mover, Is = new BodyMoves { Piece = PieceName.Of(player, number, of), Turn = 3, Rests = rests, Limbs = plan.Has, At = Enumerable.Range(0, count).Select(i => new Brief { At = new Vec(i, 2, -3), Turn = Sums.Straight }).ToArray() } };
+            return new KeptPiece { Mover = (byte)mover, Fate = fate ?? Fate.Whole, Is = new BodyMoves { Piece = PieceName.Of(player, number, of), Turn = 3, Rests = rests, Limbs = plan.Has, At = Enumerable.Range(0, count).Select(i => new Brief { At = new Vec(i, 2, -3), Turn = Sums.Straight }).ToArray() } };
         }
 
         static BodyCut StayCut(CutKind kind, int bone, P3 at, P3 way, float away = 0, BodyPose pose = null, ushort joints = 0) => new BodyCut { Is = kind, Bone = (byte)bone, At = at, Way = way, Away = away, Pose = pose, Joints = joints };
@@ -43,7 +44,7 @@ namespace ShipCoop
                     new Scar { Wound = 2, Cut = StayCut(CutKind.Limb, Bones.LeftElbow, new P3(), P3.Up, 0.1f) }, new Scar { Cut = StayCut(CutKind.InTwo, Bones.Spine1, new P3(), P3.Up, 0.9f, DeadPose(new Random(9))) },
                     new Scar { Cut = StayCut(CutKind.Torn, Bones.Spine3, new P3(), P3.Up, joints: 1 << 3) }, new Scar { Cut = StayCut(CutKind.Furnace, Bones.LeftHip, new P3(), P3.Up) }
                 },
-                Pieces = new[] { StayPiece(player, number, new BodyPiece(Person()), 3) }
+                Pieces = new[] { StayPiece(player, number, new BodyPiece(Person()), 3, fate: new Fate(Coat.Charred, true, 1 << Limbs.LeftShin)) }
             };
         }
 
@@ -106,6 +107,17 @@ namespace ShipCoop
             Check(most >= 5, "nothing came apart in more than " + most); return new[] { twice, mixed };
         }
 
+        static void StayFates()
+        {
+            var three = new BodyPiece(Person()).Torn(new[] { Bones.Spine1, Bones.LeftElbow }).ToArray(); var fates = new[] { new Fate(Coat.Frosted, true, 1 << Limbs.LeftShin), new Fate(Coat.Charred, broken: 1 << Limbs.RightThigh | 1 << Limbs.LeftShin), Fate.Whole };
+            var was = new KeptBody { Player = 1, Pose = DeadPose(new Random(8)), Pieces = three.Select((p, i) => StayPiece(1, 0, p, mover: i, fate: fates[i])).ToArray() }; var now = was.Copy(); Check(three.Length == 3, "it is in " + three.Length);
+            for (var i = 0; i < 3; i++)
+            {
+                Fate one = now.Pieces[i].Fate, of = fates[i]; Check(one.Coat == of.Coat && one.Stiff == of.Stiff && one.Broken == of.Broken && one.ToString() == of.ToString(), "piece " + i + " was " + of + " and is " + one);
+                Check(now.Pieces[i].Mover == i && now.Pieces[i].Is.Limbs == was.Pieces[i].Is.Limbs, "what follows it is still read right");
+            }
+        }
+
         static void StayScars()
         {
             Func<int, CutKind, Scar> scar = (wound, kind) => new Scar { Wound = wound, Cut = StayCut(kind, Bones.Spine2, new P3(), P3.Up) }; var all = new List<Scar>();
@@ -118,7 +130,7 @@ namespace ShipCoop
         static void StayRefused()
         {
             Action<string, Action<KeptBody>> bad = (what, change) => { var body = StayBody(); change(body); Throws(() => body.Copy(), what); }; StayBody().Copy();
-            bad("a player that there isn't", b => b.Player = 4); bad("a piece of somebody else", b => b.Pieces[0].Is.Piece.Player = 1); bad("a piece of another body", b => b.Pieces[0].Is.Piece.Number = 78); bad("moved by nobody", b => b.Pieces[0].Mover = 9);
+            bad("a player that there isn't", b => b.Player = 4); bad("a piece of somebody else", b => b.Pieces[0].Is.Piece.Player = 1); bad("a piece of another body", b => b.Pieces[0].Is.Piece.Number = 78); bad("moved by nobody", b => b.Pieces[0].Mover = 9); bad("a piece that a reactor left nothing of", b => b.Pieces[0].Fate = new Fate(gone: true));
             bad("nowhere", b => b.Place = new P3(float.NaN, 0, 0)); bad("too far", b => b.Place = new P3(0, 1e9f, 0)); bad("a bone that there isn't", b => b.Scars[0].Cut.Bone = Bones.Count); bad("a hole beside the body", b => b.Scars[0].Cut.At = new P3(0, 5, 0)); bad("a patch for nothing", b => b.Scars[1].Wound = 0); bad("a wound below 0", b => b.Scars[2].Wound = -1);
             bad("too many wounds", b => b.Scars = Enumerable.Repeat(b.Scars[0], Scar.Most + 1).ToArray()); Throws(() => BodiesHere.From(new BodiesHere { All = new[] { StayBody(), StayBody() } }.ToBytes()), "one body twice");
             Throws(() => BodiesHere.From(new BodiesHere { All = Enumerable.Range(0, BodiesHere.Most + 1).Select(i => StayBody(1, i)).ToArray() }.ToBytes()), "too many bodies"); var good = new BodiesHere { All = new[] { StayBody() } }.ToBytes(); Throws(() => BodiesHere.From(good.Concat(new byte[1]).ToArray()), "more than it says");
@@ -162,6 +174,7 @@ namespace ShipCoop
                 StayKeep(file, "Ann", sStayShip, new[] { StayBody() }, s => { }); var good = File.ReadAllBytes(file); var said = 0; Func<byte[], int> has = bytes => { File.WriteAllBytes(file, bytes); return KeptBodies.Of(file, "Ann", () => sStayShip, s => said++).Length; }; Check(has(good) == 1 && said == 0, "the good one");
                 var random = new Random(3); for (var i = 0; i < 200; i++) { var bytes = (byte[])good.Clone(); bytes[random.Next(bytes.Length)] ^= (byte)(1 << random.Next(8)); Check(has(bytes) == 0, "one bit is another one"); }
                 for (var length = 0; length < good.Length; length += 7) Check(has(good.Take(length).ToArray()) == 0, length + " of its " + good.Length + " bytes"); Check(has(new byte[good.Length]) == 0 && has(System.Text.Encoding.UTF8.GetBytes("not one of ours, but long enough to have a sum at its end")) == 0, "something else"); Check(said > 200, "each time it says why");
+                var old = good.Take(good.Length - 32).ToArray(); old[3]--; using (var sha = System.Security.Cryptography.SHA256.Create()) old = old.Concat(sha.ComputeHash(old)).ToArray(); said = 0; Check(has(old) == 0 && said == 1, "whole, but of an older version, whose bodies are written another way");
                 StayKeep(file, "Bo", sStayShip, new[] { StayBody() }, s => { }); Check(KeptBodies.Of(file, "Bo", () => sStayShip, s => { }).Length == 1, "the next save makes a good one in its place");
             });
         }

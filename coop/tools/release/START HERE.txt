@@ -167,7 +167,6 @@ NOT FIXED OR NOT SHARED YET
 - The airlock that cycled for one player only: the likely cause is fixed, but not proven.
 - If two pull at one body, it goes to whoever took hold of it last.
 - The dead look unfinished: burnt and frozen bodies get better looks in the next version.
-- In the next shift, a body that was burnt or frozen lies there without those marks.
 - After a long roll, others can see your hips a little crooked.
 - Someone who leans on a wall that slants towards their feet can have a foot in it.
 - When the host's story goes on with no ship in the bay, the Hab loads again for everyone. If your
