@@ -184,11 +184,11 @@ namespace ShipCoop
             new Rule(BodyState.Choking, "choke"), new Rule(BodyState.Burning, OtherFire), new Rule(BodyState.Burning, "burn"),
             new Rule(BodyState.Pulled, "air_pull"), new Rule(BodyState.Bracing, "brace")   // somebody who holds on while air pulls shows the pull: the owner, 2026-12-24. The hands stay on the wall, as neither clip needs them
         };
-        // Braking isn't here: BodyMotion.Against says which push it looks like.
+        // Braking isn't here: BodyMotion.Against says which push it looks like. Nor is rolling: the code works that out (Rolls.cs).
         static readonly Rule[] sPushes =
         {
             new Rule(Push.Forward, "thrust"), new Rule(Push.Back, "thrust_back"), new Rule(Push.Up, "thrust_up"), new Rule(Push.Down, "thrust_down"),
-            new Rule(Push.Left, "thrust_left"), new Rule(Push.Right, "thrust_right"), new Rule(Push.RollLeft, "roll_left"), new Rule(Push.RollRight, "roll_right")
+            new Rule(Push.Left, "thrust_left"), new Rule(Push.Right, "thrust_right")
         };
         static readonly string[] sHits = { "hit_belly", "hit_leg_left", "hit_leg_right", "hit_arm_left", "hit_arm_right", null };   // by Bones.Limb. None for the head
         static readonly string[] sParts = { "_start", "_hold", "_stop" };
@@ -245,7 +245,7 @@ namespace ShipCoop
             if (name == ToolReady || begins("stump_arm_")) return ClipKeeps.UpperBody;      // the other hand is led to the stump, so it isn't kept
             if (name == PatOut || begins("burn_") || begins("choke_")) return ClipKeeps.Hands | ClipKeeps.Head;   // the hands have to meet the legs, or the collar
             if (begins("hit_")) return ClipKeeps.Added;
-            return name == PushOff || begins("thrust_") || begins("roll_") || begins("air_pull_") || begins("brace_") || begins("stump_leg_") ? ClipKeeps.Legs : ClipKeeps.Nothing;
+            return name == PushOff || begins("thrust_") || begins("air_pull_") || begins("brace_") || begins("stump_leg_") ? ClipKeeps.Legs : ClipKeeps.Nothing;
         }
 
         // Clips that nothing plays by itself: a name that no rule here knows, or a beginning or end without the loop between them.

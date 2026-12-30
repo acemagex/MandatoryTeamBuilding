@@ -46,6 +46,7 @@ namespace ShipCoop
         public bool Used;               // the body pushes, brakes, rolls, turns level or pulls itself along
         public bool Busy;               // it aims a tool or holds a part
         public bool Tool;               // the right hand holds a tool that points where the player looks
+        public float ToolOut;           // degrees that its arm goes out with the trunk, about the line that the tool points along: Rolls has it
         public P3 Pull;                 // which way air pulls the body, in the world: 1 long, or less for a part of the turn. 0: it doesn't
         public Grip RightHand, LeftHand, RightFoot, LeftFoot;
         public float Room;              // metres from the hips straight to the wall that lies below them, towards the feet; 0 means not looked at
@@ -57,7 +58,7 @@ namespace ShipCoop
         public Press RightPress, LeftPress;   // and the same for a hole. A stump goes first
         public float Bows;              // degrees that the head hangs down on top of where the player looks: not with Exact
         public P3 Nods;                 // and how far it goes on after a blow, as Thud gives it: not with Exact either
-        public float Slides;            // metres that the pack has gone down along the back, as Thud gives it
+        public float Slides;            // metres that the pack has gone down along the back, as Thud and Rolls give it
         public Stop Stop;               // no arm or leg goes through this
         public Soon Soon;               // and they are out of the way when this comes
         public Behind Behind;           // the pack stays out of this, however slowly he came there: not with Exact
@@ -463,7 +464,7 @@ namespace ShipCoop
 
             mTool = Toward(mTool, now.Tool ? 1 : 0, seconds / Math.Max(0.01f, feel.GripEase));
             var tool = mTool * mTool * (3 - 2 * mTool) * mHolds[0].Free * (1 - mHolds[0].Eased);
-            if (tool > 0) Put(Bones.RightShoulder, Joints.At(Bones.RightShoulder) + view * ToolHand, view * ToolElbow, tool, 1, view * ToolTurn, ref mToolRound); else mToolRound = new Turning();
+            var held = view * Q4.About(P3.Ahead, now.ToolOut); if (tool > 0) Put(Bones.RightShoulder, Joints.At(Bones.RightShoulder) + held * ToolHand, held * ToolElbow, tool, 1, held * ToolTurn, ref mToolRound); else mToolRound = new Turning();
             // A hand that holds the other arm comes after it.
             var last = Onto(now.RightPress) ? 0 : Onto(now.LeftPress) ? 1 : -1;
             for (var i = 0; i <= mHolds.Length; i++)
@@ -523,7 +524,7 @@ namespace ShipCoop
             var kept = Place - free; if (kept.Length < mKept.Length) kept = mKept + (kept - mKept).AtMost(Returns * seconds); mKept = kept = kept.AtMost(Math.Max(Farthest, struck)); Place = free + kept;
         }
 
-        // The pack's outline in the resting suit, in metres. It is stiff and goes with the chest, and only a hard blow makes it slide.
+        // The pack's outline in the resting suit, in metres. It is stiff and goes with the chest, and only a hard blow or a roll makes it slide.
         internal static readonly P3[] Pack = { new P3(0.19f, 0.97f, -0.32f), new P3(-0.19f, 0.97f, -0.32f), new P3(0.2f, 1.05f, -0.4f), new P3(-0.2f, 1.05f, -0.4f), new P3(0.18f, 1.13f, -0.41f), new P3(-0.18f, 1.13f, -0.41f), new P3(0.18f, 1.5f, -0.41f), new P3(-0.18f, 1.5f, -0.41f), new P3(0.21f, 1.62f, -0.385f), new P3(-0.21f, 1.62f, -0.385f), new P3(0.18f, 1.665f, -0.335f), new P3(-0.18f, 1.665f, -0.335f) };
         public P3 Slid { get; private set; }   // how far it is from there right now, in the chest's axes
         internal P3 Corner(P3 of) => Joints.On(Bones.Spine3, of + Slid);
