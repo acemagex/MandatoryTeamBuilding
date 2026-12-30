@@ -121,7 +121,7 @@ namespace ShipCoop
                 if (!head) { Covered(boxes); Hangs(boxes); }
                 foreach (var box in boxes) { foreach (var bit in box.Bits) if (!Stands(box, bit) && (pane == null || !bit.Pane)) Goes(box, bit); foreach (var some in Together(box)) Stand(box, some); }
                 pane?.Goes(); var open = new List<(List<int> Tri, int At)>(); foreach (var (_, bit) in broke) Open(bit, open); var glass = new List<(List<int> Tri, int At)>(); if (pane != null) foreach (var bit in pane.Bits) Open(bit, glass); var thin = glass.Where(e => mCut[e.Tri[e.At]] == 2 || mCut[e.Tri[e.At % 3 == 2 ? e.At - 2 : e.At + 1]] == 2).ToList(); glass = glass.Except(thin).ToList();
-                var all = new List<List<int>>(); foreach (var box in boxes) foreach (var bit in box.Bits) all.Add(bit.Tri); for (var p = 0; p < mTri.Length; p++) if (mTri[p] != null && mChanged[p]) all.Add(mTri[p]); Move(all);
+                var all = new List<List<int>>(); foreach (var box in boxes) foreach (var bit in box.Bits) all.Add(bit.Tri); for (var p = 0; p < mTri.Length; p++) if (mTri[p] != null && mChanged[p]) all.Add(mTri[p]); Move(all); pane?.Mirrors();
                 Sides(open, mEdge, 0.0015f, 0.0013f); Sides(glass, mPale, 0.0014f, 0.0009f); Sides(thin, mPale, 0.0008f, 0.0003f); foreach (var (_, bit) in broke) Bare(bit.Is); return true;
             }
 

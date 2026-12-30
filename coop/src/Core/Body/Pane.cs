@@ -19,7 +19,7 @@ namespace ShipCoop
                 const float Behind = 0.045f, Fold = 0.075f;  // how far behind the glass it is dark, and how far on either side of a fold the glass goes in
 
                 // A piece of it: how far in it lies, by where one is on the glass
-                sealed class Facet { public Bit Bit; public float Is, X, Y, AtX, AtY; public float In(float x, float y) => Math.Max(0, Math.Min(0.016f, Is + X * (x - AtX) + Y * (y - AtY))); }
+                sealed class Facet { public Bit Bit; public float Is, X, Y, AtX, AtY; public float In(float x, float y) => Math.Max(0, Math.Min(0.02f, Is + X * (x - AtX) + Y * (y - AtY))); }
 
                 readonly Work mOf; readonly Box mBox; readonly List<Facet> mFacets = new List<Facet>(); readonly List<int> mDark = new List<int>(); readonly Slab mHeld = new Slab();
                 readonly P3 mMiddle, mIn, mX, mY; readonly float[] mFar = new float[Ways]; readonly P3[] mRim = new P3[Ways]; readonly (float Down, float A, float B)[] mFrame = new (float, float, float)[Ways]; Line mFold; float mFolds;
@@ -57,6 +57,15 @@ namespace ShipCoop
                     var near = new float[Ways]; for (var w = 0; w < Ways; w++) near[w] = 9;
                     foreach (var bit in mBox.Bits) if (!bit.Pane && bit.Size >= Rigid) foreach (var i in mOf.Points(bit.Tri)) { var p = mOf.mAt[i]; for (var w = 0; w < Ways; w++) { var off = p - mRim[w]; var far = P3.Dot(off, off); if (far < near[w]) { near[w] = far; mFrame[w] = (bit.Slab.Down(P3.Dot(p, mOf.mU), P3.Dot(p, mOf.mV)), bit.Slab.ShoveA, bit.Slab.ShoveB); } } }
                 }
+                // What the glass mirrors is in its picture and in the way it faces. A piece that lies askew mirrors something else than the next one, so both jump at a crack (the picture: Goes). After the points have moved.
+                public void Mirrors()
+                {
+                    foreach (var f in mFacets)
+                    {
+                        var all = mOf.Points(f.Bit.Tri); P3 sum = new P3(); foreach (var i in all) if (P3.Dot(mOf.mOut[i], mIn) < 0.1f) sum += mOf.mOut[i]; sum = sum.Unit; if (sum.Length < 0.5f) continue;
+                        foreach (var i in all) { if (P3.Dot(mOf.mOut[i], mIn) >= 0.1f) continue; mOf.mOut[i] = P3.Mix(mOf.mOut[i], sum, 0.4f).Unit; }
+                    }
+                }
                 static int Way(float x, float y) => (int)((Math.Atan2(y, x) / (2 * Math.PI) + 1) * Ways + 0.5f);
                 float Loose(float x, float y)   // 0 at the rim, 1 where nothing holds it any more
                 {
@@ -76,17 +85,17 @@ namespace ShipCoop
                     }
                     // From the front it is a dome that is pushed in, so there is more glass than room for it
                     else if (deep > 0.006f) { mFold = Through(mFacets[0], dice, Any(dice, 10, 32)); mFolds = Math.Min(0.03f, 0.008f + 0.6f * deep); first = !Crack(mFacets[0], mFold, 1); }
-                    var many = 2 + (int)(might * 2.01f); for (var n = first ? 0 : 1; n < many; n++) { var from = Largest(); if (from != null) Crack(from, Through(from, dice, Any(dice, 10, 32)), 1); }
+                    var many = 2 + (int)(might * 2.01f) + (much > 0.5f && might > 0.3f ? 1 : 0); for (var n = first ? 0 : 1; n < many; n++) { var from = Largest(); if (from != null) Crack(from, Through(from, dice, Any(dice, 10, 32)), 1); }
                     foreach (var f in mFacets)
                     {
-                        Middle(f); var way = Any(dice, 0, 6.283f); var tip = (float)Math.Tan(Mix(1.6f, 4.2f, might) * Any(dice, 0.6f, 1) / Q4.Degrees); f.Is = Any(dice, 0.001f, Mix(0.004f, 0.008f, might)); f.X = tip * (float)Math.Cos(way); f.Y = tip * (float)Math.Sin(way);
+                        Middle(f); var way = Any(dice, 0, 6.283f); var tip = (float)Math.Tan(Mix(2.4f, 6.5f, might) * Any(dice, 0.6f, 1) / Q4.Degrees); f.Is = Any(dice, 0.001f, Mix(0.004f, 0.01f, might)); f.X = tip * (float)Math.Cos(way); f.Y = tip * (float)Math.Sin(way);
                     }
                     Missing(might, dice);
                     // Finer ones, each through one of the pieces. The two halves are still nearly one
                     for (var n = 2 + (int)(might * 4.01f); n > 0; n--)
                     {
                         var from = Largest(); if (from == null) break; var had = mFacets.Count; if (!Crack(from, Through(from, dice, Any(dice, 20, 50)), 2)) continue; var half = mFacets[had]; float x = half.X, y = half.Y; var was = from.In(from.AtX, from.AtY); Middle(half);
-                        half.Is = was + x * (half.AtX - from.AtX) + y * (half.AtY - from.AtY); half.X = x + Any(dice, -0.02f, 0.02f); half.Y = y + Any(dice, -0.02f, 0.02f);
+                        half.Is = was + x * (half.AtX - from.AtX) + y * (half.AtY - from.AtY); half.X = x + Any(dice, -0.03f, 0.03f); half.Y = y + Any(dice, -0.03f, 0.03f);
                     }
                 }
 
@@ -128,7 +137,7 @@ namespace ShipCoop
 
                 public void Goes()
                 {
-                    foreach (var f in mFacets) foreach (var i in mOf.Points(f.Bit.Tri)) { var on = On(i); mOf.To(i, Place(i, out var loose, out var folds) + mIn * (folds + loose * f.In(on.X, on.Y))); }
+                    foreach (var f in mFacets) foreach (var i in mOf.Points(f.Bit.Tri)) { var on = On(i); mOf.To(i, Place(i, out var loose, out var folds) + mIn * (folds + loose * f.In(on.X, on.Y))); mOf.mUv[i * 2] += loose * f.X * 0.22f; mOf.mUv[i * 2 + 1] += loose * f.Y * 0.22f; }   // the picture on it too: see Mirrors
                     // What one sees where a piece is missing, and between two of them
                     var under = new Dictionary<int, int>(); foreach (var i in mDark) { if (!under.TryGetValue(i, out var n)) { var place = Place(i, out var loose, out var folds) + mIn * (0.005f + folds + loose * Behind); under[i] = n = mOf.Copy(i, mOf.mPieces); mOf.mAt[n] = place; mOf.mUnder[n] = -1; } mOf.mHollow.Add(n); }
                     // And the back of the glass, or somebody who looks in at a slant sees out through it
