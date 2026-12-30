@@ -55,6 +55,10 @@ namespace ShipCoop
         // lid, tri: one end. normal: what they lie across, one metre long.
         public Divided End(IList<P3> lid, IList<int> tri, P3 normal) { return new Work(this, lid, tri, normal).Made; }
 
+        // A key for a table, made from two numbers in one. .NET makes the hash of a long by XOR of its halves, and two points that share a side were mostly made one after the other. So thousands
+        // of sides had the same few hundred hashes, and a cut along both thighs took nearly a second until its inside was there (run 133, 30 December 2026).
+        public static long Spread(long key) { return unchecked(key * -7046029254386353131L); }   // an odd number, so no two keys become the same
+
         // ---- One end. Everything about it is in here, so that several threads can ask the same Section.
 
         sealed class Work
@@ -103,6 +107,7 @@ namespace ShipCoop
             Tissue Is(int layer) { if (layer < Rims) return layer == 0 ? Tissue.Hollow : layer == 1 ? Tissue.Lining : Tissue.Muscle; var l = mLayers[layer - Rims]; return l.Organ && !mBy.mOrgans ? Tissue.Hollow : l.Is; }
 
             static long Pair(int a, int b) { return a < b ? (long)a << 32 | (uint)b : (long)b << 32 | (uint)a; }
+            static long Side(int a, int b) { return Spread(Pair(a, b)); }
 
             // ---- What is where
 
@@ -111,7 +116,7 @@ namespace ShipCoop
 
             Near Here(P3 p)
             {
-                var off = p - mMiddle; float x = P3.Dot(off, mU) / Square, y = P3.Dot(off, mV) / Square; int i = (int)Math.Floor(x), j = (int)Math.Floor(y); var key = (long)i << 32 | (uint)j; if (mSquares.TryGetValue(key, out var there)) return there;
+                var off = p - mMiddle; float x = P3.Dot(off, mU) / Square, y = P3.Dot(off, mV) / Square; int i = (int)Math.Floor(x), j = (int)Math.Floor(y); var key = Spread((long)i << 32 | (uint)j); if (mSquares.TryGetValue(key, out var there)) return there;
                 var middle = p + mU * ((i + 0.5f - x) * Square) + mV * ((j + 0.5f - y) * Square); var reach = Square * 0.7072f; var live = new List<int>(); var on = new bool[mNear.Length]; Func<int, float, bool> within = (f, more) => mNear[f] && (mPlace[f] - middle).Length < mBy.mBody.Forms[f].Reach + reach + more;
                 for (var f = 0; f < on.Length; f++) on[f] = within(f, Around + 0.004f);
                 var near = new Near { Form = new int[mLayers.Count][], More = new float[mLayers.Count][], Shell = new float[mLayers.Count][], Fine = new float[mLayers.Count][], Skin = mBy.mBody.Body.Where(f => within(f, Far)).ToArray() }; var wanted = new bool[on.Length]; foreach (var f in near.Skin) wanted[f] = true;
@@ -166,7 +171,7 @@ namespace ShipCoop
 
             int Between(int a, int b, float part)
             {
-                var key = Pair(a, b); if (mOn.TryGetValue(key, out var there)) return there;
+                var key = Side(a, b); if (mOn.TryGetValue(key, out var there)) return there;
                 if (a > b) { var s = a; a = b; b = s; part = 1 - part; }
                 return mOn[key] = New(P3.Mix(Made.At[a], Made.At[b], part), a, b, part);
             }
@@ -209,7 +214,7 @@ namespace ShipCoop
                         int a = todo.Pop(), b = todo.Pop(), c = todo.Pop(); var cut = false;
                         for (var k = 0; k < 3 && !cut; k++)
                         {
-                            if (mOn.TryGetValue(Pair(a, b), out var m)) { Push(todo, m, b, c); Push(todo, a, m, c); cut = true; }
+                            if (mOn.TryGetValue(Side(a, b), out var m)) { Push(todo, m, b, c); Push(todo, a, m, c); cut = true; }
                             else { var s = a; a = b; b = c; c = s; }
                         }
                         if (!cut) { into.Add(a); into.Add(b); into.Add(c); kinds?.Add(what[t / 3]); }
@@ -386,9 +391,11 @@ namespace ShipCoop
 
         const float Flat = 0.0015f;
 
-        // The last few ends that were divided. The other half of a cut has the same ones, seen from behind, and most of the time goes into dividing them. This only saves time: whoever finds nothing here divides anew.
+        // The last ends that were divided. The other half of a cut has the same ones, seen from behind, and most of the time goes into dividing them. This only saves time: whoever finds nothing here divides anew.
+        // As many as one plane can lay open: lengthwise through a suit it is 18, and with only 8 kept the first half's were all gone when the second one asked.
+        const int Kept = 64;
         sealed class Last { public P3[] At; public Divided Made; public P3 Normal, Faces; }
-        volatile Last[] mLast = new Last[0];
+        volatile Last[] mLast = new Last[0]; public int Anew { get; private set; }   // for tests: how many were divided, and not taken over
 
         // points: which points of the suit the end's first ones are.
         Divided Find(List<int> lid, P3[] stood, List<int> from, P3 normal, out int[] points)
@@ -406,7 +413,7 @@ namespace ShipCoop
                 return turned;
             }
             var places = own.Select(i => stood[i]).ToArray(); var made = End(places, lid.Select(i => number[Slicer.Spot(stood[i])]).ToArray(), normal);
-            mLast = last.Skip(Math.Max(0, last.Length - 7)).Concat(new[] { new Last { At = places, Made = made, Normal = normal, Faces = faces } }).ToArray(); points = own.Select(i => from[i]).ToArray(); return made;
+            Anew++; mLast = last.Skip(Math.Max(0, last.Length - Kept + 1)).Concat(new[] { new Last { At = places, Made = made, Normal = normal, Faces = faces } }).ToArray(); points = own.Select(i => from[i]).ToArray(); return made;
         }
 
         // Which way most of an end looks, as long as twice its size.
