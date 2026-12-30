@@ -18,6 +18,8 @@ namespace ShipCoop
             Test("flames start all over the body, and nowhere else", StateDots);
             Test("the visor is found, and all that is drawn lies on it", GlassFound);
             Test("a hole stays inside the rim, cracks and mist too", GlassInside);
+            Test("the light at the rim leaves the face and the cracks free", RimFree);
+            Test("a visor lights up when somebody speaks, and it ends by itself", RimSpeaks);
             Test("the dead burn on for a while, smoke for longer, and twitch only from the current", StateAfter);
             Test("fire passes on by touch, current from near by, and neither without end", CatchesFire);
         }
@@ -43,7 +45,7 @@ namespace ShipCoop
             return BodyShape.Join(pane ? new[] { belly, shell, s } : new[] { belly });
         }
 
-        static IEnumerable<OnGlass> AllOf(VisorGlass g) => new[] { g.Cracked, g.Shattered, g.Open, g.Edge }.Concat(g.Mist);
+        static IEnumerable<OnGlass> AllOf(VisorGlass g) => new[] { g.Cracked, g.Shattered, g.Open, g.Edge }.Concat(g.Mist).Concat(g.Rim);
         // How far a place is above the pane, and how far from its middle: 0, and 1.3 at the rim.
         static double OverPane(P3 at) { var p = InSuit(at) - PaneAt; var out1 = new P3(p.X / Pane / Pane, p.Y / Pane / Pane, p.Z / Deep / Deep); return (P3.Dot(p, out1) - 1) / (2 * out1.Length); }
         static double FromMiddle(P3 at) { var p = InSuit(at) - PaneAt; return Math.Atan2(Math.Sqrt(p.X * p.X + p.Y * p.Y) / Pane, p.Z / Deep); }
@@ -76,6 +78,25 @@ namespace ShipCoop
             double small = much(g.Cracked) / pane, large = much(g.Shattered) / pane, open = much(g.Open) / pane;
             Check(small > 0.002 && large > small * 2 && large < 0.2 && open > 0.4 && open < 0.9, "of the glass: a small star " + small + ", large ones " + large + ", the hole " + open);
             Check(g.Mist[0].At.Average(off) > g.Mist[3].At.Average(off) + 0.1, "it comes in from the rim");
+        }
+
+        static void RimFree()
+        {
+            var g = VisorGlass.Of(Helmet(), Person()); var all = g.Rim.SelectMany(r => r.At).ToArray(); double inner = all.Min(FromMiddle), outer = all.Max(FromMiddle);
+            Check(inner > 1.3 * 0.78 && outer > 1.27, "from " + inner + " to " + outer + " of 1.3");
+            for (var k = 0; k < 36; k++) { var way = k * 2 * Math.PI / 36; Check(g.Rim[0].At.Any(at => { var p = InSuit(at) - PaneAt; return Math.Cos(Math.Atan2(p.Y, p.X) - way) > 0.998; }), "a gap at " + way); }
+            for (var i = 1; i < VisorGlass.Rims; i++) Check(Math.Abs(g.Rim[i].At.Max(FromMiddle) - g.Rim[i - 1].At.Min(FromMiddle)) < 0.02, "a gap between two rings, or they overlap: " + i);
+            Check(all.Max(OverPane) < Math.Min(g.Cracked.At.Min(OverPane), g.Shattered.At.Min(OverPane)), "it covers the cracks: " + all.Max(OverPane) * 1000 + " mm above the glass");
+        }
+
+        static void RimSpeaks()
+        {
+            double lasts = Dials.VisorLight.Lasts; Check(RimLight.Of(2, 50) == 0, "before anybody has said anything");
+            RimLight.Speaks(2, 100); Check(RimLight.Of(2, 100.1) > 0.99f && RimLight.Of(2, 100 + lasts * 0.5) > 0.99f && RimLight.Of(2, 100 + lasts + 0.001) == 0, "all of it for half of the time, and then it goes");
+            Check(RimLight.Of(1, 100.1) == 0 && RimLight.Of(-1, 100.1) == 0 && RimLight.Of(Session.MaxPlayers, 100.1) == 0, "only on whoever spoke");
+            var was = 1f; for (var t = lasts * 0.5; t < lasts + 0.1; t += 0.01) { var now = RimLight.Of(2, 100 + t); Check(now <= was && was - now < 0.05f, "a jump at " + t); was = now; }
+            RimLight.Speaks(2, 200); RimLight.Speaks(2, 200.4); Check(RimLight.Of(2, 200.4) > 0.99f && RimLight.Of(2, 200.4 + lasts * 0.4) > 0.99f, "a second line makes it flicker");
+            RimLight.Speaks(-1, 300); RimLight.Speaks(Session.MaxPlayers, 300);
         }
 
         static void StateAfter()

@@ -1,5 +1,6 @@
-// The glass of a helmet, and what is drawn on it: cracks, an opening where it is gone, and mist. The suit's own visor stays as it is. All of this lies a
-// millimetre above it, worked out from the suit itself, once and the same for everyone. Until there is a head in the helmet, an opening is only black.
+// The glass of a helmet, and what is drawn on it: cracks, an opening where it is gone, mist, and a light at its rim. The suit's own visor stays as it is.
+// All of this lies a millimetre above it, worked out from the suit itself, once and the same for everyone. Until there is a head in the helmet, an opening
+// is only black.
 using System;
 using System.Collections.Generic;
 
@@ -16,6 +17,8 @@ namespace ShipCoop
         const float Above = 0.001f;             // metres between the glass and what is on it
         const float Fine = 0.03f;               // of the way to the rim: nothing is flat for longer, or the glass, which is round, comes through it
         public const int Mists = 4;             // from the rim inwards
+        public const int Rims = 4;              // the same
+        const float Band = 0.8f;                // where the light at the rim begins, on the way there. The helmet's frame covers all from about 0.96 on
 
         readonly P3[] mAt = new P3[(Rings + 1) * Ways], mOut = new P3[(Rings + 1) * Ways];
 
@@ -23,6 +26,7 @@ namespace ShipCoop
         public OnGlass Shattered { get; private set; }    // two large ones, from rim to rim
         public OnGlass Open { get; private set; }         // the hole
         public OnGlass Edge { get; private set; }         // and what is left around it
+        public OnGlass[] Rim { get; private set; }        // rings along it, for a light. They lie under the cracks and leave the face free
         public OnGlass[] Mist { get; private set; }       // each with the ones before it is more of it
 
         VisorGlass() { }
@@ -33,7 +37,7 @@ namespace ShipCoop
             var glass = new VisorGlass(); if (!glass.Measure(suit, body)) return null;
             glass.Cracked = glass.Star(new Random(3), (on, dice) => on.Star(dice, new Spot(-0.3f, 0.25f), 8, 0.25f, 0.6f, 1, 0.0025f));
             glass.Shattered = glass.Star(new Random(5), (on, dice) => { on.Star(dice, new Spot(-0.3f, 0.25f), 12, 0.7f, 1.7f, 3, 0.004f); on.Star(dice, new Spot(0.45f, -0.4f), 8, 0.3f, 0.9f, 1, 0.003f); });
-            glass.Break(new Random(7));
+            glass.Break(new Random(7)); glass.Rim = new OnGlass[Rims]; for (var i = 0; i < Rims; i++) glass.Rim[i] = glass.Ring(i == 0 ? 1 : 1 - (1 - Band) * (i + 1) / (Rims + 1), 1 - (1 - Band) * (i + 2) / (Rims + 1));
             glass.Mist = new OnGlass[Mists]; for (var i = 0; i < Mists; i++) glass.Mist[i] = glass.Dots(new Random(11 + i), 1400, 0.7f - i * 0.23f, 1);
             return glass;
         }
@@ -143,6 +147,19 @@ namespace ShipCoop
                 if (i % 2 == 0 && dice.NextDouble() < 0.5) rest.Line(new[] { a, Spot.Towards(Math.Atan2(a.Y, a.X) + In(dice, -0.08f, 0.08f), 1) }, 0.0025f, 0.001f, Above);
             }
             Open = hole.Made; Edge = rest.Made;
+        }
+
+        // All around the glass. The first one is twice as wide as the others, as the frame covers half of it.
+        OnGlass Ring(float outer, float inner)
+        {
+            const int around = 2 * Ways, across = 2; var on = new Sheet(this); var row = new int[across + 1]; var before = new int[across + 1];
+            for (var i = 0; i <= around; i++)
+            {
+                for (var j = 0; j <= across; j++) row[j] = on.Point(Spot.Towards(i % around * 2 * Math.PI / around, inner + (outer - inner) * j / across), Above * 0.6f);
+                for (var j = 0; i > 0 && j < across; j++) { on.Face(before[j], row[j], row[j + 1]); on.Face(before[j], row[j + 1], before[j + 1]); }
+                var last = before; before = row; row = last;
+            }
+            return on.Made;
         }
 
         // Drops so small that they are mist from a few steps away. No see-through material is needed for them, which the game may not have.

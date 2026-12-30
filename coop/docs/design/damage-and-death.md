@@ -177,7 +177,7 @@ Our own hits (D1 to D3, D20) make the event first and hurt the player after it, 
 | [`src/Damage/OwnVisor.cs`](../../src/Damage/OwnVisor.cs), [`src/Core/Visor.cs`](../../src/Core/Visor.cs) | the player's own visor: as it was after a hole, broken by an impact or by a shot through the glass |
 | [`src/Damage/Gusts.cs`](../../src/Damage/Gusts.cs), [`src/Core/Gust.cs`](../../src/Core/Gust.cs) | the air that shoots out of a hole, and its push |
 | [`src/Damage/OwnDying.cs`](../../src/Damage/OwnDying.cs), [`src/Core/Dying.cs`](../../src/Core/Dying.cs) | [how near death is](#how-near-death-is) |
-| [`src/Damage/Suffering.cs`](../../src/Damage/Suffering.cs), [`src/Core/PlayerState.cs`](../../src/Core/PlayerState.cs) | what lasts on somebody, and what the others see of it: flames, sparks, frost, a leak, the visor ([`VisorLook.cs`](../../src/Damage/VisorLook.cs)) |
+| [`src/Damage/Suffering.cs`](../../src/Damage/Suffering.cs), [`src/Core/PlayerState.cs`](../../src/Core/PlayerState.cs) | what lasts on somebody, and what the others see of it: flames, sparks, frost, a leak, the visor ([`VisorLook.cs`](../../src/Damage/VisorLook.cs)), also its light when they speak ([`RimLight.cs`](../../src/Core/RimLight.cs)) |
 | [`src/Damage/PassOn.cs`](../../src/Damage/PassOn.cs), [`src/Core/Spreading.cs`](../../src/Core/Spreading.cs) | fire and current that pass from one player to the next |
 
 A cut sends a claim for each limb that it goes through, when the beam gets there. When it reaches the trunk, that one is deadly and the last. It goes along the whole line on the shooter's screen, also with nothing behind the player. Only a figure that bends can be hit: where the suit can't be loaded, that player's cutter goes through the others.

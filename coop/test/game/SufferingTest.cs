@@ -56,6 +56,7 @@ namespace ShipCoop
             say("SUFFERING: on the visors: " + string.Join(" | ", on) + Passed(on[0] == "Cracked" && on[1] == "Shattered" && on[2] == "Open, Edge" && on[3] == "mist 4"));
             yield return Stand(figures, 8, Nothing, Nothing, Nothing, Nothing); yield return Shot("visors-mended"); on = Enumerable.Range(0, 4).Select(Suffering.OnVisor).ToArray();
             say("SUFFERING: after a kit: " + string.Join(" | ", on) + Passed(on.All(o => o == "")));
+            yield return Speaking(figures, say);
             for (var i = 0; i < 4; i++) figures[i].Root.transform.position = middle + Eyes.right * ((i - 1.5f) * 1.05f) + Eyes.up * 0.5f;
 
             // Frame by frame with all four on fire, and the same without.
@@ -68,6 +69,22 @@ namespace ShipCoop
             foreach (var a in figures) UnityEngine.Object.Destroy(a.Root);
             yield return null;
             var left = Ours<Transform>("ShipCoop Fire", "ShipCoop Current", "ShipCoop Cold", "ShipCoop smoke", "ShipCoop leak", "ShipCoop suffering", "ShipCoop visor").Length; say("SUFFERING: left behind " + left + Passed(left == 0));
+        }
+
+        // The rim of a visor lights up when its owner writes or pings. From close by with all four colors, one of them cracked, and then from 7 m as in play: the first writes and the second pings.
+        static IEnumerator Speaking(List<Avatar> figures, Action<string> say)
+        {
+            Func<string[]> on = () => Enumerable.Range(0, 4).Select(Suffering.OnVisor).ToArray(); Action all = () => { for (var i = 0; i < 4; i++) RimLight.Speaks(i, Time.timeAsDouble); }; float lasts = Dials.VisorLight.Lasts;
+            all(); yield return Stand(figures, 0.3f, Nothing, Small, Nothing, Nothing); yield return Shot("visors-speaking");
+            yield return Stand(figures, lasts, Nothing, Nothing, Nothing, Nothing); var after = on();
+            all(); yield return Stand(figures, 0.3f, Nothing, Small, Open, Dead); var lit = on(); yield return Stand(figures, lasts, Nothing, Nothing, Nothing, Nothing);
+            say("SPEAKING: well, cracked, without glass and dead: " + string.Join(" | ", lit) + ", and " + lasts + " s later " + string.Join(" | ", after) + Passed(lit[0] == "light 4" && lit[1] == "Cracked, light 4" && lit[2] == "Open, Edge" && lit[3] == "" && after.All(o => o == "")));
+            for (var i = 0; i < 4; i++) figures[i].Root.transform.position = Eyes.position + Eyes.forward * 7 + Eyes.right * ((i - 1.5f) * 1.6f);
+            yield return Stand(figures, 1, Nothing, Nothing, Nothing, Nothing);
+            var place = figures[1].Root.transform.position; Talk.Show(0, "Test-1", "Which part do we cut first?"); sCoop.Marks.Receive(1, new Mark { Visit = sCoop.Visit, On = true, At = new RopeEnd { Point = new Vec(place.x, place.y + 2, place.z) } });
+            yield return Stand(figures, 0.3f, Nothing, Nothing, Nothing, Nothing); lit = on(); yield return Shot("visors-in-play");
+            say("SPEAKING: one writes and one pings: " + string.Join(" | ", lit) + Passed(lit[0] == "light 4" && lit[1] == "light 4" && lit[2] == "" && lit[3] == ""));
+            sCoop.Marks.Receive(1, new Mark { Visit = sCoop.Visit }); yield return Stand(figures, lasts, Nothing, Nothing, Nothing, Nothing);
         }
 
         // What the mod has made, by name. FindObjectsOfType leaves out whatever is marked as not to be saved, and that is nearly all of it: a test that asked it would never find anything left behind.
