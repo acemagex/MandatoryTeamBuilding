@@ -265,6 +265,8 @@ $pieces = @{
     Wounds = @(@{ Run = 133; Least = 1.5; Most = 5; Args = '-SkipIntro -Role wounds'; Beside = $true })
     # What the others see on somebody who burns, is live, freezes, leaks or chokes: on four figures, with pictures.
     Suffering = @(@{ Run = 260; Least = 3.1; Most = 6; Args = '-SkipIntro -Role suffering'; Beside = $true })
+    # Only its part in which three of them die: whether the burnt one smokes.
+    Smoke = @(@{ Run = 300; Least = 1.2; Most = 4; Args = '-SkipIntro -Role smoke'; Beside = $true })
     # The dead with somebody else in the ship, hosting and as a guest: who moves them, and that they are in the same pieces.
     Dead = @(@{ Run = 134; Least = 1.5; Most = 5; Args = "-SkipIntro -Role host -Share 4 -Seconds 3 -Ship $calm"; Beside = $true },
              @{ Run = 135; Least = 1.5; Most = 5; Args = '-SkipIntro -Role join -Share 4 -Rejoin -Seconds 3'; Ship = 'ship-cut'; Beside = $true })

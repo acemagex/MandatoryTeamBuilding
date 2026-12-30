@@ -270,6 +270,7 @@ class P {
         if (plan.Contains("role=limp")) File.WriteAllText(Path.Combine(folder, "bodies-limp-death-3.png"), "one's own legs");
         if (plan.Contains("role=wounds")) File.WriteAllText(Path.Combine(folder, "bodies-wound-own-stump.png"), "an arm that ends");
         if (plan.Contains("role=suffering")) File.WriteAllText(Path.Combine(folder, "bodies-suffering-four-on-fire.png"), "four in flames");
+        if (plan.Contains("role=smoke")) File.WriteAllText(Path.Combine(folder, "bodies-suffering-dead-smoke.png"), "grey smoke");
         if (plan.Contains("role=bodies")) File.WriteAllText(Path.Combine(folder, "bodies-pose-standing.png"), "four suits");
         if (plan.Contains("share=3")) File.WriteAllText(Path.Combine(folder, "bodies-living-legs.png"), "both legs off");
         if (plan.Contains("share=5")) File.WriteAllText(Path.Combine(folder, "bodies-living-past.png"), "the beam on them");
@@ -450,6 +451,7 @@ Get-ChildItem local\game-run\*\run-*.txt -ErrorAction SilentlyContinue | ForEach
         Test-Run 'the pictures of the limp bodies are kept' 'Limp' 0 '1 of 1 runs(?s:.*)AS BEFORE(?s:.*)run-132/bodies-limp-death-3\.png: one''s own legs'
         Test-Run 'and those of the wounds' 'Wounds' 0 '1 of 1 runs(?s:.*)AS BEFORE(?s:.*)run-133/bodies-wound-own-stump\.png: an arm that ends'
         Test-Run 'and those of who burns' 'Suffering' 0 '1 of 1 runs(?s:.*)AS BEFORE(?s:.*)run-260/bodies-suffering-four-on-fire\.png: four in flames'
+        Test-Run 'only the smoke of a burnt body, with the picture of it' 'Smoke' 0 '1 of 1 runs(?s:.*)AS BEFORE(?s:.*)run-300/bodies-suffering-dead-smoke\.png: grey smoke'
         Test-Run 'the living are hurt as host and as guest, and those pictures are kept' 'Living' 0 '2 of 2 runs(?s:.*)AS BEFORE(?s:.*)run-170/bodies-living-legs\.png: both legs off(?s:.*)run-171/bodies-living-legs\.png: both legs off'
         Test-Run 'somebody who drifts past, with the picture of it' 'Past' 0 '1 of 1 runs(?s:.*)AS BEFORE(?s:.*)run-173/bodies-living-past\.png: the beam on them'
         Test-Run 'the reticle that turns red on somebody, with the picture of it' 'Reticle' 0 '1 of 1 runs(?s:.*)AS BEFORE(?s:.*)run-180/bodies-reticle-grapple\.png: red on them'

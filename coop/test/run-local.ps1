@@ -2,10 +2,10 @@
 # The game loads a ship, waits to see the other players, takes pictures and closes itself.
 # -Role steam only tests the Steam connection code inside one game: no lobby, no invites, no ship.
 # -Role values starts with every number of F8's Values tab at its highest, read from a file as at a player's start, and stays at the main menu.
-# -Role looks photographs the game's models for the players. -Role bodies: the ones that bend, with pictures, numbers and frame times (test\game\BodyTest.cs). -Role limp: bodies that go limp (test\game\LimpTest.cs). -Role wounds: holes, cuts and the gore setting (test\game\WoundTest.cs). -Role suffering: what shows on somebody who burns, freezes or chokes (test\game\SufferingTest.cs).
+# -Role looks photographs the game's models for the players. -Role bodies: the ones that bend, with pictures, numbers and frame times (test\game\BodyTest.cs). -Role limp: bodies that go limp (test\game\LimpTest.cs). -Role wounds: holes, cuts and the gore setting (test\game\WoundTest.cs). -Role suffering: what shows on somebody who burns, freezes or chokes (test\game\SufferingTest.cs). -Role smoke: only its part about the smoke of a burnt body.
 # -Role close is no test inside the game: it opens the game as a player does, waits for the main menu, stays there for -Seconds and closes its window. What the
 # game's process then ends with is what test\game-run.ps1 writes down.
-param([ValidateSet('host', 'join', 'steam', 'looks', 'bodies', 'limp', 'wounds', 'suffering', 'values', 'solo', 'close')][string]$Role = 'host', [int]$Level = 3, [int]$Seconds = 20, [int]$Port = 27199,
+param([ValidateSet('host', 'join', 'steam', 'looks', 'bodies', 'limp', 'wounds', 'suffering', 'smoke', 'values', 'solo', 'close')][string]$Role = 'host', [int]$Level = 3, [int]$Seconds = 20, [int]$Port = 27199,
       [string]$Ships = '', [int]$Checks = 0, [int]$Shuffle = 1, [double]$Minutes = 8,
       [ValidateRange(1, 3)][int]$Players = 1, [int]$Leave = 0, [switch]$BreakSuits, [switch]$BreakBodies, [switch]$LevelMe, [switch]$Late, [switch]$Rejoin, [switch]$Cuts, [string]$Share = '0', [switch]$AllAtOnce, [switch]$Cutter, [switch]$Clash, [switch]$Drift, [double]$Lag = 0, [double]$Line = 0,   # -Line: seconds that everything takes each way, as over the internet
        [switch]$Career, [switch]$Resume,   # -Career: a career shift, with saves of its own. -Resume: go on from the ship saved by the last one
