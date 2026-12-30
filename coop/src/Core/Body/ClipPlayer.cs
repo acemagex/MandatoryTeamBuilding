@@ -323,7 +323,8 @@ namespace ShipCoop
             if ((Is & BodyState.NoToolArm) != 0) { mKnown = true; mTool = Tool.None; if (Over == SwitchTool) mOver.End(); return; }
             if (!mKnown) { mKnown = true; mTool = Shown = tool; return; }
             if (busy) { mTool = tool; if (Over == SwitchTool) mOver.End(); return; }   // Step shows the tool then
-            if (tool == mTool) return;
+            // Put away: the hand has nothing to come up with, and would hold up a fist as if it did.
+            if (tool == mTool) { if (tool == Tool.None && Over == SwitchTool && mOver.Layer.At >= When(mStore[SwitchTool], Swap)) mOver.End(); return; }
             mTool = tool;
             var move = mStore[SwitchTool]; if (move == null) { Shown = tool; return; }
             // Until the hand comes up it stays down, and comes with the newest tool. Beginning again would pull it up and down within a moment.

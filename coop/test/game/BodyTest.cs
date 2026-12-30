@@ -327,19 +327,77 @@ namespace ShipCoop
 
         // ---- Our own animations
 
+        // A row of pictures of a move. every: how many steps of 1/60 s lie between two. While it is taken the game counts each frame as such a step, as writing a picture takes longer.
+        static IEnumerator Film(string name, float from, float to, int every, Action step, params (string Side, Vector3 From)[] views)
+        {
+            Time.captureDeltaTime = 1 / 60f; yield return null;
+            try
+            {
+                for (var n = 0; n <= Mathf.RoundToInt(to * 60); n++)
+                {
+                    step(); sTime += 1 / 60f;
+                    if (n >= Mathf.RoundToInt(from * 60) && n % every == 0) foreach (var (side, at) in views) { Look(sStage + at, sStage + new Vector3(0, -0.75f, 0)); yield return Shot(name + "-" + side + "-" + (n * 1000 / 60).ToString("D4")); }
+                    yield return null;
+                }
+            }
+            finally { Time.captureDeltaTime = 0; }
+        }
+
+        // How deep the tool in the hand is in the trunk or the right leg, by the suit's map.
+        static (float Deep, string Where) InSuit(Avatar a, Dictionary<Tool, List<Vector3>> faces)
+        {
+            var held = a.Held; var girth = sCoop.Kit.Girth; var motion = a.Body.Motion; if (held == null || girth == null) return (0, null);
+            if (!faces.TryGetValue(a.Holding, out var all)) faces[a.Holding] = all = Faces(held);
+            float most = 0; string where = null;
+            foreach (var p in all)
+            {
+                var at = motion.Turned.Back * (BodyMeshes.P(held.transform.position + held.transform.rotation * p) - motion.Place);
+                foreach (var part in new[] { Bones.Pelvis, Bones.RightHip, Bones.RightKnee }) { var deep = girth.Depth(motion.Joints, part, at); if (deep > most) { most = deep; where = a.Holding + " in " + (part == Bones.Pelvis ? "the trunk" : part == Bones.RightHip ? "the thigh" : "the shin"); } }
+            }
+            return (most, where);
+        }
+
+        // Points on all faces of a tool, 3 cm apart at most: its corners alone would miss a leg between them. Seen from the tool, in metres.
+        static List<Vector3> Faces(GameObject held)
+        {
+            var known = new HashSet<Vector3Int>(); var all = new List<Vector3>(); var back = Quaternion.Inverse(held.transform.rotation);
+            foreach (var filter in held.GetComponentsInChildren<MeshFilter>())
+            {
+                var mesh = filter.sharedMesh; if (mesh == null || !mesh.isReadable) continue;
+                var at = mesh.vertices.Select(v => back * (filter.transform.TransformPoint(v) - held.transform.position)).ToArray(); var corners = mesh.triangles;
+                for (var i = 0; i < corners.Length; i += 3)
+                {
+                    Vector3 p = at[corners[i]], q = at[corners[i + 1]] - p, r = at[corners[i + 2]] - p; var n = Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(q.magnitude, r.magnitude, (q - r).magnitude) / 0.03f), 1, 40);
+                    for (var j = 0; j <= n; j++) for (var k = 0; k <= n - j; k++) { var s = p + q * j / n + r * k / n; if (known.Add(Vector3Int.RoundToInt(s / 0.02f))) all.Add(s); }
+                }
+            }
+            return all;
+        }
+
         static IEnumerator Clips(Avatar a)
         {
             a.Hide(); yield return null; var clips = a.Body.Clips; var view = Quaternion.Euler(0, 180, 0); var seen = new List<string>();
             Func<string, string> now = what => what + ": " + (clips.Playing ?? "nothing") + (clips.Over == null ? "" : " + " + clips.Over) + (clips.Added == null ? "" : " + " + clips.Added);
             Look(sStage + new Vector3(-2, -0.4f, -2.8f), sStage + new Vector3(0, -0.7f, 0));
-            yield return For(1, gone => Step(a, sStage, view)); seen.Add(now("still")); var drifts = clips.Playing == "drift"; yield return Shot("clip-drift");
+            yield return For(1.5f, gone => Step(a, sStage, view)); seen.Add(now("still")); var drifts = clips.Playing == "drift" && clips.Over == null; yield return Shot("clip-drift");
             yield return For(1, gone => Step(a, sStage + view * Vector3.forward * gone, view, Tool.None, Push.Forward)); seen.Add(now("thrusting")); var thrusts = clips.Playing != null && clips.Playing.StartsWith("thrust_") && !clips.Playing.StartsWith("thrust_back"); yield return Shot("clip-thrust");
             yield return For(1.5f, gone => Step(a, sStage, view));
 
             // The tool changes in the middle of the move for it: at frame 13 of 30 a second.
             yield return For(2, gone => Step(a, sStage, view, Tool.Cutter)); var before = a.Holding; var changed = -1f;
             yield return For(2, gone => { Step(a, sStage, view, Tool.Grapple); if (changed < 0 && a.Holding == Tool.Grapple) changed = gone; }); seen.Add(now("holding a grapple")); yield return Shot("clip-grapple");
-            yield return For(0.45f, gone => Step(a, sStage, view, Tool.Cutter)); yield return Shot("clip-switch"); yield return For(0.8f, gone => Step(a, sStage, view, Tool.Cutter)); yield return Shot("clip-switch-up"); yield return For(2, gone => Step(a, sStage, view, Tool.Grapple));
+            // On its way each tool hangs beside the right leg: seen from two sides, and how deep it goes into the suit.
+            var faces = new Dictionary<Tool, List<Vector3>>(); var depths = new List<string>();
+            foreach (var tool in new[] { Tool.Cutter, Tool.Charge, Tool.Grapple })
+            {
+                float most = 0, when = 0; string where = null; Action<float> looks = gone => { Step(a, sStage, view, tool); var (deep, part) = InSuit(a, faces); if (deep > most) { most = deep; when = gone; where = part; } };
+                Look(sStage + new Vector3(-2, -0.4f, -2.8f), sStage + new Vector3(0, -0.7f, 0)); yield return For(0.45f, looks); yield return Shot("clip-switch-" + tool);
+                Look(sStage + new Vector3(-0.3f, -0.8f, -2.4f), sStage + new Vector3(-0.2f, -0.8f, 0)); yield return Shot("clip-switch-" + tool + "-front"); yield return For(0.8f, gone => looks(gone + 0.45f)); yield return Shot("clip-switch-" + tool + "-up"); yield return For(1.6f, gone => looks(gone + 1.25f));
+                depths.Add("to " + tool + " " + (where == null ? "nowhere" : Cm(most) + ", " + where + ", after " + when.ToString("F2") + " s") + (faces.TryGetValue(tool, out var its) && its.Count > 0 ? "" : " (ITS SHAPE CAN'T BE READ)"));
+            }
+            sSay("SWITCH, how deep a tool goes into the trunk or the right leg: " + string.Join("; ", depths) + ". RESULT only written down");
+            // The thumb lets go within one frame, and the tool passes the leg: only a row of pictures shows that. Then back to the grapple.
+            yield return Film("switch-film", 0.3f, 0.6f, 2, () => Step(a, sStage, view, Tool.Cutter), ("right", new Vector3(-2.2f, -0.6f, 0)), ("behind", new Vector3(0, -0.6f, 2.2f))); yield return For(2.5f, gone => Step(a, sStage, view, Tool.Grapple));
             // In use, it has to be the right one at once.
             Step(a, sStage, view, Tool.Cutter, Push.None, null, Beam.Air); var atOnce = a.Holding == Tool.Cutter && clips.Over != BodyClips.SwitchTool; yield return For(1.5f, gone => Step(a, sStage, view, Tool.Cutter));
 
@@ -361,6 +419,11 @@ namespace ShipCoop
                 a.Body.Is = BodyState.Nothing; yield return For(takes("_stop") + 1, gone => Step(a, sStage, view));
                 sSay("LASTS " + lasts + ": " + plays + ", afterwards " + clips.Playing + Passed(plays != null && plays.EndsWith("_hold") && clips.Playing == "drift"));
             }
+
+            // From the idle into a thrust, and from its last move back into the idle.
+            var right = ("right", new Vector3(-2.6f, -0.5f, 0)); var stops = sCoop.Moves["thrust_stop"]?.Seconds ?? 1; yield return For(1, gone => Step(a, sStage, view));
+            yield return Film("drift-film-out", 0, 0.6f, 3, () => Step(a, sStage, view, Tool.None, Push.Forward), right); yield return For(1.5f, gone => Step(a, sStage, view, Tool.None, Push.Forward));
+            yield return Film("drift-film-back", stops - 0.1f, stops + 0.5f, 3, () => Step(a, sStage, view), right);
             a.Hide();
         }
 
