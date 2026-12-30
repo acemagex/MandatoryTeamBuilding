@@ -198,7 +198,7 @@ namespace ShipCoop
             {
                 var own = new Thumped { Exact = true }.Hit(to, 20); for (var i = 0; i < 60; i++) { own.Step(); Close(own.Motion.Place + own.Motion.Turned * own.Motion.Joints.Eyes, Thumped.Eyes, 0.001, "the own eyes"); Check(Q4.Apart(own.Motion.Turned * own.Motion.Joints.Turned(Bones.Head), Q4.None) < 0.5f, "the own head goes on"); }
             }
-            var holds = new Thumped { Tool = true }; holds.For(1); holds.Hit(P3.Right, 20).For(0.4f); Close(holds.Motion.Joints.At(Bones.RightHand) - holds.Motion.Joints.At(Bones.RightShoulder), holds.Motion.ToolHand, 0.01, "the tool goes on pointing where he looks");
+            var holds = new Thumped { Tool = true }; holds.For(1); holds.Hit(P3.Right, 20).For(0.4f); Close(holds.Motion.Joints.At(Bones.RightHand) - holds.Motion.Joints.At(Bones.RightShoulder), BodyMotion.ToolHand, 0.01, "the tool goes on pointing where he looks");
         }
 
         static void PackFree(Thumped t, P3 at, P3 out_, string said)

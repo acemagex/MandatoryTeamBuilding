@@ -317,7 +317,9 @@ namespace ShipCoop
         public Q4 Turned => Hips.Turned;
 
         // The arm that holds a tool, for a view straight ahead: elbow and hand seen from the shoulder, and how the hand stands.
-        public readonly P3 ToolElbow, ToolHand;
+        // The places are those of the clip tool_ready: this takes the arm over from switch_tool, which ends there, and from any other place the tool would slide. A test compares them.
+        // 2 cm further in or back, and the grapple or the cutter is in the chest: the lines SWITCH of run 130.
+        public static readonly P3 ToolElbow = new P3(0.163f, -0.274f, 0.063f), ToolHand = new P3(0.124f, -0.237f, 0.287f);
         public readonly Q4 ToolTurn;
 
         readonly Legs mLegs = new Legs();
@@ -364,8 +366,7 @@ namespace ShipCoop
         public BodyMotion(Skeleton body)
         {
             Joints = new Joints(body); Place = new P3();
-            var hold = ToolPose(body);
-            var shoulder = hold.At(Bones.RightShoulder); ToolElbow = hold.At(Bones.RightElbow) - shoulder; ToolHand = hold.At(Bones.RightHand) - shoulder; ToolTurn = hold.Turned(Bones.RightHand);
+            ToolTurn = ToolPose(body).Turned(Bones.RightHand);
         }
 
         // The tools' places were found in the stiff suit, whose right forearm Gear bends forward by moving the points themselves. These are its numbers, in the
@@ -373,7 +374,8 @@ namespace ShipCoop
         static readonly P3 sGearElbow = new P3(0.375f, 0.215f, 0.010f), sAhead = new P3(-0.12f, 0, 1);
         static readonly Q4 sGearBend = Q4.Between(new P3(0.05f, -0.23f, 0.045f), sAhead);
 
-        // Standing, the right elbow where it is, the forearm ahead and a little inward, and the glove turned as Gear turns it, so that the tool in it points straight ahead.
+        // Standing, the right elbow where it is, the forearm ahead and a little inward, and the glove turned as Gear turns it, so that the tool in it points straight ahead. Only that turn is still used:
+        // where the hand is, says ToolHand.
         public static Joints ToolPose(Skeleton body)
         {
             var pose = new Joints(body); pose.Set(body.Standing); var hand = pose.Turned(Bones.RightHand);

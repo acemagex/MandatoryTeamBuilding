@@ -465,7 +465,7 @@ namespace ShipCoop
             foreach (var view in new[] { Q4.None, Looking(50), Looking(-20, 30) })
             {
                 for (var i = 0; i < 60; i++) { var now = Looks(new P3(), view); now.Tool = true; m.Step(feel, now, clip); }
-                var fore = view.Back * (m.At(Bones.RightHand) - m.At(Bones.RightElbow)); Close(fore.Unit, new P3(-0.12f, 0, 1).Unit, 0.01, "the forearm points where the player looks"); Close(m.At(Bones.RightElbow) - m.At(Bones.RightShoulder), view * m.ToolElbow, 0.003, "with the elbow where it hangs"); Near(Q4.Apart(m.Turned * m.Joints.Turned(Bones.RightHand), view * m.ToolTurn), 0, 0.5, "and the tool with it");
+                Close(m.At(Bones.RightHand) - m.At(Bones.RightShoulder), view * BodyMotion.ToolHand, 0.003, "the hand is where the player looks"); Close(m.At(Bones.RightElbow) - m.At(Bones.RightShoulder), view * BodyMotion.ToolElbow, 0.02, "with the elbow below it"); Near(Q4.Apart(m.Turned * m.Joints.Turned(Bones.RightHand), view * m.ToolTurn), 0, 0.5, "and the tool with it");
             }
             for (var i = 0; i < 60; i++) { var now = Looks(new P3(), Q4.None); now.Tool = true; now.ClipHands = 1; m.Step(feel, now, clip); }
             Check(m.At(Bones.RightHand).Y < m.At(Bones.RightShoulder).Y - 0.45f, "a clip that needs the hand gets it");
