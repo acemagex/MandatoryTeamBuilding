@@ -31,18 +31,21 @@ namespace ShipCoop
             if (Them == null || !Them.Hurts.Can) { Check("before", false, Them == null ? "the stand-in has no figure" : "its body can't do it, so the poses or the map of the suit are missing"); yield break; }
             var arms = UnityEngine.Object.FindObjectOfType<GrabController>().GetComponentsInChildren<Renderer>(true).Where(r => !r.forceRenderingOff).ToArray();
             var screens = Resources.FindObjectsOfTypeAll<Canvas>().Where(s => s.enabled && s.gameObject.scene.IsValid()).ToArray();
+            // The game's signs hang in the room, as large as somebody: the wrench over the kiosk. Whatever can be seen through and isn't on a body.
+            var signs = UnityEngine.Object.FindObjectsOfType<MeshRenderer>().Where(r => r.enabled && !r.forceRenderingOff && r.sharedMaterials.Any(m => m != null && m.renderQueue > 2500) && r.bounds.SqrDistance(from + look * 3) < 64
+                && !r.transform.IsChildOf(Them.Root.transform.root) && (coop.Own.Body == null || !r.transform.IsChildOf(coop.Own.Body.Root.transform.root))).ToArray();
             var eyes = LynxCameraController.MainCamera; sCamera = new GameObject("ShipCoop hurt camera").AddComponent<Camera>(); sCamera.CopyFrom(eyes); sCamera.depth = eyes.depth + 10; sCamera.fieldOfView = 45;
             sLight = new GameObject("ShipCoop hurt light").AddComponent<Light>(); sLight.type = LightType.Point; sLight.range = 30; sLight.intensity = 40;   // as in GraspTest
             try
             {
-                foreach (var r in arms) r.forceRenderingOff = true; foreach (var s in screens) s.enabled = false;
+                foreach (var r in arms.Concat(signs)) r.forceRenderingOff = true; foreach (var s in screens) s.enabled = false; sSay("HURT, not in the pictures: " + string.Join(", ", signs.Select(r => r.name).Distinct().Take(12)));
                 yield return Hole(); yield return Stump();
                 // Two other figures take the stand-in's place, before the same camera.
                 HazardTest.Order(coop, 1, from - look * 6, 0); yield return For(12, () => (coop.BodyOf(other).position - from - look * Far).magnitude > 5); yield return RollTest.Run(coop, folder, say, sCamera, sLight, from, look, (seconds, each) => For(seconds, each));
             }
             finally
             {
-                foreach (var r in arms) if (r != null) r.forceRenderingOff = false; foreach (var s in screens) if (s != null) s.enabled = true;
+                foreach (var r in arms.Concat(signs)) if (r != null) r.forceRenderingOff = false; foreach (var s in screens) if (s != null) s.enabled = true;
                 UnityEngine.Object.Destroy(sCamera.gameObject); UnityEngine.Object.Destroy(sLight.gameObject);
             }
             sSay("HURT, the search for a hand's place: at most " + WoundHold.Slowest.ToString("F0") + " ms beside the game");
@@ -56,12 +59,15 @@ namespace ShipCoop
         static void Stands()
         {
             var t = Them.Bone(Bones.Spine1); Vector3 up = Them.Bone(Bones.Spine3).position - Them.Bone(Bones.Pelvis).position, ahead = Ahead(Them, Bones.Pelvis); up.Normalize(); var left = Vector3.Cross(ahead, up).normalized;
-            sCamera.transform.position = t.position + (ahead * 0.8f + left * 0.6f).normalized * 2 + up * 0.35f; sCamera.transform.LookAt(t.position + ahead * 0.15f - up * 0.05f, up); sLight.transform.position = sCamera.transform.position + up * 1.5f;
+            sCamera.transform.position = t.position + (ahead * 0.8f + left * 0.6f).normalized * 2.3f + up * 0.35f; sCamera.transform.LookAt(t.position + ahead * 0.15f + up * 0.08f, up); sLight.transform.position = sCamera.transform.position + up * 1.5f;
         }
 
-        static void Claims(HitDoes does, HitTool tool, int bone, P3 at, P3 way, int number)
+        // As if it had come from another PC, through its own bytes: Judge alone doesn't look at what a message may say, and what it lets through ends the stand-in's program.
+        static bool Claims(string what, HitDoes does, HitTool tool, int bone, P3 at, P3 way, int number)
         {
-            Hitting.Judge(sCoop.MyNumber, new HitClaim { Visit = sCoop.Visit, Number = (ushort)number, Victim = (byte)sOther, Tool = tool, Does = does, Bone = (byte)bone, At = new Vec(at.X, at.Y, at.Z), Way = new Vec(way.X, way.Y, way.Z), When = sCoop.SessionTime(Session.Now) });
+            var claim = new HitClaim { Visit = sCoop.Visit, Number = (ushort)number, Victim = (byte)sOther, Tool = tool, Does = does, Bone = (byte)bone, At = new Vec(at.X, at.Y, at.Z), Way = new Vec(way.X, way.Y, way.Z), When = sCoop.SessionTime(Session.Now) };
+            try { claim = HitClaim.From(claim.ToBytes()); } catch (InvalidDataException e) { Check(what, false, "no PC would take this claim (" + e.Message + "), " + at.Length.ToString("F3") + " m from the joint"); return false; }
+            Hitting.Judge(sCoop.MyNumber, claim); return true;
         }
 
         // The left hand, as it is drawn: how far the middle of its palm is from that place on a bone, and how deep it is in what it lies on. False: no hand is there, or it is on its way back.
@@ -77,8 +83,8 @@ namespace ShipCoop
 
         static IEnumerator Hole()
         {
-            const int Bone = Bones.Spine1; Stands(); var kit = sCoop.Kit.Body; Vector3 on = Them.Bone(Bone).position, from = on + Ahead(Them, Bone); Wound.Seen(Them.Motion, Bone, BodyMeshes.P(from), BodyMeshes.P(on - from), out var start, out var along);
-            var at = Them.Enters(Bone, start, along); var straight = Them.Motion.Joints.Turned(Bones.Spine3); Claims(HitDoes.Hole, HitTool.Stinger, Bone, start, along, 60001); var began = Time.time;
+            const int Bone = Bones.Spine1; Stands(); var kit = sCoop.Kit.Body; Vector3 on = Them.Bone(Bone).position, from = on + Ahead(Them, Bone) * 0.5f; Wound.Seen(Them.Motion, Bone, BodyMeshes.P(from), BodyMeshes.P((on - from).normalized), out var start, out var along);
+            var at = Them.Enters(Bone, start, along); var straight = Them.Motion.Joints.Turned(Bones.Spine3); if (!Claims("a hole in the belly", HitDoes.Hole, HitTool.Stinger, Bone, start, along, 60001)) yield break; var began = Time.time;
             yield return For(2, () => Them.Hurts.Flinch.On); var reacts = Them.Hurts.Flinch.On ? Time.time - began : -1; yield return For(0.3f); Shot("hole-1"); yield return For(3, There); var came = There() ? Time.time - began : -1; yield return For(0.4f); Shot("hole-2");
             float worst = 0, off = 0, deep = 0, bent = 0; var frames = 0; yield return For(1.2f, () => { if (Palm(Bone, at, out var o, out var d)) { frames++; off = Mathf.Max(off, o); if (Mathf.Abs(d) > Mathf.Abs(worst)) worst = d; } bent = Mathf.Max(bent, Q4.Apart(straight, Them.Motion.Joints.Turned(Bones.Spine3))); return false; }); deep = worst; Shot("hole-3");
             yield return For(8, () => Them.Hurts.Flinch.Hand(false) == null); Shot("hole-4"); yield return For(5, () => !Them.Hurts.Flinch.On); var over = Time.time - began;
@@ -90,7 +96,7 @@ namespace ShipCoop
         static IEnumerator Stump()
         {
             const int Bone = Bones.RightHip; Stands(); var kit = sCoop.Kit.Body; P3 way = kit.SkinTurned[Bone].Back * (kit.SkinAt[Bone + 1] - kit.SkinAt[Bone]), cut = way * 0.5f; Wound.Stump(kit, Bone, way.Unit, cut.Length, out var end);
-            Claims(HitDoes.Limb, HitTool.Splitsaw, Bone, cut, way.Unit, 60002); var began = Time.time; yield return For(2, () => Them.Hurts.Flinch.Holds); yield return For(0.3f); Shot("stump-1"); yield return For(4, There); var came = There() ? Time.time - began : -1; yield return For(0.4f); Shot("stump-2");
+            if (!Claims("a leg is off", HitDoes.Limb, HitTool.Splitsaw, Bone, cut, way.Unit, 60002)) yield break; var began = Time.time; yield return For(2, () => Them.Hurts.Flinch.Holds); yield return For(0.3f); Shot("stump-1"); yield return For(4, There); var came = There() ? Time.time - began : -1; yield return For(0.4f); Shot("stump-2");
             float off = 0, deep = 0; var frames = 0; yield return For(1.5f, () => { if (Palm(Bone, end, out var o, out var d)) { frames++; off = Mathf.Max(off, o); if (Mathf.Abs(d) > Mathf.Abs(deep)) deep = d; } return false; }); Shot("stump-3");
             HazardTest.Order(sCoop, 16, Vector3.zero, 0); var kits = Time.time; yield return For(4, () => !Them.Hurts.Flinch.Holds); var closed = !Them.Hurts.Flinch.Holds; var told = Time.time - kits;
             yield return For(5, () => Them.Hurts.Flinch.Hand(false) == null); var left = Them.Hurts.Flinch.Hand(false) == null ? Time.time - kits : -1; yield return For(8, () => !Them.Hurts.Flinch.On); Shot("stump-4");
