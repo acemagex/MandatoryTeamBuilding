@@ -78,6 +78,7 @@ namespace ShipCoop
             coop.GoreLevel.Value = Gore.Full; Wounds.Told += sTold.Add; Wounds.Closed += (player, number) => sClosed.Add(number);
             var place = Eyes.position; var looks = Eyes.rotation;   // where the run begins there is free space ahead
             yield return BodyTest.Dressed(coop, sFigures, say);
+            foreach (var a in sFigures) a.Hide(); yield return HipsTest.Run(coop, Figure(0, Eyes.position + Eyes.forward * 3, Eyes.rotation), sMe, say);   // has nothing to do with wounds: it only needs a player alone in a bay and a figure, for 18 s
             yield return Standing();
             yield return ByCause();
             yield return Own();
