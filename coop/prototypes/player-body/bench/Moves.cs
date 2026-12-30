@@ -28,6 +28,7 @@ namespace ShipCoop
             Console.WriteLine("scenes: the fastest joint in degrees per 1/30 s (at most " + MostTurn + "), and the hardest change of that (at most " + MostChange + "). First as the clips have it, then with code. jolt: the largest change of way in 1/60 s");
             if (only.StartsWith("holes")) { clock.Restart(); Holes(suit, only.Substring(5).Trim()); Say("holes", clock); return; }
             if (only.StartsWith("losses")) { clock.Restart(); Losses(suit, only.Substring(6).Trim()); Say("losses", clock); return; }
+            if (only.StartsWith("rolls")) { clock.Restart(); RollFilms(suit, only.Substring(5).Trim()); Say("rolls", clock); return; }
             if (only.StartsWith("thuds")) { clock.Restart(); Thuds(suit, only.Substring(5).Trim()); Say("thuds", clock); return; }
             if (only.StartsWith("clasps")) { clock.Restart(); Clasps(suit, only.Substring(6).Trim()); Say("clasps", clock); return; }
             clock.Restart(); Pushes(); Tools(); Harm(); Say("scenes", clock);
@@ -49,7 +50,7 @@ namespace ShipCoop
             }
             Console.WriteLine(sClips.Count - sStandIns.Count + " clips, and " + sStandIns.Count + " stand-ins: " + string.Join(" ", sStandIns.OrderBy(n => n, StringComparer.Ordinal)));
             foreach (var name in BodyClips.Unused(sClips)) Console.WriteLine("  NOTHING PLAYS " + name);
-            var lasting = new[] { "stump_arm_right", "stump_arm_left", "stump_leg_right", "stump_leg_left", "choke", "burn", "brace", "air_pull", "thrust", "thrust_back", "thrust_up", "thrust_down", "thrust_left", "thrust_right", "roll_left", "roll_right" };
+            var lasting = new[] { "stump_arm_right", "stump_arm_left", "stump_leg_right", "stump_leg_left", "choke", "burn", "brace", "air_pull", "thrust", "thrust_back", "thrust_up", "thrust_down", "thrust_left", "thrust_right" };
             foreach (var name in lasting.Select(m => m + "_hold").Concat(new[] { "drift", "tool_ready", "switch_tool", "fire_pat_out", "push_off", "hit_belly", "hit_arm_left", "hit_arm_right", "hit_leg_left", "hit_leg_right" }).Where(n => sClips[n] == null)) Console.WriteLine("  MISSING " + name);
         }
 
@@ -63,6 +64,7 @@ namespace ShipCoop
             readonly BodyFeel mFeel = new BodyFeel(); public BodyFeel Feel => mFeel; P3 mEyes = new P3(0, 1.7f, 0), mSpeed;
             public readonly BodyClips Clips = new BodyClips(sClips, sBody); public readonly BodyMotion Motion = new BodyMotion(sBody); public readonly Stumps Stumps = new Stumps();
             public readonly List<Snap> Film = new List<Snap>();
+            public readonly Rolls Rolls = new Rolls(sBody); public float Rolled, Spins;   // Rolled: how far the view has rolled to the right, in degrees, and Spins: how fast. The game does that, as run 133 measured it: 17 degrees a second faster with each second that the key is held, and without it slower by itself
             public Flinch Flinches; public Press[] Hands = new Press[2]; public Thud Thuds; public float Fastest = Top;
             public Func<P3> Air;   // m/s2 with which the air that leaves through a hole pushes, in the world
             public P3 Hull, Out;   // where the hull is that he flies into, and which way is away from it. No Out: there is none
@@ -91,12 +93,14 @@ namespace ShipCoop
                 mSpeed += new P3(along(Push.Right, Push.Left), along(Push.Up, Push.Down), along(Push.Forward, Push.Back)) * (Pushed * Frame);
                 if ((Pushes & Push.Brake) != 0) mSpeed -= mSpeed.AtMost(Pushed * Frame);
                 mSpeed = mSpeed.AtMost(Fastest); if (Air != null) mSpeed += Air() * Frame; mEyes += mSpeed * Frame;
-                var holds = Flinches != null && Flinches.Holds; Clips.Is = Suffers | (holds ? Stumps.Is & BodyState.NoToolArm : Stumps.Is); Clips.Step(mFeel, Frame, Motion.Against(Pushes, Q4.None), Holds); mView = Q4.Mix(mView, Looks, 0.15f); Flinches?.Step(mFeel, Frame, BodyInput.Uses(Pushes), mView, Clips.Pose); Thuds?.Step(mFeel, Frame, BodyInput.Uses(Pushes), mView, Clips.Pose);
+                var holds = Flinches != null && Flinches.Holds; Clips.Is = Suffers | (holds ? Stumps.Is & BodyState.NoToolArm : Stumps.Is); Clips.Step(mFeel, Frame, Motion.Against(Pushes, Q4.None), Holds); mView = Q4.Mix(mView, Looks, 0.15f);
+                var to = along(Push.RollRight, Push.RollLeft); if (to != 0 || Spins != 0) { Spins = to != 0 ? Spins + to * 17 * Frame : Math.Abs(Spins) < 0.01f ? 0 : Spins / (1 + 2 * Frame); Rolled += Spins * Frame; mView = Q4.About(P3.Ahead, -Rolled); }
+                Rolls.Step(Frame, Clips.Head > 0.5f ? Push.None : Pushes, Clips.Pose, sGirth, Motion.Joints, Clips.Shown != Tool.None, Clips.Hands); Flinches?.Step(mFeel, Frame, BodyInput.Uses(Pushes), mView, Clips.Pose); Thuds?.Step(mFeel, Frame, BodyInput.Uses(Pushes), mView, Clips.Pose);
                 Motion.Step(mFeel, new BodyInput
                 {
-                    Seconds = Frame, Eyes = mEyes, View = mView, Used = BodyInput.Uses(Pushes), Tool = Clips.Shown != Tool.None, Exact = Own, Pull = Pull,
+                    Seconds = Frame, Eyes = mEyes, View = mView, Used = BodyInput.Uses(Pushes), Tool = Clips.Shown != Tool.None, ToolOut = Rolls.ToolOut, Exact = Own, Pull = Pull,
                     LeftHand = OnWall ? new Grip { On = true, Number = 1, At = mEyes + new P3(-0.15f, 0, 0.4f) } : new Grip(),
-                    ClipHands = Clips.Hands, ClipHead = Clips.Head, ClipLegs = Math.Max(Clips.Legs, Math.Max(Thuds?.Legs ?? 0, Flinches?.LegsStay ?? 0)), Nods = Thuds?.Nods ?? new P3(), Slides = Thuds?.Slides ?? 0, Stop = Thuds?.Stop ?? new Stop(), Soon = Comes, Stump = holds ? new Stump() : Stumps.For(Clips.Lasts), RightPress = Flinches?.Hand(true), LeftPress = Flinches?.Hand(false), Bows = Flinches?.Bows ?? 0
+                    ClipHands = Clips.Hands, ClipHead = Clips.Head, ClipLegs = Math.Max(Clips.Legs, Math.Max(Thuds?.Legs ?? 0, Flinches?.LegsStay ?? 0)), Nods = Thuds?.Nods ?? new P3(), Slides = Math.Max(Thuds?.Slides ?? 0, Rolls.Slides), Stop = Thuds?.Stop ?? new Stop(), Soon = Comes, Stump = holds ? new Stump() : Stumps.For(Clips.Lasts), RightPress = Flinches?.Hand(true), LeftPress = Flinches?.Hand(false), Bows = Flinches?.Bows ?? 0
                 }, Clips.Pose);
                 var pose = new BodyPose(); pose.Copy(Motion.Pose);
                 Film.Add(new Snap
