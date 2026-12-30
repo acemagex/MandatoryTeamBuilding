@@ -343,18 +343,18 @@ namespace ShipCoop
             finally { Time.captureDeltaTime = 0; }
         }
 
-        // How deep the tool in the hand is in the trunk or the right leg, by the suit's map.
-        static (float Deep, string Where) InSuit(Avatar a, Dictionary<Tool, List<Vector3>> faces)
+        // How deep the tool in the hand is in each of these, by the suit's map. One number for all of them once said only that the trunk was the deepest, and not whether the leg was free.
+        static readonly (string Name, int Bone)[] sBeside = { ("trunk", Bones.Pelvis), ("thigh", Bones.RightHip), ("shin", Bones.RightKnee) };
+        static float[] InSuit(Avatar a, Dictionary<Tool, List<Vector3>> faces)
         {
-            var held = a.Held; var girth = sCoop.Kit.Girth; var motion = a.Body.Motion; if (held == null || girth == null) return (0, null);
+            var most = new float[sBeside.Length]; var held = a.Held; var girth = sCoop.Kit.Girth; var motion = a.Body.Motion; if (held == null || girth == null) return most;
             if (!faces.TryGetValue(a.Holding, out var all)) faces[a.Holding] = all = Faces(held);
-            float most = 0; string where = null;
             foreach (var p in all)
             {
                 var at = motion.Turned.Back * (BodyMeshes.P(held.transform.position + held.transform.rotation * p) - motion.Place);
-                foreach (var part in new[] { Bones.Pelvis, Bones.RightHip, Bones.RightKnee }) { var deep = girth.Depth(motion.Joints, part, at); if (deep > most) { most = deep; where = a.Holding + " in " + (part == Bones.Pelvis ? "the trunk" : part == Bones.RightHip ? "the thigh" : "the shin"); } }
+                for (var i = 0; i < most.Length; i++) most[i] = Mathf.Max(most[i], girth.Depth(motion.Joints, sBeside[i].Bone, at));
             }
-            return (most, where);
+            return most;
         }
 
         // Points on all faces of a tool, 3 cm apart at most: its corners alone would miss a leg between them. Seen from the tool, in metres.
@@ -390,10 +390,10 @@ namespace ShipCoop
             var faces = new Dictionary<Tool, List<Vector3>>(); var depths = new List<string>();
             foreach (var tool in new[] { Tool.Cutter, Tool.Charge, Tool.Grapple })
             {
-                float most = 0, when = 0; string where = null; Action<float> looks = gone => { Step(a, sStage, view, tool); var (deep, part) = InSuit(a, faces); if (deep > most) { most = deep; when = gone; where = part; } };
+                var most = new float[sBeside.Length]; var when = new string[sBeside.Length]; Action<float> looks = gone => { Step(a, sStage, view, tool); var deep = InSuit(a, faces); for (var i = 0; i < deep.Length; i++) if (deep[i] > most[i]) { most[i] = deep[i]; when[i] = a.Holding + " after " + gone.ToString("F2") + " s"; } };
                 Look(sStage + new Vector3(-2, -0.4f, -2.8f), sStage + new Vector3(0, -0.7f, 0)); yield return For(0.45f, looks); yield return Shot("clip-switch-" + tool);
                 Look(sStage + new Vector3(-0.3f, -0.8f, -2.4f), sStage + new Vector3(-0.2f, -0.8f, 0)); yield return Shot("clip-switch-" + tool + "-front"); yield return For(0.8f, gone => looks(gone + 0.45f)); yield return Shot("clip-switch-" + tool + "-up"); yield return For(1.6f, gone => looks(gone + 1.25f));
-                depths.Add("to " + tool + " " + (where == null ? "nowhere" : Cm(most) + ", " + where + ", after " + when.ToString("F2") + " s") + (faces.TryGetValue(tool, out var its) && its.Count > 0 ? "" : " (ITS SHAPE CAN'T BE READ)"));
+                depths.Add("to " + tool + " " + string.Join(", ", sBeside.Select((part, i) => part.Name + " " + (when[i] == null ? "not at all" : Cm(most[i]) + " (" + when[i] + ")"))) + (faces.TryGetValue(tool, out var its) && its.Count > 0 ? "" : " (ITS SHAPE CAN'T BE READ)"));
             }
             sSay("SWITCH, how deep a tool goes into the trunk or the right leg: " + string.Join("; ", depths) + ". RESULT only written down");
             // The thumb lets go within one frame, and the tool passes the leg: only a row of pictures shows that. Then back to the grapple.
