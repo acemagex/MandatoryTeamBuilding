@@ -114,7 +114,7 @@ public sealed class HiddenWatch
     void Watch()
     {
         var clock = Stopwatch.StartNew(); long last = 0; Point was; var used = LastInput(); var still = false; GetCursorPos(out was);
-        do
+        for (var end = false; ; end = over.WaitOne(100))
         {
             try
             {
@@ -133,7 +133,8 @@ public sealed class HiddenWatch
                 if (!there && looks % 10 == 0) { var own = OpenDesktop(HiddenDesk.Name, 0, false, 0x0041); if (own != IntPtr.Zero) { there = Shows(own).Contains(ours); CloseDesktop(own); } }   // read and list
             }
             catch (Exception e) { wrong = e.Message; }
-        } while (!over.WaitOne(100));
+            if (end) return;   // only after one more look: what happened since the one before counts too, such as a game that the player has just opened
+        }
     }
 
     // After the game has closed: what there was to see.
