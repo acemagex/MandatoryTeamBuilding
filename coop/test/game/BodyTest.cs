@@ -343,37 +343,6 @@ namespace ShipCoop
             finally { Time.captureDeltaTime = 0; }
         }
 
-        // How deep the tool in the hand is in the trunk or the right leg, by the suit's map.
-        static (float Deep, string Where) InSuit(Avatar a, Dictionary<Tool, List<Vector3>> faces)
-        {
-            var held = a.Held; var girth = sCoop.Kit.Girth; var motion = a.Body.Motion; if (held == null || girth == null) return (0, null);
-            if (!faces.TryGetValue(a.Holding, out var all)) faces[a.Holding] = all = Faces(held);
-            float most = 0; string where = null;
-            foreach (var p in all)
-            {
-                var at = motion.Turned.Back * (BodyMeshes.P(held.transform.position + held.transform.rotation * p) - motion.Place);
-                foreach (var part in new[] { Bones.Pelvis, Bones.RightHip, Bones.RightKnee }) { var deep = girth.Depth(motion.Joints, part, at); if (deep > most) { most = deep; where = a.Holding + " in " + (part == Bones.Pelvis ? "the trunk" : part == Bones.RightHip ? "the thigh" : "the shin"); } }
-            }
-            return (most, where);
-        }
-
-        // Points on all faces of a tool, 3 cm apart at most: its corners alone would miss a leg between them. Seen from the tool, in metres.
-        static List<Vector3> Faces(GameObject held)
-        {
-            var known = new HashSet<Vector3Int>(); var all = new List<Vector3>(); var back = Quaternion.Inverse(held.transform.rotation);
-            foreach (var filter in held.GetComponentsInChildren<MeshFilter>())
-            {
-                var mesh = filter.sharedMesh; if (mesh == null || !mesh.isReadable) continue;
-                var at = mesh.vertices.Select(v => back * (filter.transform.TransformPoint(v) - held.transform.position)).ToArray(); var corners = mesh.triangles;
-                for (var i = 0; i < corners.Length; i += 3)
-                {
-                    Vector3 p = at[corners[i]], q = at[corners[i + 1]] - p, r = at[corners[i + 2]] - p; var n = Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(q.magnitude, r.magnitude, (q - r).magnitude) / 0.03f), 1, 40);
-                    for (var j = 0; j <= n; j++) for (var k = 0; k <= n - j; k++) { var s = p + q * j / n + r * k / n; if (known.Add(Vector3Int.RoundToInt(s / 0.02f))) all.Add(s); }
-                }
-            }
-            return all;
-        }
-
         static IEnumerator Clips(Avatar a)
         {
             a.Hide(); yield return null; var clips = a.Body.Clips; var view = Quaternion.Euler(0, 180, 0); var seen = new List<string>();
@@ -386,16 +355,15 @@ namespace ShipCoop
             // The tool changes in the middle of the move for it: at frame 13 of 30 a second.
             yield return For(2, gone => Step(a, sStage, view, Tool.Cutter)); var before = a.Holding; var changed = -1f;
             yield return For(2, gone => { Step(a, sStage, view, Tool.Grapple); if (changed < 0 && a.Holding == Tool.Grapple) changed = gone; }); seen.Add(now("holding a grapple")); yield return Shot("clip-grapple");
-            // On its way each tool hangs beside the right leg: seen from two sides, and how deep it goes into the suit.
-            var faces = new Dictionary<Tool, List<Vector3>>(); var depths = new List<string>();
+            // On its way each tool hangs beside the right leg: seen from two sides, and how deep it goes into the suit. Long enough for the code to have the arm again at the end.
+            var room = new ToolRoom(sCoop.Kit.Girth);
             foreach (var tool in new[] { Tool.Cutter, Tool.Charge, Tool.Grapple })
             {
-                float most = 0, when = 0; string where = null; Action<float> looks = gone => { Step(a, sStage, view, tool); var (deep, part) = InSuit(a, faces); if (deep > most) { most = deep; when = gone; where = part; } };
+                Action<float> looks = gone => { Step(a, sStage, view, tool); room.Keep(a, view, tool, gone); }; room.Starts();
                 Look(sStage + new Vector3(-2, -0.4f, -2.8f), sStage + new Vector3(0, -0.7f, 0)); yield return For(0.45f, looks); yield return Shot("clip-switch-" + tool);
-                Look(sStage + new Vector3(-0.3f, -0.8f, -2.4f), sStage + new Vector3(-0.2f, -0.8f, 0)); yield return Shot("clip-switch-" + tool + "-front"); yield return For(0.8f, gone => looks(gone + 0.45f)); yield return Shot("clip-switch-" + tool + "-up"); yield return For(1.6f, gone => looks(gone + 1.25f));
-                depths.Add("to " + tool + " " + (where == null ? "nowhere" : Cm(most) + ", " + where + ", after " + when.ToString("F2") + " s") + (faces.TryGetValue(tool, out var its) && its.Count > 0 ? "" : " (ITS SHAPE CAN'T BE READ)"));
+                Look(sStage + new Vector3(-0.3f, -0.8f, -2.4f), sStage + new Vector3(-0.2f, -0.8f, 0)); yield return Shot("clip-switch-" + tool + "-front"); yield return For(0.8f, gone => looks(gone + 0.45f)); yield return Shot("clip-switch-" + tool + "-up"); yield return For(2.2f, gone => looks(gone + 1.25f));
             }
-            sSay("SWITCH, how deep a tool goes into the trunk or the right leg: " + string.Join("; ", depths) + ". RESULT only written down");
+            yield return room.Say(sFolder, sSay);
             // The thumb lets go within one frame, and the tool passes the leg: only a row of pictures shows that. Then back to the grapple.
             yield return Film("switch-film", 0.3f, 0.6f, 2, () => Step(a, sStage, view, Tool.Cutter), ("right", new Vector3(-2.2f, -0.6f, 0)), ("behind", new Vector3(0, -0.6f, 2.2f))); yield return For(2.5f, gone => Step(a, sStage, view, Tool.Grapple));
             // In use, it has to be the right one at once.
