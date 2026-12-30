@@ -20,7 +20,12 @@ namespace ShipCoop
 
         static Steps sSteps; static bool sReady;
         static readonly Mesh[] sShapes = new Mesh[(int)What.Rim + VisorGlass.Rims];
-        static Material sPale, sDark, sMisty; static MaterialPropertyBlock sPaint;
+        static Material sPale, sDark, sMisty, sCrease;
+        // Black metal mirrors nothing, so it looks like a hole
+        public static Material Hole { get { if (sDark == null) { sDark = BodyCuts.Plain("the dark in a helmet", Color.black, 0); if (sDark.HasProperty("_Metallic")) sDark.SetFloat("_Metallic", 1); } return sDark; } }
+        // Where glass has folded it is white, but less so than along the cracks of one that still stands
+        public static Material Crease => sCrease != null ? sCrease : (sCrease = BodyCuts.Plain("creases", new Color(0.5f, 0.5f, 0.48f), 0.3f));
+        static MaterialPropertyBlock sPaint;
         static readonly int Emissive = Shader.PropertyToID("_EmissiveColor"), Exposed = Shader.PropertyToID("_EmissiveExposureWeight"), Tinted = Shader.PropertyToID("_AlbedoAffectEmissive");
 
         // In every frame until it is done. A suit without a visor that we know, or an error, leaves all of them whole.
@@ -38,7 +43,6 @@ namespace ShipCoop
             yield return BodyMeshes.Aside("the visor", () => glass = VisorGlass.Of(shape, body));
             if (glass == null) { Coop.Instance.Log.LogWarning("No cracks on visors: this suit's helmet has none that we know"); yield break; }
             sPale = BodyCuts.Plain("cracks", new Color(0.85f, 0.88f, 0.9f), 0.6f); sMisty = BodyCuts.Plain("mist", new Color(0.62f, 0.65f, 0.67f), 0.1f);
-            sDark = BodyCuts.Plain("the dark in a helmet", Color.black, 0); if (sDark.HasProperty("_Metallic")) sDark.SetFloat("_Metallic", 1);   // black metal mirrors nothing, so it looks like a hole
             sPaint = new MaterialPropertyBlock();
             var made = new Mesh[sShapes.Length];
             made[(int)What.Cracked] = Make(glass.Cracked); made[(int)What.Shattered] = Make(glass.Shattered); yield return null;
@@ -93,7 +97,7 @@ namespace ShipCoop
             {
                 if (!on || sShapes[i] == null) return;
                 var o = new GameObject(what.ToString()); o.transform.SetParent(mHolder.transform, false); o.AddComponent<MeshFilter>().sharedMesh = sShapes[i];
-                mShown[i] = shown = o.AddComponent<MeshRenderer>(); shown.sharedMaterial = what == What.Open || what >= What.Rim ? sDark : what >= What.Mist ? sMisty : sPale; shown.shadowCastingMode = ShadowCastingMode.Off;
+                mShown[i] = shown = o.AddComponent<MeshRenderer>(); shown.sharedMaterial = what == What.Open || what >= What.Rim ? Hole : what >= What.Mist ? sMisty : sPale; shown.shadowCastingMode = ShadowCastingMode.Off;
             }
             if (shown.enabled != on) shown.enabled = on;
         }

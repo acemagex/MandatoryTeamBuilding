@@ -1,36 +1,439 @@
-// What is hard on a suit after two big flat things have met on it. Each of the two is a face that is far larger than the suit, so everything hard that stands out on that side ends in one common level. The front
-// of a box keeps its size and goes in as a whole, a bit crooked. So its side walls are too long now, and fold outwards along a crease. The front breaks into a few slabs that reach from edge to edge and lie as
-// steps. There is no middle to any of it. The cloth and the body keep their size (the owner, 2026-12-28 to 30).
-// No Unity, any thread.
+// The plates of a suit pressed into one level (Crush.cs). The front of a box keeps its size and goes in as a whole. So its side walls are too long now, and fold outwards along creases, and its outline gets dents.
+// The front breaks into a few slabs that reach from edge to edge, fold, and lie as steps. There is no middle to any of it.
+// Only the triangles of the plates are worked on, sorted by the loose piece that they belong to: the rest of a suit is five times as many.
 using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace ShipCoop
 {
-    // Where one of the two faces has stopped: a place on it, the way it faces the body from, and how far it went into what stood out furthest.
-    public struct Stopped { public P3 On, Out; public float In; public string First; }
-
     public static partial class Crush
     {
-        // out_: from the body to one of the two things; the other one comes from the opposite side. might: 0 to 1.
-        public static Wounded Between(BodyShape suit, P3 out_, float might, int seed, List<Stopped> stopped = null, bool both = true)
-        {
-            var work = new Work(suit); var pane = VisorGlass.Pane(suit); var did = false; var dice = new Random(seed);
-            foreach (var side in both ? new[] { out_.Unit, out_.Unit * -1 } : new[] { out_.Unit }) if (work.Press(side, might, dice, pane, out var at)) { did = true; stopped?.Add(at); }
-            return did ? work.Done() : null;
-        }
-
-        static float Mix(float low, float high, float t) => low + (high - low) * t;
-        static float Soft01(float t) { t = Math.Max(0, Math.Min(1, t)); return t * t * (3 - 2 * t); }
-
         sealed partial class Work
         {
+            const float Small = 0.13f;       // metres from corner to corner: a buckle or a bolt doesn't break, and gets no creases
+            const float Rigid = 0.23f;       // the same on a helmet, for its lamp and what holds that
+            const float Fine = 0.026f;       // how long an edge may be where something folds
+            const float Edge = 0.006f, Over = 0.0008f;   // how thick a plate is where it broke, and how far its bare strip lies over the paint, or the two would flicker
+
+            // ---- The suit while it is worked on
+
+            readonly BodyShape mSuit; int mPieces, mCount; readonly bool[] mChanged; readonly List<int>[] mTri;   // for each part that isn't a box: its triangles
+            P3[] mAt, mOut; float[] mSide, mUv, mWeight; int[] mBone, mUnder, mPiece; byte[] mCut; byte mKind = 1;   // mCut: on the line of a break. 2: of a fine crack in glass
+            readonly List<int> mTorn = new List<int>(), mEdge = new List<int>(), mPale = new List<int>(), mHollow = new List<int>();   // the dark behind plates, bare edges, creases in glass, and the dark in a helmet
+            readonly Dictionary<SuitPart, Box> mBoxes = new Dictionary<SuitPart, Box>();
+
+            // A loose piece of something hard, or what it broke into.
+            sealed class Bit { public int Part, Is; public List<int> Tri = new List<int>(); public float Size; public Slab Slab; public bool Shell, Pane; }
+
+            // Things that go in together: the chest plate, the pack, the helmet.
+            sealed class Box
+            {
+                public SuitPart Kind; public readonly List<Bit> Bits = new List<Bit>(); public readonly List<Slab> Slabs = new List<Slab>();
+                public float Low, High, A0, A1, B0, B1; public Field Out, Front, Soft; public float Thick => High - Low; public bool Folds => Kind != SuitPart.Helmet;
+                public float Deepest(float a, float b) { var most = 0f; foreach (var one in Slabs) if (one.Near(a, b)) most = Math.Max(most, one.Down(a, b)); return most; }
+            }
+
+            // A break, as seen along the way it is pressed. How far away it is, on either side.
+            sealed class Line { public float A, B, X, Y; public Ragged Off; public float At(float a, float b) => (a - A) * X + (b - B) * Y + Off.At((b - B) * X - (a - A) * Y); }
+
+            // A part of a front that stays in one piece: how much deeper it lies, how it is tipped and shoved, how far the wall below it folds out, and at which height.
+            sealed class Slab
+            {
+                public float A0, A1, B0, B1, Step, Least, Flat, TipA, TipB, ShoveA, ShoveB, A, B, Folds = 1; public float[] Creases = { 0.5f }; public List<Line> Lines = new List<Line>();   // the breaks around it
+                public readonly List<(float A, float B, float At, float Slope)> Bends = new List<(float, float, float, float)>();   // straight ridges from edge to edge: which way is across one, where it is, and how steep both its sides go down
+                public float Bend(int which, float a, float b) { var its = Bends[which]; return (a - A) * its.A + (b - B) * its.B - its.At; }
+                public bool Near(float a, float b) => a > A0 - 0.03f && a < A1 + 0.03f && b > B0 - 0.03f && b < B1 + 0.03f;
+                public float Down(float a, float b) { var down = Step + Math.Max(0, Free(a, b) - Flat); foreach (var line in Lines) down = Math.Min(down, 0.015f + 0.6f * Math.Abs(line.At(a, b))); return down; }   // what would stand out over the face is pressed off, and nothing gapes at a break
+                public float Free(float a, float b) { var down = -Least + TipA * (a - A) + TipB * (b - B); for (var i = 0; i < Bends.Count; i++) down += Bends[i].Slope * Math.Abs(Bend(i, a, b)); return down; }
+                // How far out a wall is at this height of it, 0 to 1: in and out along the creases
+                public float Out(float t)
+                {
+                    float from = 0, was = 0; for (var i = 0; i <= Creases.Length; i++) { float to = i < Creases.Length ? Creases[i] : 1, now = i < Creases.Length ? i == 0 ? 1 : i == 1 ? 0.3f : 0.6f : 0; if (t <= to) return was + (now - was) * (t - from) / (to - from); from = to; was = now; } return 0;
+                }
+            }
+            static readonly Slab sStill = new Slab();
+
+            public Work(BodyShape suit)
+            {
+                mSuit = suit; mPieces = suit.Pieces; mCount = suit.At.Length; var room = mCount + mCount / 2 + 1000; mChanged = new bool[suit.Parts.Length]; mTri = new List<int>[suit.Parts.Length];
+                T[] Of<T>(T[] from, int each) { var all = new T[room * each]; Array.Copy(from, all, mCount * each); return all; }
+                mAt = Of(suit.At, 1); mOut = Of(suit.Out, 1); mSide = Of(suit.Side, 4); mUv = Of(suit.Uv, 2); mWeight = Of(suit.Skin.Weight, 4); mBone = Of(suit.Skin.Bone, 4); mUnder = Of(suit.Under, 1); mPiece = Of(suit.Piece, 1); mCut = new byte[room];
+                mMark = new int[room]; mValue = new float[room]; mKnown = new int[room]; mA = new float[room]; mB = new float[room]; mZ = new float[room]; mFront = new float[room]; mRest = new float[room]; mTo = new P3[room]; mMoved = new int[room]; mFirst = new int[room]; mFirstAt = new int[room];
+                var pane = VisorGlass.Pane(suit);
+                for (var p = 0; p < suit.Parts.Length; p++)
+                {
+                    var part = suit.Parts[p]; var kind = part.Kind; if (kind != SuitPart.Plate && kind != SuitPart.Pack && kind != SuitPart.Helmet) { mTri[p] = new List<int>(new ArraySegment<int>(suit.Tri, part.First, part.Count)); continue; }
+                    if (!mBoxes.TryGetValue(kind, out var box)) mBoxes[kind] = box = new Box { Kind = kind }; var bits = new Dictionary<int, Bit>(); Bit last = null;
+                    for (var t = part.First; t < part.First + part.Count; t += 3)
+                    {
+                        var its = suit.Piece[suit.Tri[t]]; if (last == null || last.Is != its) { if (!bits.TryGetValue(its, out last)) { bits[its] = last = new Bit { Part = p, Is = its, Pane = its == pane }; box.Bits.Add(last); } }
+                        last.Tri.Add(suit.Tri[t]); last.Tri.Add(suit.Tri[t + 1]); last.Tri.Add(suit.Tri[t + 2]);
+                    }
+                    foreach (var bit in bits.Values) { var size = Across(bit, out _); bit.Size = size.Length; }
+                }
+            }
+
+            P3 Across(Bit bit, out P3 middle) { P3 least = new P3(9, 9, 9), most = new P3(-9, -9, -9); foreach (var i in bit.Tri) { var p = mAt[i]; if (p.X < least.X) least.X = p.X; if (p.Y < least.Y) least.Y = p.Y; if (p.Z < least.Z) least.Z = p.Z; if (p.X > most.X) most.X = p.X; if (p.Y > most.Y) most.Y = p.Y; if (p.Z > most.Z) most.Z = p.Z; } middle = (least + most) * 0.5f; return bit.Tri.Count == 0 ? new P3() : most - least; }
+
+            // Each point of these triangles once
+            int[] mMark; int mStamp;
+            List<int> Points(List<int> tri) { mStamp++; var all = new List<int>(tri.Count / 3); foreach (var i in tri) if (mMark[i] != mStamp) { mMark[i] = mStamp; all.Add(i); } return all; }
+
+            // ---- What is known about a point while one face presses
+
+            int mPress; int[] mKnown; float[] mA, mB, mZ, mFront, mRest, mValue; P3 mU, mV, mOutward; float mLevel, mShift, mGives;
+            P3[] mTo; int[] mMoved;   // where it goes
+
+            float Rests(Box box, Slab its, float a, float b) => mLevel - its.Down(a, b) - (box.Folds ? mGives * (box.Kind == SuitPart.Plate ? 1.6f : 1) * Soft01((0.97f - box.Soft.At(a, b)) / 0.3f) * Buckles(a, b) : 0);
+            float Buckles(float a, float b) => 0.5f + 0.5f * Jags(a + b * 0.83f, 0.17f, mShift);
+            void Know(Box box, Slab its, int i)
+            {
+                if (mKnown[i] == mPress) return; mKnown[i] = mPress; var p = mAt[i]; float a = P3.Dot(p, mU), b = P3.Dot(p, mV); mA[i] = a; mB[i] = b; mZ[i] = P3.Dot(p, mOutward); mFront[i] = box.Front.At(a, b); mRest[i] = Rests(box, its, a, b);
+            }
+
+            // level: how far out the face lies, along outward. head: it is the helmet that it met, and otherwise the plates of the trunk
+            public bool Press(bool head, P3 outward, float level, float might, Random dice)
+            {
+                mPress++; mOutward = outward; mLevel = level; mV = (Math.Abs(outward.Y) > 0.8f ? P3.Ahead : P3.Up).Across(outward).Unit; mU = P3.Cross(outward, mV); mShift = Any(dice, 0, 1); mGives = Mix(0.012f, 0.034f, might);
+                var boxes = new List<Box>(); foreach (var kind in head ? new[] { SuitPart.Helmet } : new[] { SuitPart.Plate, SuitPart.Pack }) if (mBoxes.TryGetValue(kind, out var box) && Measure(box) && box.High > level + (head ? -Near - 0.005f : 0.002f)) boxes.Add(box); if (boxes.Count == 0) return false; if (head) mLevel = Math.Min(level, boxes[0].High - 0.004f);
+                foreach (var box in boxes)
+                {
+                    box.Out = new Field(box.A0, box.B0, box.A1, box.B1); var least = box.Low + 0.2f * box.Thick; foreach (var bit in box.Bits) if (bit.Size >= Large) for (var t = 0; t < bit.Tri.Count; t += 3) { P3 one = Seen(bit.Tri[t]), two = Seen(bit.Tri[t + 1]), three = Seen(bit.Tri[t + 2]); if (one.Z > least || two.Z > least || three.Z > least) box.Out.Lay(one, two, three); }
+                    box.Front = box.Out.Wider(box.Folds ? 0.036f : 0.006f); if (!box.Folds) box.Front = box.Front.Even(0.012f); box.Soft = box.Out.Soft(0.045f);
+                }
+                var broke = new List<(Box Box, Bit Bit)>(); var lines = new List<(Box Box, Line Line)>(); Pane pane = null;
+                foreach (var box in boxes) { Breaks(box, might, dice, broke, lines); if (head) pane = Pane.Of(this, box, might, dice); }
+
+                foreach (var box in boxes)
+                {
+                    mChanged[box.Bits[0].Part] = true; foreach (var bit in box.Bits)
+                    {
+                        mChanged[bit.Part] = true; if (Stands(box, bit)) continue; var its = bit.Slab; bool Moves(int i) { Know(box, its, i); return mFront[i] > mRest[i] && mZ[i] > box.Low; }
+                        bit.Tri = Finer(bit.Tri, (a, b) => (mAt[a] - mAt[b]).Length > (bit.Pane ? Pane.Fine : Fine) && (bit.Pane || Moves(a) || Moves(b))); if (bit.Size < Small) continue;
+                        if (!box.Folds) { Crease(bit, i => { Know(box, its, i); return mZ[i] - mLevel; }); continue; }
+                        foreach (var crease in its.Creases) Crease(bit, i => { Know(box, its, i); return mFront[i] <= mRest[i] ? -1 : (mZ[i] - box.Low) / (mFront[i] - box.Low) - crease; });
+                        for (var n = 0; n < its.Bends.Count; n++) { var which = n; Crease(bit, i => { Know(box, its, i); return its.Bend(which, mA[i], mB[i]); }); }
+                        if (bit.Shell) Crease(bit, i => { Know(box, its, i); return its.Free(mA[i], mB[i]) - its.Flat; });
+                    }
+                }
+                foreach (var (box, line) in lines) Behind(box, line);
+                if (!head) { Covered(boxes); Hangs(boxes); }
+                foreach (var box in boxes) { foreach (var bit in box.Bits) if (!Stands(box, bit) && (pane == null || !bit.Pane)) Goes(box, bit); foreach (var some in Together(box)) Stand(box, some); }
+                pane?.Goes(); var open = new List<(List<int> Tri, int At)>(); foreach (var (_, bit) in broke) Open(bit, open); var glass = new List<(List<int> Tri, int At)>(); if (pane != null) foreach (var bit in pane.Bits) Open(bit, glass); var thin = glass.Where(e => mCut[e.Tri[e.At]] == 2 || mCut[e.Tri[e.At % 3 == 2 ? e.At - 2 : e.At + 1]] == 2).ToList(); glass = glass.Except(thin).ToList();
+                var all = new List<List<int>>(); foreach (var box in boxes) foreach (var bit in box.Bits) all.Add(bit.Tri); for (var p = 0; p < mTri.Length; p++) if (mTri[p] != null && mChanged[p]) all.Add(mTri[p]); Move(all);
+                Sides(open, mEdge, 0.0015f, 0.0013f); Sides(glass, mPale, 0.0014f, 0.0009f); Sides(thin, mPale, 0.0008f, 0.0003f); foreach (var (_, bit) in broke) Bare(bit.Is); return true;
+            }
+
+            P3 Seen(int i) { var p = mAt[i]; return new P3(P3.Dot(p, mU), P3.Dot(p, mV), P3.Dot(p, mOutward)); }
+
+            bool Measure(Box box)
+            {
+                box.Slabs.Clear(); box.Low = box.A0 = box.B0 = 9; box.High = box.A1 = box.B1 = -9;
+                foreach (var bit in box.Bits) if (bit.Size >= Large) foreach (var i in bit.Tri) { var s = Seen(i); if (s.Z < box.Low) box.Low = s.Z; if (s.Z > box.High) box.High = s.Z; if (s.X < box.A0) box.A0 = s.X; if (s.X > box.A1) box.A1 = s.X; if (s.Y < box.B0) box.B0 = s.Y; if (s.Y > box.B1) box.B1 = s.Y; }
+                if (box.Kind == SuitPart.Plate) box.Low = Math.Max(box.Low, box.High - Plate); return box.High > box.Low;
+            }
+
+            // Lines from edge to edge, and each further one only through one of the slabs, so that no three meet at a place that looks like a middle. Then how each slab lies.
+            void Breaks(Box box, float might, Random dice, List<(Box, Bit)> broke, List<(Box, Line)> lines)
+            {
+                var whole = new Slab { A = (box.A0 + box.A1) / 2, B = (box.B0 + box.B1) / 2 }; box.Slabs.Add(whole); foreach (var bit in box.Bits) { bit.Slab = bit.Pane ? sStill : whole; if (bit.Size < Large) continue; Range(new[] { bit }, out var a0, out var a1, out var b0, out var b1); bit.Shell = a1 - a0 > 0.2f && b1 - b0 > 0.2f && !bit.Pane; }
+                if (!box.Folds && box.High - mLevel < 0.045f) return;   // a helmet that is only just met keeps its shell whole
+                var many = 1 + (int)(box.Kind == SuitPart.Plate ? might * 1.2f : might * 1.6f + 0.5f);
+                for (var n = 0; n < many; n++)
+                {
+                    Slab from = null; var largest = 0f; foreach (var s in box.Slabs) { Range(box.Bits.Where(b => b.Slab == s), out var c0, out var c1, out var d0, out var d1); if ((c1 - c0) * (d1 - d0) > largest) { largest = (c1 - c0) * (d1 - d0); from = s; } } if (from == null) break;
+                    Range(box.Bits.Where(b => b.Slab == from), out var a0, out var a1, out var b0, out var b1); var flat = (b1 - b0) * (n == 0 ? 1.15f : 1) >= a1 - a0;   // across its longer side
+                    float A = Mix(a0, a1, Any(dice, 0.36f, 0.64f)), B = Mix(b0, b1, Any(dice, 0.34f, 0.66f)), slant = Any(dice, 8, 24) * (dice.Next(2) * 2 - 1) / Q4.Degrees; var line = new Line { A = A, B = B, X = flat ? (float)Math.Sin(slant) : (float)Math.Cos(slant), Y = flat ? (float)Math.Cos(slant) : (float)Math.Sin(slant), Off = new Ragged(dice) };
+                    var fresh = new Slab(); var did = false; foreach (var bit in box.Bits.Where(b => b.Slab == from).ToArray())
+                    {
+                        if (bit.Size > Small) { var its = Split(bit, i => { var s = Seen(i); return line.At(s.X, s.Y); }, 0.02f); if (its == null) continue; did = true; its.Slab = fresh; box.Bits.Add(its); if (!broke.Contains((box, bit))) broke.Add((box, bit)); broke.Add((box, its)); continue; }
+                        Across(bit, out var middle); if (line.At(P3.Dot(middle, mU), P3.Dot(middle, mV)) > 0) bit.Slab = fresh;
+                    }
+                    // What the line goes past is on one side of it as a whole
+                    foreach (var bit in box.Bits) if (bit.Slab == from && bit.Size > Small && !broke.Contains((box, bit))) { Across(bit, out var middle); if (line.At(P3.Dot(middle, mU), P3.Dot(middle, mV)) > 0) bit.Slab = fresh; }
+                    if (did) { from.Lines.Add(line); fresh.Lines = from.Lines.ToList(); box.Slabs.Add(fresh); lines.Add((box, line)); }
+                }
+                // How each lies now: the one is a step deeper than its neighbour, and shoved a little under or over it
+                var steps = Enumerable.Range(0, box.Slabs.Count).Select(i => i == 0 ? 0 : Any(dice, 0.002f, Mix(0.004f, 0.009f, might))).OrderBy(_ => dice.Next()).ToArray(); var tips = Mix(3, 6, might) / Q4.Degrees * (box.Folds ? 1 : 0.5f); var tall = box.Thick > 0.16f;
+                for (var n = 0; n < box.Slabs.Count; n++)
+                {
+                    var s = box.Slabs[n]; Range(box.Bits.Where(b => b.Slab == s), out s.A0, out s.A1, out s.B0, out s.B1); s.A = (s.A0 + s.A1) / 2; s.B = (s.B0 + s.B1) / 2; var turned = Any(dice, 0, 6.283f); var much = tips * Any(dice, 0.6f, 1); s.TipA = much * (float)Math.Cos(turned); s.TipB = much * (float)Math.Sin(turned); turned = Any(dice, 0, 3.14f);
+                    for (var j = 0; j < (box.Folds ? 3 : 1); j++)
+                    {
+                        var across = turned + j * Any(dice, 0.8f, 1.3f); float x = (float)Math.Cos(across), y = (float)Math.Sin(across), room = ((s.A1 - s.A0) * Math.Abs(x) + (s.B1 - s.B0) * Math.Abs(y)) / 2;
+                        s.Bends.Add((x, y, room * Any(dice, -0.5f, 0.5f), (float)Math.Tan(Mix(9, 19, might) * (box.Kind == SuitPart.Plate ? Mix(1.9f, 1.3f, might) : 1) * Any(dice, 0.7f, 1.1f) / Q4.Degrees) * (j == 1 ? -0.9f : 1)));
+                    }
+                    float least = 9, most = -9; for (var j = 0; j <= 8; j++) for (var k = 0; k <= 8; k++) { var free = s.Free(Mix(s.A0, s.A1, j / 8f), Mix(s.B0, s.B1, k / 8f)); least = Math.Min(least, free); most = Math.Max(most, free); } s.Least = least; s.Flat = (most - least) * 0.3f; s.Step = steps[n];
+                    float toA = whole.A - s.A, toB = whole.B - s.B, far = Math.Max(0.02f, (float)Math.Sqrt(toA * toA + toB * toB)); var shove = Mix(0.006f, 0.014f, might) * Any(dice, 0.7f, 1.2f); s.ShoveA = toA / far * shove; s.ShoveB = toB / far * shove; s.Folds = Any(dice, 0.65f, 1.15f);
+                    s.Creases = tall ? new[] { Any(dice, 0.3f, 0.42f), Any(dice, 0.55f, 0.64f), Any(dice, 0.74f, 0.84f) } : new[] { Any(dice, 0.42f, 0.66f) };
+                }
+            }
+            void Range(IEnumerable<Bit> bits, out float a0, out float a1, out float b0, out float b1) { a0 = b0 = 9; a1 = b1 = -9; foreach (var bit in bits) foreach (var i in bit.Tri) { var p = mAt[i]; float a = P3.Dot(p, mU), b = P3.Dot(p, mV); if (a < a0) a0 = a; if (a > a1) a1 = a; if (b < b0) b0 = b; if (b > b1) b1 = b; } }
+
+            // Too small to be pressed flat: it goes in as it is, until it stands out no more.
+            static bool Stands(Box box, Bit bit) => bit.Size < (box.Folds ? Small : Rigid) && !bit.Pane;
+
+            // Where a place goes, given by what one sees along the way it is pressed.
+            P3 Goes(P3 s, float front, float to, Box box, Slab its, float under)
+            {
+                float a = s.X, b = s.Y; front = Math.Max(front, s.Z); var low = box.Folds ? box.Low : to - 0.05f; if (s.Z <= low) return new P3(a, b, s.Z);
+                if (front <= to + 0.001f) { var on = Soft01((s.Z - low) / Math.Max(0.01f, front - low) * 1.4f - 0.2f); return new P3(a + its.ShoveA * on, b + its.ShoveB * on, s.Z); }
+                var high = front - low; var k = Math.Max(0.05f, (to - low) / high); var t = (s.Z - low) / high; var z = low + Math.Min(t, 1) * high * k; var lie = box.Folds ? Soft01(t * 1.4f - 0.2f) : Soft01((s.Z - low) / 0.045f);
+                var edge = box.Folds ? Soft01((0.97f - box.Soft.At(a, b)) / 0.22f) : 0;
+                if (edge > 0)
+                {
+                    // The wall is longer than there is room for it now, so it folds out
+                    float half = high / (box.Thick > 0.16f ? 3 : 2), folds = (0.35f + 1.1f * Buckles(a, b)) * Math.Min(0.06f, 0.95f * half * (float)Math.Sqrt(Math.Max(0, 1 - k * k))) * its.Folds * its.Out(t);
+                    const float Near = 0.012f; float x = box.Soft.At(a - Near, b) - box.Soft.At(a + Near, b), y = box.Soft.At(a, b - Near) - box.Soft.At(a, b + Near), g = (float)Math.Sqrt(x * x + y * y); if (g > 1e-4f) { a += x / g * folds * edge; b += y / g * folds * edge; }
+                }
+                return new P3(a + its.ShoveA * lie, b + its.ShoveB * lie, z - under);
+            }
+            P3 Back(P3 s) => mU * s.X + mV * s.Y + mOutward * s.Z;
+            void To(int i, P3 place) { mTo[i] = place; mMoved[i] = mPress; }
+
+            void Goes(Box box, Bit bit)
+            {
+                foreach (var i in Points(bit.Tri)) { Know(box, bit.Slab, i); To(i, Back(Goes(new P3(mA[i], mB[i], mZ[i]), mFront[i], mRest[i], box, bit.Slab, 0))); }
+            }
+
+            // What is too small for that, by what belongs together: the lamp of a helmet is ten pieces that touch each other, and each on its own would come through the next one.
+            List<List<Bit>> Together(Box box)
+            {
+                var all = new List<List<Bit>>(); var room = new List<(P3 Middle, P3 Half)>();
+                foreach (var bit in box.Bits)
+                {
+                    if (!Stands(box, bit) || bit.Tri.Count == 0) continue; var half = Across(bit, out var middle) * 0.5f; var mine = new List<Bit> { bit }; if (!box.Folds) for (var n = all.Count - 1; n >= 0; n--)
+                    {
+                        P3 off = middle - room[n].Middle, both = half + room[n].Half; if (Math.Abs(off.X) > both.X || Math.Abs(off.Y) > both.Y || Math.Abs(off.Z) > both.Z) continue;
+                        P3 a = middle - half, b = middle + half, c = room[n].Middle - room[n].Half, d = room[n].Middle + room[n].Half; a = new P3(Math.Min(a.X, c.X), Math.Min(a.Y, c.Y), Math.Min(a.Z, c.Z)); b = new P3(Math.Max(b.X, d.X), Math.Max(b.Y, d.Y), Math.Max(b.Z, d.Z)); if ((b - a).Length > 0.3f) continue; middle = (a + b) * 0.5f; half = (b - a) * 0.5f; mine.AddRange(all[n]); all.RemoveAt(n); room.RemoveAt(n);
+                    }
+                    all.Add(mine); room.Add((middle, half));
+                }
+                return all;
+            }
+            void Stand(Box box, List<Bit> some)
+            {
+                P3 least = new P3(9, 9, 9), most = new P3(-9, -9, -9); foreach (var one in some) { var half = Across(one, out var its) * 0.5f; P3 a = its - half, b = its + half; least = new P3(Math.Min(least.X, a.X), Math.Min(least.Y, a.Y), Math.Min(least.Z, a.Z)); most = new P3(Math.Max(most.X, b.X), Math.Max(most.Y, b.Y), Math.Max(most.Z, b.Z)); }
+                var middle = (least + most) * 0.5f; var bit = some[0]; var all = Points(some.SelectMany(one => one.Tri).ToList()); var s = new P3(P3.Dot(middle, mU), P3.Dot(middle, mV), P3.Dot(middle, mOutward)); var by = Goes(s, box.Front.At(s.X, s.Y), Rests(box, bit.Slab, s.X, s.Y), box, bit.Slab, 0) - s; var top = float.MinValue; foreach (var i in all) top = Math.Max(top, P3.Dot(mAt[i], mOutward));
+                if (top + by.Z > mLevel) by.Z = mLevel - top; if (by.Length < 1e-5f) return; var move = Back(by); foreach (var i in all) To(i, mAt[i] + move);
+            }
+
+            // What one sees between the slabs: the same front, a little deeper and dark
+            void Behind(Box box, Line line)
+            {
+                var under = new Dictionary<int, int>(); foreach (var bit in box.Bits) if (bit.Shell) for (var t = 0; t < bit.Tri.Count; t += 3)
+                {
+                    var close = false; for (var k = 0; k < 3; k++) { var i = bit.Tri[t + k]; Know(box, bit.Slab, i); close |= Math.Abs(line.At(mA[i], mB[i])) < 0.03f; } for (var k = 0; k < 3 && close; k++) { var i = bit.Tri[t + k]; close = mZ[i] > mFront[i] - 0.03f && P3.Dot(mOut[i], mOutward) > 0.4f; } if (!close) continue;
+                    for (var k = 0; k < 3; k++) { var i = bit.Tri[t + k]; if (!under.TryGetValue(i, out var n)) { under[i] = n = Copy(i, mPieces); mAt[n] = Back(Goes(new P3(mA[i], mB[i], mZ[i]), mFront[i], mLevel, box, sStill, 0.012f + mGives + box.Deepest(mA[i], mB[i]))) - mOut[i].Across(mOutward) * 0.012f; mUnder[n] = -1; } mTorn.Add(n); }
+                }
+                mPieces++;
+            }
+
+            // The cloth right under a plate goes along, or it would come through
+            float Below(Box box, float a, float b) => mLevel - Math.Max(0.055f, box.Deepest(a, b) + mGives * 1.6f + 0.015f);
+            void Covered(List<Box> boxes)
+            {
+                for (var p = 0; p < mTri.Length; p++)
+                {
+                    if (mTri[p] == null || (mSuit.Parts[p].Kind != SuitPart.Cloth && mSuit.Parts[p].Kind != SuitPart.Gloves)) continue;
+                    foreach (var i in Points(mTri[p])) foreach (var box in boxes)
+                    {
+                        var s = Seen(i); if (s.X < box.A0 - 0.06f || s.X > box.A1 + 0.06f || s.Y < box.B0 - 0.06f || s.Y > box.B1 + 0.06f || s.Z < mLevel - 0.2f) continue; var front = box.Out.At(s.X, s.Y); if (front <= Field.None || s.Z > front + 0.004f) continue; var to = Below(box, s.X, s.Y); if (front <= to || s.Z <= to) continue;
+                        To(i, mAt[i] + mOutward * (to - s.Z)); mChanged[p] = true; break;
+                    }
+                }
+            }
+
+            // What only lies on the trunk goes in where the plate under it does: straps bend, and a buckle goes as it is
+            void Hangs(List<Box> boxes)
+            {
+                P3 On(P3 was)
+                {
+                    float a = P3.Dot(was, mU), b = P3.Dot(was, mV), z = P3.Dot(was, mOutward), from = z;
+                    foreach (var box in boxes) { if (z > box.Low && box.Out.At(a, b) > z + 0.002f && box.Front.At(a, b) > mLevel) { var below = Below(box, a, b); if (z > below) return was + mOutward * (below - from); } }   // it lies behind the plate
+                    var by = 0f; foreach (var box in boxes) if (from > box.Low) { var front = box.Front.At(a, b); if (front > mLevel) by = Math.Max(by, Soft01(box.Soft.At(a, b) * 1.6f - 0.3f) * Soft01((0.24f - front + from) / 0.1f) * Math.Min(front - mLevel + 0.01f, (from - box.Low) * 0.7f)); }   // far behind the front nothing pushes it
+                    z -= by; foreach (var box in boxes) if (z > mLevel && box.Front.At(a, b) > mLevel) z = Mix(z, mLevel + Math.Min(0.012f, (z - mLevel) * 0.25f), Soft01(box.Soft.At(a, b) * 3)); return was + mOutward * (z - from);
+                }
+                for (var p = 0; p < mTri.Length; p++)
+                {
+                    if (mTri[p] == null || mSuit.Parts[p].Kind != SuitPart.Pads) continue; var pieces = new Dictionary<int, (P3 Least, P3 Most)>(); var all = Points(mTri[p]).Where(i => Bones.Limb(mBone[i * 4]) == 0).ToList();
+                    foreach (var i in all) { var at = mAt[i]; pieces[mPiece[i]] = pieces.TryGetValue(mPiece[i], out var its) ? (new P3(Math.Min(its.Least.X, at.X), Math.Min(its.Least.Y, at.Y), Math.Min(its.Least.Z, at.Z)), new P3(Math.Max(its.Most.X, at.X), Math.Max(its.Most.Y, at.Y), Math.Max(its.Most.Z, at.Z))) : (at, at); }
+                    var by = new Dictionary<int, P3>(); foreach (var one in pieces) if ((one.Value.Most - one.Value.Least).Length < Small) { var middle = (one.Value.Least + one.Value.Most) * 0.5f; by[one.Key] = On(middle) - middle; }
+                    foreach (var i in all) { var to = by.TryGetValue(mPiece[i], out var off) ? mAt[i] + off : On(mAt[i]); if ((to - mAt[i]).Length < 1e-4f) continue; To(i, to); mChanged[p] = true; }
+                }
+            }
+
+            // ---- New points
+
+            int Copy(int i, int piece)
+            {
+                if (mCount == mAt.Length)
+                {
+                    void More<T>(ref T[] all, int each) => Array.Resize(ref all, mCount * 2 * each);
+                    More(ref mAt, 1); More(ref mOut, 1); More(ref mSide, 4); More(ref mUv, 2); More(ref mWeight, 4); More(ref mBone, 4); More(ref mUnder, 1); More(ref mPiece, 1); More(ref mCut, 1); More(ref mMark, 1); More(ref mValue, 1); More(ref mKnown, 1); More(ref mA, 1); More(ref mB, 1); More(ref mZ, 1); More(ref mFront, 1); More(ref mRest, 1); More(ref mTo, 1); More(ref mMoved, 1); More(ref mFirst, 1); More(ref mFirstAt, 1);
+                }
+                var n = mCount++; mAt[n] = mAt[i]; mOut[n] = mOut[i]; for (var k = 0; k < 4; k++) { mSide[n * 4 + k] = mSide[i * 4 + k]; mBone[n * 4 + k] = mBone[i * 4 + k]; mWeight[n * 4 + k] = mWeight[i * 4 + k]; } mUv[n * 2] = mUv[i * 2]; mUv[n * 2 + 1] = mUv[i * 2 + 1];
+                mPiece[n] = piece; mUnder[n] = mUnder[i]; mCut[n] = mCut[i]; return n;
+            }
+
+            readonly int[] mFour = new int[8]; readonly float[] mMuch = new float[8];
+            int Between(int a, int b, float t)
+            {
+                if (a > b) { var c = a; a = b; b = c; t = 1 - t; }   // the same from both sides
+                var n = Copy(a, mPiece[a]); mAt[n] = P3.Mix(mAt[a], mAt[b], t); mOut[n] = P3.Mix(mOut[a], mOut[b], t).Unit; if (mOut[n].Length < 0.5f) mOut[n] = mOut[a];
+                for (var k = 0; k < 2; k++) mUv[n * 2 + k] = mUv[a * 2 + k] + (mUv[b * 2 + k] - mUv[a * 2 + k]) * t;
+                var side = P3.Mix(new P3(mSide[a * 4], mSide[a * 4 + 1], mSide[a * 4 + 2]), new P3(mSide[b * 4], mSide[b * 4 + 1], mSide[b * 4 + 2]), t).Across(mOut[n]).Unit; if (side.Length > 0.5f) { mSide[n * 4] = side.X; mSide[n * 4 + 1] = side.Y; mSide[n * 4 + 2] = side.Z; }
+                mUnder[n] = mUnder[a] == mUnder[b] ? mUnder[a] : -1; mCut[n] = mCut[a] > 0 && mCut[b] > 0 ? Math.Max(mCut[a], mCut[b]) : (byte)0; if (mBone[a * 4] == mBone[b * 4] && mWeight[a * 4] > 0.999f && mWeight[b * 4] > 0.999f) return n;
+                // The four strongest of the two
+                var many = 0; for (var from = 0; from < 2; from++) for (var k = 0; k < 4; k++) { int i = (from == 0 ? a : b) * 4 + k; var w = mWeight[i] * (from == 0 ? 1 - t : t); if (w <= 0) continue; var at = 0; while (at < many && mFour[at] != mBone[i]) at++; if (at == many) { mFour[many] = mBone[i]; mMuch[many++] = 0; } mMuch[at] += w; }
+                var sum = 0f; for (var k = 0; k < 4; k++) { var best = -1; for (var i = 0; i < many; i++) if (mMuch[i] > 0 && (best < 0 || mMuch[i] > mMuch[best] || (mMuch[i] == mMuch[best] && mFour[i] < mFour[best]))) best = i; mBone[n * 4 + k] = best < 0 ? 0 : mFour[best]; mWeight[n * 4 + k] = best < 0 ? 0 : mMuch[best]; if (best >= 0) { sum += mMuch[best]; mMuch[best] = 0; } }
+                for (var k = 0; k < 4; k++) mWeight[n * 4 + k] /= sum; return n;
+            }
+
+            // The middles of edges, by their two ends. A Dictionary of both in one long has nearly always the same few hashes in a mesh, and 20 s went into it.
+            sealed class Edges
+            {
+                long[] mKeys = new long[4096]; int[] mIs = new int[4096]; int mMany;
+                static long Key(int a, int b) => a < b ? ((long)a << 32 | (uint)b) + 1 : ((long)b << 32 | (uint)a) + 1;
+                int At(long key) { var i = (int)(unchecked((ulong)key * 0x9E3779B97F4A7C15UL) >> 40) & (mKeys.Length - 1); while (mKeys[i] != 0 && mKeys[i] != key) i = (i + 1) & (mKeys.Length - 1); return i; }
+                public bool Has(int a, int b, out int its) { var i = At(Key(a, b)); its = mIs[i]; return mKeys[i] != 0; }
+                public void Put(int a, int b, int its)
+                {
+                    if (mMany * 2 > mKeys.Length) { var keys = mKeys; var was = mIs; mKeys = new long[keys.Length * 2]; mIs = new int[keys.Length * 2]; for (var n = 0; n < keys.Length; n++) if (keys[n] != 0) { var to = At(keys[n]); mKeys[to] = keys[n]; mIs[to] = was[n]; } }
+                    var i = At(Key(a, b)); if (mKeys[i] == 0) mMany++; mKeys[i] = Key(a, b); mIs[i] = its;
+                }
+                public void Clear() { if (mMany > 0) Array.Clear(mKeys, 0, mKeys.Length); mMany = 0; }
+            }
+            readonly Edges mEdges = new Edges();
+
+            // Divides triangles until no edge has to be divided any more. By its two ends alone, so both triangles at an edge do the same, and no crack opens.
+            List<int> Finer(List<int> was, Func<int, int, bool> divide)
+            {
+                var done = new List<int>(was.Count * 2); const int No = -1;
+                int Middle(int a, int b) { if (mEdges.Has(a, b, out var its)) return its; its = divide(a, b) ? Between(a, b, 0.5f) : No; mEdges.Put(a, b, its); return its; }
+                for (var pass = 0; pass < 9 && was.Count > 0; pass++)
+                {
+                    mEdges.Clear(); var now = new List<int>();
+                    for (var t = 0; t < was.Count; t += 3)
+                    {
+                        int a = was[t], b = was[t + 1], c = was[t + 2], ab = Middle(a, b), bc = Middle(b, c), ca = Middle(c, a);
+                        for (var k = 0; k < 2 && ab < 0; k++) { int x = a, y = ab; a = b; b = c; c = x; ab = bc; bc = ca; ca = y; }   // so that a to b is one that is divided
+                        if (ab < 0) { Put(done, a, b, c); continue; }
+                        if (bc >= 0 && ca >= 0) { Put(now, a, ab, ca); Put(now, ab, b, bc); Put(now, ca, bc, c); Put(now, ab, bc, ca); }
+                        else if (bc >= 0) { Put(now, ab, b, bc); Put(now, a, ab, bc); Put(now, a, bc, c); }
+                        else if (ca >= 0) { Put(now, a, ab, ca); Put(now, ab, b, c); Put(now, ab, c, ca); }
+                        else { Put(now, a, ab, c); Put(now, ab, b, c); }
+                    }
+                    was = now;
+                }
+                done.AddRange(was); return done;
+            }
+            static void Put(List<int> into, int a, int b, int c) { into.Add(a); into.Add(b); into.Add(c); }
+
+            // Parts the triangles along the line where the number of their corners (mValue) goes through 0: what is over it goes.
+            void Part(List<int> was, List<int> stays, List<int> goes)
+            {
+                mEdges.Clear(); int On(int a, int b) { if (mEdges.Has(a, b, out var m)) return m; m = Between(a, b, mValue[a] / (mValue[a] - mValue[b])); if (mKind > 0) mCut[m] = mKind; mEdges.Put(a, b, m); return m; }
+                for (var t = 0; t < was.Count; t += 3)
+                {
+                    int a = was[t], b = was[t + 1], c = was[t + 2]; bool x = mValue[a] > 0, y = mValue[b] > 0, z = mValue[c] > 0; if (x == y && y == z) { Put(x ? goes : stays, a, b, c); continue; }
+                    while (x == y || x == z) { int s = a; a = b; b = c; c = s; var f = x; x = y; y = z; z = f; }   // a alone on its side
+                    int ab = On(a, b), ac = On(a, c); Put(x ? goes : stays, a, ab, ac); var others = x ? stays : goes; Put(others, ab, b, c); Put(others, ab, c, ac);
+                }
+            }
+
+            // An edge right through the triangles of a piece, where the number of its points goes through 0
+            void Crease(Bit bit, Func<int, float> height)
+            {
+                bool over = false, under = false; foreach (var i in Points(bit.Tri)) { var h = height(i); mValue[i] = h; if (h > 0) over = true; else under = true; } if (!over || !under) return;
+                var all = new List<int>(bit.Tri.Count + 600); mKind = 0; Part(bit.Tri, all, all); mKind = 1; bit.Tri = all;
+            }
+
+            // One hard piece becomes two. Returns the new one, or null when the line goes past it.
+            Bit Split(Bit bit, Func<int, float> line, float fine)
+            {
+                float low = 0, high = 0; foreach (var i in Points(bit.Tri)) { var f = mValue[i] = line(i); low = Math.Min(low, f); high = Math.Max(high, f); } if (low > -0.015f || high < 0.015f) return null;
+                float Its(int i, int until) { if (i >= until) mValue[i] = line(i); return mValue[i]; } var were = mCount; var known = mCount;
+                bit.Tri = Finer(bit.Tri, (a, b) => { if ((mAt[a] - mAt[b]).Length < fine) return false; float x = Its(a, were), y = Its(b, were); return x * y <= 0 || Math.Min(Math.Abs(x), Math.Abs(y)) < 0.02f; }); for (var i = known; i < mCount; i++) mValue[i] = line(i);
+                var fresh = new Bit { Part = bit.Part, Is = mPieces++, Size = bit.Size, Slab = bit.Slab, Shell = bit.Shell, Pane = bit.Pane }; var stays = new List<int>(bit.Tri.Count); var goes = new List<int>(bit.Tri.Count); Part(bit.Tri, stays, goes);
+                // The points on the line are in both now
+                var other = new Dictionary<int, int>(); foreach (var i in Points(stays)) { } var mark = mStamp; for (var t = 0; t < goes.Count; t++) { var i = goes[t]; if (mMark[i] == mark) { if (!other.TryGetValue(i, out var n)) other[i] = n = Copy(i, fresh.Is); goes[t] = n; } else mPiece[i] = fresh.Is; }
+                bit.Tri = stays; fresh.Tri = goes; return fresh;
+            }
+
+            // The cloth under a plate isn't drawn, until somebody can look between its pieces.
+            void Bare(int piece) { for (var i = 0; i < mCount; i++) if (mUnder[i] == piece) { mUnder[i] = -1; mBared = true; } }
+            bool mBared;
+
+            // ---- Where something broke
+
+            // The edges along the breaks, by the place of their triangle: the numbers of the points change once the points have moved.
+            void Open(Bit bit, List<(List<int>, int)> open)
+            {
+                var all = new HashSet<(int, int)>(); var tri = bit.Tri;
+                for (var pass = 0; pass < 2; pass++) for (var t = 0; t < tri.Count; t++) { int a = tri[t], b = tri[t % 3 == 2 ? t - 2 : t + 1]; if (mCut[a] == 0 || mCut[b] == 0) continue; if (pass == 0) all.Add((a, b)); else if (!all.Contains((b, a))) open.Add((tri, t)); }
+            }
+
+            // The side of what broke, and a strip along it where the paint has chipped off: as wide at a corner as the two that meet there say together, or it would be all spikes.
+            void Sides(List<(List<int> Tri, int At)> open, List<int> side, float wide, float more)
+            {
+                long Key(int i) { var p = mAt[i]; return (((long)Math.Round(p.X * 5000) + 50000) * 100000L * 100000L + ((long)Math.Round(p.Y * 5000) + 50000) * 100000L + (long)Math.Round(p.Z * 5000) + 50000) * 4096L + mPiece[i]; }   // by piece: the two sides of a crack may lie at the same place
+                var into = new Dictionary<long, (P3 Away, P3 Out)>();
+                P3 Faces(int a, int b) => P3.Cross(mAt[b] - mAt[a], mOut[a] + mOut[b]).Unit; var rim = new List<(int A, int B)>(); foreach (var (tri, t) in open) rim.Add((tri[t], tri[t % 3 == 2 ? t - 2 : t + 1]));
+                foreach (var (a, b) in rim) { var f = Faces(a, b); foreach (var i in new[] { a, b }) { into.TryGetValue(Key(i), out var sum); into[Key(i)] = (sum.Away + f, sum.Out + mOut[i]); } }
+                foreach (var (a, b) in rim)
+                {
+                    var faces = Faces(a, b); if (faces.Length < 0.5f) continue; int from = Copy(a, mPiece[a]), to = Copy(b, mPiece[b]), low = Copy(a, mPiece[a]), high = Copy(b, mPiece[b]); P3 outA = into[Key(a)].Out.Unit, outB = into[Key(b)].Out.Unit; mAt[low] = mAt[a] - outA * Edge; mAt[high] = mAt[b] - outB * Edge; foreach (var i in new[] { from, to, low, high }) { mOut[i] = faces; mUnder[i] = -1; } Put(side, to, from, low); Put(side, to, low, high);
+                    P3 Off(int i) { var p = mAt[i]; return into[Key(i)].Away.Unit * Math.Max(0.0008f, wide + more * Jags(p.X + p.Y * 0.8f + p.Z * 1.2f, 0.057f, 0.3f)); }
+                    int near = Copy(a, mPiece[a]), next = Copy(b, mPiece[b]), off = Copy(a, mPiece[a]), last = Copy(b, mPiece[b]); mAt[near] += outA * Over; mAt[next] += outB * Over; mAt[off] += outA * Over - Off(a); mAt[last] += outB * Over - Off(b); foreach (var i in new[] { near, next, off, last }) mUnder[i] = -1; Put(side, near, next, off); Put(side, next, last, off);
+                }
+            }
+
+            // ---- To their new places
+
+            struct Face { public P3 Sum; public int Is, Next; }   // one way that the surface goes on at a point
+            int[] mFirst, mFirstAt; readonly List<Face> mFaces = new List<Face>();
+
+            // Turns the way that points face as each triangle has turned. Where two triangles face more apart than before, there is an edge now, and each gets its own point.
+            void Move(List<List<int>> all)
+            {
+                mFaces.Clear(); P3 New(int i) => mMoved[i] == mPress ? mTo[i] : mAt[i];
+                foreach (var tri in all) for (var t = 0; t < tri.Count; t += 3)
+                {
+                    int a = tri[t], b = tri[t + 1], c = tri[t + 2]; if (mMoved[a] != mPress && mMoved[b] != mPress && mMoved[c] != mPress) continue; P3 p = New(a), was = P3.Cross(mAt[b] - mAt[a], mAt[c] - mAt[a]), now = P3.Cross(New(b) - p, New(c) - p); var by = was.Length > 1e-10f && now.Length > 1e-10f ? Q4.Between(was.Unit, now.Unit) : Q4.None; var much = Math.Max(1e-8f, now.Length);
+                    for (var k = 0; k < 3; k++)
+                    {
+                        var i = tri[t + k]; var way = (by * mOut[i]).Unit; if (mFirstAt[i] != mPress) { mFirstAt[i] = mPress; mFirst[i] = -1; } var its = mFirst[i]; while (its >= 0 && P3.Dot(mFaces[its].Sum.Unit, way) <= 0.94f) its = mFaces[its].Next;
+                        if (its >= 0) { var face = mFaces[its]; face.Sum += way * much; mFaces[its] = face; tri[t + k] = face.Is; continue; }
+                        var n = i; if (mFirst[i] >= 0) { n = Copy(i, mPiece[i]); if (mMoved[i] == mPress) To(n, mTo[i]); } mFaces.Add(new Face { Sum = way * much, Is = n, Next = mFirst[i] }); mFirst[i] = mFaces.Count - 1; tri[t + k] = n;
+                    }
+                }
+                foreach (var face in mFaces)
+                {
+                    var i = face.Is; var o = mOut[i] = face.Sum.Unit; if (mMoved[i] == mPress) mAt[i] = mTo[i];
+                    var side = new P3(mSide[i * 4], mSide[i * 4 + 1], mSide[i * 4 + 2]).Across(o).Unit; if (side.Length > 0.5f) { mSide[i * 4] = side.X; mSide[i * 4 + 1] = side.Y; mSide[i * 4 + 2] = side.Z; }
+                }
+            }
+
+            public Wounded Done()
+            {
+                var n = mCount; var skin = new Skin(n); Array.Copy(mBone, skin.Bone, n * 4); Array.Copy(mWeight, skin.Weight, n * 4); var tri = new List<int>(mSuit.Tri.Length * 3 / 2); var parts = new List<ShapePart>();
+                for (var p = 0; p < mTri.Length; p++)
+                {
+                    var from = tri.Count; if (mTri[p] != null) tri.AddRange(mTri[p]); else foreach (var box in mBoxes.Values) foreach (var bit in box.Bits) if (bit.Part == p) tri.AddRange(bit.Tri);
+                    if (mBared && !mChanged[p] && mTri[p].Any(i => mSuit.Under[i] != mUnder[i])) mChanged[p] = true; parts.Add(mSuit.Parts[p].At(from, tri.Count - from)); if (mChanged[p]) parts[p].Plane = null;
+                }
+                foreach (var (all, material) in new[] { (mTorn, ShapePart.Torn), (mEdge, ShapePart.Edge), (mPale, ShapePart.Crease), (mHollow, ShapePart.Hollow) }) if (all.Count > 0) { parts.Add(new ShapePart { Name = "broken", Kind = SuitPart.Broken, Material = material, First = tri.Count, Count = all.Count }); tri.AddRange(all); }
+                T[] Of<T>(T[] from, int each) { var all = new T[n * each]; Array.Copy(from, all, n * each); return all; }
+                return new Wounded { Same = mChanged.Select(c => !c).ToArray(), Shape = new BodyShape { At = Of(mAt, 1), Out = Of(mOut, 1), Side = Of(mSide, 4), Uv = Of(mUv, 2), Skin = skin, Tri = tri.ToArray(), Parts = parts.ToArray(), Piece = Of(mPiece, 1), Under = Of(mUnder, 1), Pieces = mPieces, Lump = mSuit.Lump } };
+            }
+
             // How far out the hard things reach over a plane, in squares of 6 mm.
             sealed class Field
             {
                 public const float Step = 0.006f, None = -9; readonly int mW, mH; readonly float mA, mB; public readonly float[] Is;
-                public Field(float a, float b, float a1, float b1) { mA = a - 0.06f; mB = b - 0.06f; mW = (int)((a1 - a + 0.12f) / Step) + 2; mH = (int)((b1 - b + 0.12f) / Step) + 2; Is = Enumerable.Repeat(None, mW * mH).ToArray(); }
+                public Field(float a, float b, float a1, float b1) { mA = a - 0.06f; mB = b - 0.06f; mW = (int)((a1 - a + 0.12f) / Step) + 2; mH = (int)((b1 - b + 0.12f) / Step) + 2; Is = new float[mW * mH]; for (var i = 0; i < Is.Length; i++) Is[i] = None; }
                 Field(Field like) { mA = like.mA; mB = like.mB; mW = like.mW; mH = like.mH; Is = new float[mW * mH]; }
 
                 public void Lay(P3 p, P3 q, P3 r)   // X, Y: across. Z: how far out
@@ -38,16 +441,17 @@ namespace ShipCoop
                     int x0 = Math.Max(0, (int)Math.Ceiling((Math.Min(p.X, Math.Min(q.X, r.X)) - mA) / Step)), x1 = Math.Min(mW - 1, (int)((Math.Max(p.X, Math.Max(q.X, r.X)) - mA) / Step)), y0 = Math.Max(0, (int)Math.Ceiling((Math.Min(p.Y, Math.Min(q.Y, r.Y)) - mB) / Step)), y1 = Math.Min(mH - 1, (int)((Math.Max(p.Y, Math.Max(q.Y, r.Y)) - mB) / Step));
                     var area = (q.X - p.X) * (r.Y - p.Y) - (r.X - p.X) * (q.Y - p.Y); if (Math.Abs(area) > 1e-9f)
                         for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { float X = mA + x * Step, Y = mB + y * Step, u = ((q.X - X) * (r.Y - Y) - (r.X - X) * (q.Y - Y)) / area, v = ((r.X - X) * (p.Y - Y) - (p.X - X) * (r.Y - Y)) / area, w = 1 - u - v; if (u >= -0.01f && v >= -0.01f && w >= -0.01f) Put(x, y, u * p.Z + v * q.Z + w * r.Z); }
-                    foreach (var one in new[] { p, q, r }) Put((int)Math.Round((one.X - mA) / Step), (int)Math.Round((one.Y - mB) / Step), one.Z);
+                    Corner(p); Corner(q); Corner(r);
                 }
+                void Corner(P3 p) => Put((int)Math.Round((p.X - mA) / Step), (int)Math.Round((p.Y - mB) / Step), p.Z);
                 void Put(int x, int y, float z) { if (x < 0 || y < 0 || x >= mW || y >= mH) return; var i = y * mW + x; if (z > Is[i]) Is[i] = z; }
 
                 // The furthest within a square of so many metres around: first along one way, then along the other.
                 public Field Wider(float by)
                 {
                     var n = (int)Math.Round(by / Step); Field one = new Field(this), two = new Field(this);
-                    for (var y = 0; y < mH; y++) for (var x = 0; x < mW; x++) { var most = None; for (var k = Math.Max(0, x - n); k <= Math.Min(mW - 1, x + n); k++) most = Math.Max(most, Is[y * mW + k]); one.Is[y * mW + x] = most; }
-                    for (var y = 0; y < mH; y++) for (var x = 0; x < mW; x++) { var most = None; for (var k = Math.Max(0, y - n); k <= Math.Min(mH - 1, y + n); k++) most = Math.Max(most, one.Is[k * mW + x]); two.Is[y * mW + x] = most; }
+                    for (var y = 0; y < mH; y++) for (var x = 0; x < mW; x++) { var most = None; for (var k = Math.Max(0, x - n); k <= Math.Min(mW - 1, x + n); k++) { var z = Is[y * mW + k]; if (z > most) most = z; } one.Is[y * mW + x] = most; }
+                    for (var y = 0; y < mH; y++) for (var x = 0; x < mW; x++) { var most = None; for (var k = Math.Max(0, y - n); k <= Math.Min(mH - 1, y + n); k++) { var z = one.Is[k * mW + x]; if (z > most) most = z; } two.Is[y * mW + x] = most; }
                     return two;
                 }
 
@@ -61,11 +465,11 @@ namespace ShipCoop
                 // 1 where there is something, 0 where not, and soft in between.
                 public Field Soft(float by)
                 {
-                    var n = (int)Math.Round(by / Step); Field was = new Field(this), one = new Field(this), two = new Field(this); for (var i = 0; i < Is.Length; i++) was.Is[i] = Is[i] > None ? 1 : 0;
+                    var n = (int)Math.Round(by / Step); Field one = new Field(this), two = new Field(this); for (var i = 0; i < Is.Length; i++) two.Is[i] = Is[i] > None ? 1 : 0;
                     for (var pass = 0; pass < 2; pass++)
                     {
-                        for (var y = 0; y < mH; y++) for (var x = 0; x < mW; x++) { var sum = 0f; for (var k = x - n; k <= x + n; k++) if (k >= 0 && k < mW) sum += was.Is[y * mW + k]; one.Is[y * mW + x] = sum / (2 * n + 1); }
-                        for (var y = 0; y < mH; y++) for (var x = 0; x < mW; x++) { var sum = 0f; for (var k = y - n; k <= y + n; k++) if (k >= 0 && k < mH) sum += one.Is[k * mW + x]; two.Is[y * mW + x] = sum / (2 * n + 1); } Array.Copy(two.Is, was.Is, was.Is.Length);
+                        for (var y = 0; y < mH; y++) { var sum = 0f; for (var x = -n; x < mW; x++) { if (x + n < mW) sum += two.Is[y * mW + x + n]; if (x - n - 1 >= 0) sum -= two.Is[y * mW + x - n - 1]; if (x >= 0) one.Is[y * mW + x] = sum / (2 * n + 1); } }
+                        for (var x = 0; x < mW; x++) { var sum = 0f; for (var y = -n; y < mH; y++) { if (y + n < mH) sum += one.Is[(y + n) * mW + x]; if (y - n - 1 >= 0) sum -= one.Is[(y - n - 1) * mW + x]; if (y >= 0) two.Is[y * mW + x] = sum / (2 * n + 1); } }
                     }
                     return two;
                 }
@@ -76,224 +480,6 @@ namespace ShipCoop
                     float p = Is[j * mW + i], q = Is[j * mW + i + 1], r = Is[(j + 1) * mW + i], s = Is[(j + 1) * mW + i + 1]; if (Math.Min(Math.Min(p, q), Math.Min(r, s)) <= None) return Math.Max(Math.Max(p, q), Math.Max(r, s));
                     return (p * (1 - x) + q * x) * (1 - y) + (r * (1 - x) + s * x) * y;
                 }
-            }
-
-            // Things that go in together: the chest plate, the pack, the helmet, and the pads of each limb.
-            static bool Tall(Box box) => box.Thick > 0.16f;
-            sealed class Box
-            {
-                public SuitPart Kind; public int Limb; public float Low = 9, High = -9, A0 = 9, A1 = -9, B0 = 9, B1 = -9; public Field Out, Front, Soft; public bool Deep; public readonly HashSet<int> Shell = new HashSet<int>(); public readonly HashSet<int> Pieces = new HashSet<int>(); public readonly List<Slab> Slabs = new List<Slab>();
-                public float Thick => High - Low;
-            }
-
-            // A part of a front that stays in one piece: how much deeper it lies, how it is tipped and shoved, how far the wall below it folds out, and at which height.
-            sealed class Slab
-            {
-                public float A0, A1, B0, B1, Step, Least, Flat, TipA, TipB, ShoveA, ShoveB, A, B, Folds = 1; public float[] Creases = { 0.5f };
-                public readonly List<(float A, float B, float At, float Slope)> Bends = new List<(float, float, float, float)>();   // straight ridges from edge to edge: which way is across one, where it is, and how steep both its sides go down
-                public float Bend(int which, float a, float b) => (a - A) * Bends[which].A + (b - B) * Bends[which].B - Bends[which].At;
-                public bool Near(float a, float b) => a > A0 - 0.03f && a < A1 + 0.03f && b > B0 - 0.03f && b < B1 + 0.03f;
-                public List<Func<float, float, float>> Lines = new List<Func<float, float, float>>();   // the breaks around it: how far away each is
-                public float Down(float a, float b) { var down = Step + Math.Max(0, Free(a, b) - Flat); foreach (var line in Lines) down = Math.Min(down, 0.015f + 0.6f * Math.Abs(line(a, b))); return down; }   // what would stand out over the face is pressed off
-                public float Free(float a, float b) { var down = -Least + TipA * (a - A) + TipB * (b - B); for (var i = 0; i < Bends.Count; i++) down += Bends[i].Slope * Math.Abs(Bend(i, a, b)); return down; }
-                // How far out a wall is at this height of it, 0 to 1: in and out along the creases
-                public float Out(float t)
-                {
-                    float from = 0, was = 0; for (var i = 0; i <= Creases.Length; i++) { float to = i < Creases.Length ? Creases[i] : 1, now = i < Creases.Length ? i == 0 ? 1 : i == 1 ? 0.3f : 0.6f : 0; if (t <= to) return was + (now - was) * (t - from) / (to - from); from = to; was = now; } return 0;
-                }
-            }
-
-            public bool Press(P3 outward, float might, Random dice, int pane, out Stopped at)
-            {
-                mMay.Clear(); mMay.AddRange(new bool[mAt.Count]); at = default; var up = Math.Abs(outward.Y) > 0.8f ? P3.Ahead : P3.Up; var v = up.Across(outward).Unit; var u = P3.Cross(outward, v); P3 Seen(P3 p) => new P3(P3.Dot(p, u), P3.Dot(p, v), P3.Dot(p, outward));
-
-                // What there is, and how far out it reaches
-                var sizes = new P3[mPieces]; { var least = Enumerable.Repeat(new P3(9, 9, 9), mPieces).ToArray(); var most = Enumerable.Repeat(new P3(-9, -9, -9), mPieces).ToArray(); for (var i = 0; i < mAt.Count; i++) { var q = Piece[i]; var p = mAt[i]; least[q] = new P3(Math.Min(least[q].X, p.X), Math.Min(least[q].Y, p.Y), Math.Min(least[q].Z, p.Z)); most[q] = new P3(Math.Max(most[q].X, p.X), Math.Max(most[q].Y, p.Y), Math.Max(most[q].Z, p.Z)); } for (var q = 0; q < mPieces; q++) sizes[q] = most[q] - least[q]; }
-                var boxes = new Dictionary<int, Box>(); var of = new int[mPieces]; for (var q = 0; q < of.Length; q++) of[q] = -1;
-                for (var p = 0; p < mTri.Length; p++) if (IsHard(p)) foreach (var i in mTri[p])
-                {
-                    var kind = mSuit.Parts[p].Kind; var limb = Bones.Limb(mBone[i * 4]); if (of[Piece[i]] < 0) of[Piece[i]] = kind == SuitPart.Pads ? 100 + limb : (int)kind; var key = of[Piece[i]];
-                    if (!boxes.TryGetValue(key, out var box)) boxes[key] = box = new Box { Kind = kind, Limb = limb, Deep = kind != SuitPart.Pads }; box.Pieces.Add(Piece[i]); if (sizes[Piece[i]].Length < Large) continue;
-                    var s = Seen(mAt[i]); box.Low = Math.Min(box.Low, s.Z); box.High = Math.Max(box.High, s.Z); box.A0 = Math.Min(box.A0, s.X); box.A1 = Math.Max(box.A1, s.X); box.B0 = Math.Min(box.B0, s.Y); box.B1 = Math.Max(box.B1, s.Y);
-                }
-                foreach (var key in boxes.Keys.Where(k => boxes[k].High < boxes[k].Low).ToArray()) boxes.Remove(key); if (boxes.TryGetValue((int)SuitPart.Plate, out var chest)) chest.Low = Math.Max(chest.Low, chest.High - 0.12f); if (boxes.Values.All(b => !b.Deep)) return false;
-
-                // Where the face stops: it takes so much of the box that it meets first
-                var first = boxes.Values.Where(b => b.Deep).OrderByDescending(b => b.High).First(); if (first.Kind == SuitPart.Helmet && boxes.Values.FirstOrDefault(b => b.Kind == SuitPart.Plate) is Box plate && plate.High > first.High - 0.06f) first = plate;
-                var share = first.Kind == SuitPart.Plate ? Mix(0.3f, 0.55f, might) : first.Kind == SuitPart.Pack ? Mix(0.22f, 0.4f, might) : Mix(0.16f, 0.3f, might); var deep = first.Thick * share; var level = first.High - deep; at = new Stopped { Out = outward, In = deep, First = first.Kind.ToString() };
-                float midA = (first.A0 + first.A1) / 2, midB = (first.B0 + first.B1) / 2, askew = (float)dice.NextDouble() * 6.283f, tip = (float)Math.Tan(Any(dice, 1.5f, 3) / Q4.Degrees), tipA = tip * (float)Math.Cos(askew), tipB = tip * (float)Math.Sin(askew);
-                float Level(float a, float b) => level + Math.Max(-0.03f, Math.Min(0.03f, tipA * (a - midA) + tipB * (b - midB))); at.On = u * midA + v * midB + outward * level; at.Out = (outward - u * tipA - v * tipB).Unit;
-
-                foreach (var box in boxes.Values)
-                {
-                    if (box.High < level - 0.03f || (!box.Deep && box.Limb == 0)) { box.Front = null; continue; }
-                    box.Out = new Field(box.A0, box.B0, box.A1, box.B1); for (var p = 0; p < mTri.Length; p++) if (IsHard(p)) for (var t = 0; t < mTri[p].Count; t += 3) { var i = mTri[p][t]; if (!box.Pieces.Contains(Piece[i]) || sizes[Piece[i]].Length < Large) continue; P3 one = Seen(mAt[i]), two = Seen(mAt[mTri[p][t + 1]]), three = Seen(mAt[mTri[p][t + 2]]); if (!box.Deep || Math.Max(one.Z, Math.Max(two.Z, three.Z)) > box.Low + 0.2f * box.Thick) box.Out.Lay(one, two, three); }
-                    box.Front = box.Out.Wider(box.Kind == SuitPart.Plate || box.Kind == SuitPart.Pack ? 0.036f : 0.006f); if (box.Kind == SuitPart.Helmet) box.Front = box.Front.Even(0.012f); box.Soft = box.Out.Soft(0.045f); 
-                }
-
-                // Lines from edge to edge, and each further one only through one of the slabs, so that no three meet at a place that looks like a middle
-                var slab = new Dictionary<int, Slab>(); var broke = new List<int>(); var lines = new List<(Box Box, Func<P3, float> Line, float Size)>();
-                foreach (var box in boxes.Values.Where(b => b.Front != null && b.Deep).ToArray())
-                {
-                    var whole = new Slab(); foreach (var q in box.Pieces) { slab[q] = whole; var size = Seen(sizes[q]); if (Math.Abs(size.X) > 0.2f && Math.Abs(size.Y) > 0.2f) box.Shell.Add(q); } box.Slabs.Add(whole); whole.A = (box.A0 + box.A1) / 2; whole.B = (box.B0 + box.B1) / 2; if (box.Kind == SuitPart.Helmet && box != first) continue;
-                    var many = 1 + (int)(box.Kind == SuitPart.Plate ? might * 1.2f : might * 1.6f + 0.5f); var wide = box.A1 - box.A0; var high = box.B1 - box.B0;
-                    for (var n = 0; n < many; n++)
-                    {
-                        var from = box.Slabs.OrderByDescending(s => Extent(s, box, slab, Seen)).First(); Range(from, box, slab, sizes, Seen, out var a0, out var a1, out var b0, out var b1); var flat = (b1 - b0) * (n == 0 ? 1.15f : 1) >= a1 - a0;   // across its longer side
-                        float A = Mix(a0, a1, Any(dice, 0.36f, 0.64f)), B = Mix(b0, b1, Any(dice, 0.34f, 0.66f)), slant = Any(dice, 8, 24) * (dice.Next(2) * 2 - 1) / Q4.Degrees, nx = flat ? (float)Math.Sin(slant) : (float)Math.Cos(slant), ny = flat ? (float)Math.Cos(slant) : (float)Math.Sin(slant); var ragged = Ragged(dice);
-                        Func<float, float, float> far_ = (a, b) => { float across = (a - A) * nx + (b - B) * ny, along = (b - B) * nx - (a - A) * ny; return across + ragged(along); }; Func<P3, float> line = p => { var s = Seen(p); return far_(s.X, s.Y); };
-                        var fresh = new Slab(); var did = false; foreach (var q in box.Pieces.Where(q => slab[q] == from).ToArray())
-                        {
-                            if (q == pane) continue; var its = -1; if (q >= sizes.Length || sizes[q].Length > Small) its = Split(q, line); if (its >= 0) { did = true; box.Pieces.Add(its); slab[its] = fresh; if (box.Shell.Contains(q)) box.Shell.Add(its); if (!broke.Contains(q)) broke.Add(q); broke.Add(its); continue; }
-                            var sum = new P3(); var all = 0; for (var i = 0; i < mAt.Count; i++) if (Piece[i] == q) { sum += mAt[i]; all++; } if (all > 0 && line(sum * (1f / all)) > 0) slab[q] = fresh;
-                        }
-                        if (did) { from.Lines.Add(far_); fresh.Lines = from.Lines.ToList(); box.Slabs.Add(fresh); lines.Add((box, line, 0)); }
-                    }
-                    // How each lies now: the one is a step deeper than its neighbour, and shoved a little under or over it
-                    var steps = Enumerable.Range(0, box.Slabs.Count).Select(i => i == 0 ? 0 : Any(dice, 0.002f, Mix(0.004f, 0.009f, might))).OrderBy(_ => dice.Next()).ToArray(); var tips = Mix(3, 6, might) / Q4.Degrees * (box.Kind == SuitPart.Helmet ? 0.5f : 1);
-                    for (var n = 0; n < box.Slabs.Count; n++) { var s = box.Slabs[n]; Range(s, box, slab, sizes, Seen, out var a0, out var a1, out var b0, out var b1); s.A = (a0 + a1) / 2; s.B = (b0 + b1) / 2; var turned = Any(dice, 0, 6.283f); var much = tips * Any(dice, 0.6f, 1); s.TipA = much * (float)Math.Cos(turned); s.TipB = much * (float)Math.Sin(turned); turned = Any(dice, 0, 3.14f); var bends = box.Kind == SuitPart.Helmet ? 1 : 3; for (var j = 0; j < bends; j++) { var across = turned + j * Any(dice, 0.8f, 1.3f); var room = ((a1 - a0) * Math.Abs((float)Math.Cos(across)) + (b1 - b0) * Math.Abs((float)Math.Sin(across))) / 2; s.Bends.Add(((float)Math.Cos(across), (float)Math.Sin(across), room * Any(dice, -0.5f, 0.5f), (float)Math.Tan(Mix(9, 19, might) * (box.Kind == SuitPart.Plate ? Mix(1.9f, 1.3f, might) : 1) * Any(dice, 0.7f, 1.1f) / Q4.Degrees) * (j == 1 ? -0.9f : 1))); }
-                        float least = 9, most = -9; for (var j = 0; j <= 8; j++) for (var k = 0; k <= 8; k++) { var free = s.Free(Mix(a0, a1, j / 8f), Mix(b0, b1, k / 8f)); least = Math.Min(least, free); most = Math.Max(most, free); } s.Least = least; s.Flat = (most - least) * 0.3f; s.Step = steps[n]; float toA = whole.A - s.A, toB = whole.B - s.B, far = Math.Max(0.02f, (float)Math.Sqrt(toA * toA + toB * toB)); var shove = Mix(0.006f, 0.014f, might) * Any(dice, 0.7f, 1.2f); s.ShoveA = toA / far * shove; s.ShoveB = toB / far * shove; s.Folds = Any(dice, 0.65f, 1.15f); s.Creases = Tall(box) ? new[] { Any(dice, 0.3f, 0.42f), Any(dice, 0.55f, 0.64f), Any(dice, 0.74f, 0.84f) } : new[] { Any(dice, 0.42f, 0.66f) }; }
-                    foreach (var s in box.Slabs) Range(s, box, slab, sizes, Seen, out s.A0, out s.A1, out s.B0, out s.B1);
-                }
-
-                // What only lies on the trunk goes in where the plate under it does
-                P3 Hangs(P3 was) { var s = Seen(was); var by = 0f; foreach (var box in boxes.Values) if (box.Front != null && box.Deep && box.Kind != SuitPart.Helmet && s.Z > box.Low) { var front = box.Front.At(s.X, s.Y); var to = Level(s.X, s.Y); if (front > to) by = Math.Max(by, Soft01(box.Soft.At(s.X, s.Y) * 1.6f - 0.3f) * Math.Min(front - to + 0.01f, (s.Z - box.Low) * 0.7f)); } 
-                    var z = s.Z - by; foreach (var box in boxes.Values) if (box.Front != null && box.Deep && box.Kind != SuitPart.Helmet && box.Front.At(s.X, s.Y) > Level(s.X, s.Y)) { var to = Level(s.X, s.Y); if (z > to) z = Mix(z, to + Math.Min(0.012f, (z - to) * 0.25f), Soft01(box.Soft.At(s.X, s.Y) * 3)); }
-                    return was + outward * (z - s.Z); }
-
-                float shift = Any(dice, 0, 1), gives = Mix(0.012f, 0.034f, might); float Buckles(float a, float b) => 0.5f + 0.5f * Jags(a + b * 0.83f, 0.17f, shift); float Rim(Box box, float a, float b) => Soft01((0.97f - box.Soft.At(a, b)) / 0.3f);
-                float Rests(Box box, Slab its, float a, float b) => Level(a, b) - (its == null ? 0 : its.Down(a, b) + (box.Deep && box.Kind != SuitPart.Helmet ? gives * (box.Kind == SuitPart.Plate ? 1.6f : 1) * Rim(box, a, b) * Buckles(a, b) : 0));
-
-                // Where a point goes. Null as slab: without the steps, for what one sees between the slabs
-                P3 Goes(P3 was, Box box, Slab its, float under, bool glass = false)
-                {
-                    var s = Seen(was); float a = s.X, b = s.Y, to = Rests(box, its, a, b) - (glass ? 0.03f : 0), front = box.Front.At(a, b); front = Math.Max(front, s.Z); var low = box.Deep ? box.Low : Math.Min(front, to) - 0.025f; if (!box.Deep) low = to - 0.025f; else if (box.Kind == SuitPart.Helmet) low = to - 0.05f; if (s.Z <= low) return was; if (front <= to + 0.001f) { var on = its == null ? 0 : Soft01((s.Z - low) / Math.Max(0.01f, front - low) * 1.4f - 0.2f); return was + (u * (its?.ShoveA ?? 0) + v * (its?.ShoveB ?? 0)) * on; }
-                    var high = front - low; var k = Math.Max(0.05f, (to - low) / high); var t = (s.Z - low) / high; var z = low + Math.Min(t, 1) * high * k; if (t > 1) z += Math.Min(0.004f, (s.Z - front) * 0.15f); var lie = box.Kind == SuitPart.Helmet ? Soft01((s.Z - low) / 0.045f) : Soft01(t * 1.4f - 0.2f);
-                    if (box.Deep && box.Kind != SuitPart.Helmet)
-                    {
-                        // The wall is longer than there is room for it now, so it folds out
-                        var tall = Tall(box); float half = high / (tall ? 3 : 2), folds = (0.35f + 1.1f * Buckles(a, b)) * Math.Min(0.06f, 0.95f * half * (float)Math.Sqrt(Math.Max(0, 1 - k * k))) * (its?.Folds ?? 0.6f) * (its ?? sPlain).Out(t);
-                        const float Near = 0.012f; float gx = box.Soft.At(a - Near, b) - box.Soft.At(a + Near, b), gy = box.Soft.At(a, b - Near) - box.Soft.At(a, b + Near), g = (float)Math.Sqrt(gx * gx + gy * gy); var edge = Soft01((0.97f - box.Soft.At(a, b)) / 0.22f);
-                        if (g > 1e-4f) { a += gx / g * folds * edge; b += gy / g * folds * edge; }
-                    }
-                    if (its != null) { a += its.ShoveA * lie; b += its.ShoveB * lie; }
-                    return u * a + v * b + outward * (z - under);
-                }
-
-                // Fine enough to fold, with an edge right along each crease
-                var where = new Dictionary<int, Box>(); foreach (var box in boxes.Values) if (box.Front != null) foreach (var q in box.Pieces) where[q] = box;
-                for (var p = 0; p < mTri.Length; p++)
-                {
-                    if (!IsHard(p) || !mTri[p].Any(i => where.ContainsKey(Piece[i]))) continue;
-                    bool Moves(int i) { var box = where[Piece[i]]; var s = Seen(mAt[i]); var front = box.Front.At(s.X, s.Y); slab.TryGetValue(Piece[i], out var its); return front > Rests(box, its, s.X, s.Y) && s.Z > (box.Deep ? box.Low : Level(s.X, s.Y) - 0.03f); }
-                    Finer(p, (a, b) => where.ContainsKey(Piece[a]) && sizes.Length > 0 && (mAt[a] - mAt[b]).Length > (where[Piece[a]].Deep ? 0.026f : 0.02f) && (Moves(a) || Moves(b)));
-                    foreach (var its in new HashSet<int>(mTri[p].Select(i => Piece[i]).Where(where.ContainsKey)))
-                    {
-                        var box = where[its]; if (its < sizes.Length && sizes[its].Length < Small) continue; slab.TryGetValue(its, out var lies); var folds = box.Deep && box.Kind != SuitPart.Helmet;
-                        if (!folds) { Crease(p, its, i => { var s = Seen(mAt[i]); return s.Z - Level(s.X, s.Y); }); continue; }
-                        foreach (var crease in lies.Creases) Crease(p, its, i => { var s = Seen(mAt[i]); var front = box.Front.At(s.X, s.Y); return front <= Rests(box, lies, s.X, s.Y) ? -1 : (s.Z - box.Low) / (front - box.Low) - crease; });
-                        for (var n = 0; n < lies.Bends.Count; n++) { var which = n; Crease(p, its, i => { var s = Seen(mAt[i]); return lies.Bend(which, s.X, s.Y); }); }
-                        if (box.Shell.Contains(its)) { Crease(p, its, i => { var s = Seen(mAt[i]); return lies.Free(s.X, s.Y) - lies.Flat; }); }
-                    }
-                    mChanged[p] = true;
-                }
-
-                float Deepest(Box box, P3 s) { var most = 0f; foreach (var one in box.Slabs) if (one.Near(s.X, s.Y)) most = Math.Max(most, one.Down(s.X, s.Y)); return most; }
-
-                // What one sees between the slabs: the same front, a little deeper and dark
-                foreach (var (box, line, _) in lines)
-                {
-                    var under = new Dictionary<int, int>();
-                    for (var p = 0; p < mTri.Length; p++) if (IsHard(p)) for (var t = 0; t < mTri[p].Count; t += 3)
-                    {
-                        if (!where.TryGetValue(Piece[mTri[p][t]], out var its) || its != box || !box.Shell.Contains(Piece[mTri[p][t]])) continue; var close = false; for (var k = 0; k < 3; k++) close |= Math.Abs(line(mAt[mTri[p][t + k]])) < 0.03f; for (var k = 0; k < 3 && close; k++) { var i = mTri[p][t + k]; var s = Seen(mAt[i]); close = s.Z > box.Front.At(s.X, s.Y) - 0.03f && P3.Dot(mOut[i], outward) > 0.4f; } if (!close) continue;
-                        for (var k = 0; k < 3; k++) { var i = mTri[p][t + k]; if (!under.TryGetValue(i, out var n)) { under[i] = n = Copy(i, mPieces); mDark.Add(new KeyValuePair<int, P3>(n, Goes(mAt[i], box, null, 0.012f + gives + Deepest(box, Seen(mAt[i]))) - mOut[i].Across(outward) * 0.012f)); mUnder[n] = -1; } mTorn.Add(n); }
-                    }
-                }
-                mPieces++;
-
-                // The cloth right under a pad or a plate goes along, or it would come through
-                var cover = new Dictionary<int, P3>(); for (var p = 0; p < mTri.Length; p++) if (IsSoft(p)) foreach (var i in mTri[p])
-                {
-                    if (cover.ContainsKey(i)) continue; var s = Seen(mAt[i]); foreach (var box in boxes.Values) { if (box.Front == null || box.Kind == SuitPart.Helmet) continue; var front = box.Out.At(s.X, s.Y); if (front <= Field.None || s.Z > front + 0.004f) continue; var to = Level(s.X, s.Y) - (box.Deep ? Math.Max(0.055f, Deepest(box, s) + gives * 1.6f + 0.015f) : 0.02f); if (front > to && s.Z > to) { cover[i] = mAt[i] + outward * (to - s.Z); mChanged[p] = true; break; } }
-                }
-
-                var moved = new Dictionary<int, P3>(); foreach (var all in mTri.Where((_, p) => IsHard(p))) foreach (var i in all) if (!moved.ContainsKey(i) && where.TryGetValue(Piece[i], out var box)) { slab.TryGetValue(Piece[i], out var its); moved[i] = Goes(mAt[i], box, its, 0, Piece[i] == pane); }
-                var rigid = new Dictionary<int, P3>(); var out_ = new Dictionary<int, float>(); float Over_(int i) { var s = Seen(moved[i]); return s.Z - Level(s.X, s.Y); } bool Stands(int i) => where.TryGetValue(Piece[i], out var box) && box.Deep && Piece[i] < sizes.Length && sizes[Piece[i]].Length < Large;
-                foreach (var i in moved.Keys) if (Stands(i)) { out_.TryGetValue(Piece[i], out var most); out_[Piece[i]] = Math.Max(most, Over_(i)); } foreach (var i in moved.Keys.ToArray()) if (Stands(i) && out_[Piece[i]] > 0) moved[i] -= outward * out_[Piece[i]];
-                foreach (var p in Enumerable.Range(0, mTri.Length)) if (mSuit.Parts[p].Kind == SuitPart.Pads) foreach (var i in mTri[p]) if (!moved.ContainsKey(i) && Bones.Limb(mBone[i * 4]) == 0) { var q = Piece[i]; if (q < sizes.Length && sizes[q].Length < 0.13f && !rigid.ContainsKey(q)) { var mid = new P3(); var its = Its(q); foreach (var j in its) mid += mAt[j]; mid *= 1f / its.Count; rigid[q] = Hangs(mid) - mid; } var to = rigid.TryGetValue(q, out var by) ? mAt[i] + by : Hangs(mAt[i]); if ((to - mAt[i]).Length > 1e-4f) { moved[i] = to; mChanged[p] = true; } }
-                foreach (var c in cover) moved[c.Key] = c.Value; var open = Open(broke); Move(moved); foreach (var d in mDark) mAt[d.Key] = d.Value; mDark.Clear();
-                Broke(open.SelectMany(o => new[] { mTri[o.Part][o.At + o.K], mTri[o.Part][o.At + (o.K + 1) % 3] }).ToList()); foreach (var q in broke) Bare(q);
-                return true;
-            }
-
-            // The edges along the breaks, by the place of their triangle: the numbers of the points change once the points have moved.
-            List<(int Part, int At, int K)> Open(List<int> pieces)
-            {
-                var all = new HashSet<(int, int)>(); var open = new List<(int, int, int)>(); var its = new HashSet<int>(pieces);
-                for (var pass = 0; pass < 2; pass++) for (var p = 0; p < mTri.Length; p++) if (IsHard(p)) for (var t = 0; t < mTri[p].Count; t += 3)
-                {
-                    if (!its.Contains(Piece[mTri[p][t]])) continue;
-                    for (var k = 0; k < 3; k++) { int a = mTri[p][t + k], b = mTri[p][t + (k + 1) % 3]; if (!mCut[a] || !mCut[b]) continue; if (pass == 0) all.Add((a, b)); else if (!all.Contains((b, a))) open.Add((p, t, k)); }
-                }
-                return open;
-            }
-            static readonly Slab sPlain = new Slab();
-
-            // How something stiff breaks: straight for a while, then a corner. So many metres to the side, by how far along it is.
-            static Func<float, float> Ragged(Random dice)
-            {
-                var at = new List<float> { -0.6f }; var off = new List<float> { 0 }; while (at[at.Count - 1] < 0.6f) { var last = at[at.Count - 1]; at.Add(last + (dice.Next(3) == 0 ? Any(dice, 0.008f, 0.02f) : Any(dice, 0.035f, 0.1f))); off.Add(Any(dice, -0.007f, 0.007f)); }
-                return x => { for (var i = 1; i < at.Count; i++) if (x <= at[i]) return off[i - 1] + (off[i] - off[i - 1]) * Math.Max(0, (x - at[i - 1]) / (at[i] - at[i - 1])); return 0; };
-            }
-
-            // The side of what broke, and a strip along it where the paint has chipped off: as wide at a corner as the two that meet there say together, or it would be all spikes.
-            void Broke(List<int> rim)
-            {
-                long Key(P3 p) => ((long)Math.Round(p.X * 5000) + 50000) * 200000L * 200000L + ((long)Math.Round(p.Y * 5000) + 50000) * 200000L + (long)Math.Round(p.Z * 5000) + 50000; var into = new Dictionary<long, P3>();
-                P3 Faces(int a, int b) => P3.Cross(mAt[b] - mAt[a], mOut[a] + mOut[b]).Unit; for (var t = 0; t < rim.Count; t += 2) { var f = Faces(rim[t], rim[t + 1]); foreach (var i in new[] { rim[t], rim[t + 1] }) { into.TryGetValue(Key(mAt[i]), out var sum); into[Key(mAt[i])] = sum + f; } }
-                for (var t = 0; t < rim.Count; t += 2)
-                {
-                    int a = rim[t], b = rim[t + 1]; var faces = Faces(a, b); if (faces.Length < 0.5f) continue; const float Thick = 0.006f;
-                    int from = Copy(a, Piece[a]), to = Copy(b, Piece[b]), low = Copy(a, Piece[a]), high = Copy(b, Piece[b]); mAt[low] = mAt[a] - mOut[a] * Thick; mAt[high] = mAt[b] - mOut[b] * Thick; foreach (var i in new[] { from, to, low, high }) { mOut[i] = faces; mUnder[i] = -1; } mEdge.AddRange(new[] { to, from, low, to, low, high });
-                    P3 Off(int i) { var p = mAt[i]; return into[Key(p)].Unit * Math.Max(0.0008f, 0.0024f + 0.0022f * Jags(p.X + p.Y * 0.8f + p.Z * 1.2f, 0.057f, 0.3f)); }
-                    int near = Copy(a, Piece[a]), next = Copy(b, Piece[b]), off = Copy(a, Piece[a]), last = Copy(b, Piece[b]); mAt[near] += mOut[a] * Over; mAt[next] += mOut[b] * Over; mAt[off] += mOut[a] * Over - Off(a); mAt[last] += mOut[b] * Over - Off(b); foreach (var i in new[] { near, next, off, last }) mUnder[i] = -1; mEdge.AddRange(new[] { near, next, off, next, last, off });
-                }
-            }
-
-            // An edge right through the triangles of a piece, where the number of its points goes through 0
-            void Crease(int part, int piece, Func<int, float> height)
-            {
-                List<int> mine = new List<int>(), rest = new List<int>(), stays = new List<int>(), goes = new List<int>(); var cuts = new Dictionary<(int, int), int>(); for (var t = 0; t < mTri[part].Count; t += 3) Put(Piece[mTri[part][t]] == piece ? mine : rest, mTri[part], t);
-                Part(mine, height, cuts, stays, goes); rest.AddRange(stays); rest.AddRange(goes); mTri[part] = rest;
-            }
-
-            readonly List<KeyValuePair<int, P3>> mDark = new List<KeyValuePair<int, P3>>();
-            const float Large = 0.16f;   // metres from corner to corner: smaller things don't say where a front is
-
-            float Extent(Slab s, Box box, Dictionary<int, Slab> slab, Func<P3, P3> seen) { Range(s, box, slab, null, seen, out var a0, out var a1, out var b0, out var b1); return (a1 - a0) * (b1 - b0); }
-            void Range(Slab s, Box box, Dictionary<int, Slab> slab, P3[] sizes, Func<P3, P3> seen, out float a0, out float a1, out float b0, out float b1)
-            {
-                a0 = b0 = 9; a1 = b1 = -9; for (var q = 0; q < mTri.Length; q++) if (IsHard(q)) foreach (var i in mTri[q]) if (slab.TryGetValue(Piece[i], out var its) && its == s) { var p = seen(mAt[i]); a0 = Math.Min(a0, p.X); a1 = Math.Max(a1, p.X); b0 = Math.Min(b0, p.Y); b1 = Math.Max(b1, p.Y); }
-            }
-
-            // Puts points to their new places, and turns the way they face as each triangle has turned. Where two triangles face more apart than before, there is an edge now, and each gets its own point.
-            void Move(Dictionary<int, P3> to)
-            {
-                P3 New(int i) => to.TryGetValue(i, out var p) ? p : mAt[i]; var kinds = new Dictionary<int, List<(P3 Sum, int Is)>>(); var places = new List<KeyValuePair<int, P3>>(); var faces = new List<(int, P3)>();
-                for (var p = 0; p < mTri.Length; p++)
-                {
-                    var all = mTri[p]; for (var t = 0; t < all.Count; t += 3)
-                    {
-                        int a = all[t], b = all[t + 1], c = all[t + 2]; if (!to.ContainsKey(a) && !to.ContainsKey(b) && !to.ContainsKey(c)) continue; P3 was = P3.Cross(mAt[b] - mAt[a], mAt[c] - mAt[a]), now = P3.Cross(New(b) - New(a), New(c) - New(a)); var by = was.Length > 1e-10f && now.Length > 1e-10f ? Q4.Between(was.Unit, now.Unit) : Q4.None;
-                        for (var k = 0; k < 3; k++)
-                        {
-                            var i = all[t + k]; var way = (by * mOut[i]).Unit; if (!kinds.TryGetValue(i, out var its)) kinds[i] = its = new List<(P3, int)>(); var found = -1; for (var n = 0; n < its.Count; n++) if (P3.Dot(its[n].Sum.Unit, way) > 0.94f) { found = n; break; }
-                            if (found < 0) { var n = i; if (its.Count > 0) { n = Copy(i, Piece[i]); if (to.TryGetValue(i, out var place)) places.Add(new KeyValuePair<int, P3>(n, place)); } its.Add((way * Math.Max(1e-8f, now.Length), n)); found = its.Count - 1; } else its[found] = (its[found].Sum + way * Math.Max(1e-8f, now.Length), its[found].Is); all[t + k] = its[found].Is;
-                        }
-                    }
-                }
-                foreach (var its in kinds.Values) foreach (var one in its) mOut[one.Is] = one.Sum.Unit; foreach (var one in to) mAt[one.Key] = one.Value; foreach (var one in places) mAt[one.Key] = one.Value;
             }
         }
     }
