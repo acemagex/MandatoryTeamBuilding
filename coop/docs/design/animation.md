@@ -125,10 +125,10 @@ Planned on 2026-12-24 from what is decided: [the goals](../../../docs/goals.md),
 | Choking: hands at the neck, legs kicking | `choke_start`, `_hold`, `_stop` | the air is gone ([D3](damage-and-death.md#d3-stinger-anywhere-else), [D8](damage-and-death.md#d8-out-of-air), [D9](damage-and-death.md#d9-broken-helmet-and-leaking-suit)). `_stop` when there is air again | 7.2 s, loop 12.5 s, 5.2 s | whole | the middle of the game's `death_asphyxiation` | from Cascadeur, seen by the owner on 28 December 2026 without its end, in |
 | Beating out flames | `burn_start`, `_hold`, `_stop`, or the same three of `burn_b` | burning ([D4](damage-and-death.md#d4-fire)), 5 s and more. The files say when a hand lands. In the loop: frames 7, 39, 49, 63, 72, 85, 91, 98, 103 and 142, in `burn_b` 71 instead of 72 | 1.9 s, loop 5 s, 4.7 s | whole | the game's `fire`, then our `fire_pat_out` | from Cascadeur, seen by the owner on 28 December 2026, in |
 | Pulled by air, arms out | `air_pull_start`, `_hold`, `_stop` | the air rushes out ([D12](damage-and-death.md#d12-decompression)). | 1.4 s, loop 3 s, 4.4 s | whole; code turns it along the pull | the thrust that fits | from Cascadeur, in |
-| Hit in the belly | `hit_belly` | a hole there (D3), and later a hard knock ([D13](damage-and-death.md#d13-impact)). Only once its name is in `BodyClips.Approved` | 1.3 s | difference | nothing | 2: made, waits for the owner |
-| Hit in an arm or a leg | `hit_arm_left`, `_right`, `hit_leg_left`, `_right` | the same, there | 1.2 s each | difference | nothing | 3: made, waits for the owner |
-| Holding the stump of an arm | `stump_arm_right_start`, `_hold`, and left | from losing the arm to the patch kit ([D20](damage-and-death.md#d20-limb-off)) | 1 s, loop 3 s. No end: code fades | upper; **code leads the other hand to the stump** ([how](#a-hand-on-a-stump)) | `generic_react` once | 3: made, waits for the owner |
-| Holding the stump of a leg | `stump_leg_right_start`, `_hold`, and left | the same. Always the left hand, as the right one nearly always holds a tool | 0.8 s, loop 3 s | whole, without the right arm when it holds a tool; **code leads the left hand** | `generic_react` once | 4: made, waits for the owner |
+| Hit in the belly | `hit_belly` | a hole there (D3), and later a hard knock ([D13](damage-and-death.md#d13-impact)). **Not played:** [the code does it](player-body.md#a-hole-alive) | 1.3 s | difference | nothing | 2: made, not needed |
+| Hit in an arm or a leg | `hit_arm_left`, `_right`, `hit_leg_left`, `_right` | the same, there | 1.2 s each | difference | nothing | 3: made, not needed |
+| Holding the stump of an arm | `stump_arm_right_start`, `_hold`, and left | from losing the arm to the patch kit ([D20](damage-and-death.md#d20-limb-off)) | 1 s, loop 3 s. No end: code fades | upper; **code leads the other hand to the stump** ([how](#a-hand-on-a-stump)) | `generic_react` once | 3: made. Plays only when [the code](player-body.md#a-stump-held-by-the-code-alone) can't |
+| Holding the stump of a leg | `stump_leg_right_start`, `_hold`, and left | the same. Always the left hand, as the right one nearly always holds a tool | 0.8 s, loop 3 s | whole, without the right arm when it holds a tool; **code leads the left hand** | `generic_react` once | 4: made. Plays only when the code can't |
 
 Holding a stump goes before choking, and choking before burning, when several are true at once. That order is ours, to be tried.
 
@@ -167,6 +167,7 @@ The cut was straight across, as `led()` doesn't know the slant (up to 45°) yet:
 | Aiming, carrying, grabbing, a hand on a door | Code puts the hands there (IK), over `tool_ready` or the idle |
 | Buttons, kiosk, patch kit, canister | The same: reach and let go |
 | **How a living player reacts to a hole** | Code: bend, legs, hands and fingers, with the acting of six approved poses ([how](player-body.md#a-hole-alive)) |
+| **Holding the stump of an arm or a leg** | Code, in the same way ([how](player-body.md#a-stump-held-by-the-code-alone)) |
 | Pulled by a grapple, thrown | Code: the limbs trail. Nobody asked for more |
 | Shock, cold, cough, a blast, thumbs-up | The game's own `electrical`, `cryo`, `generic_react`, `thumbsup` |
 | Dying by fire, current or without air | The game's `fire_death`, `electrical_death`, `death_asphyxiation` for 2.5 to 4 s, then limp |

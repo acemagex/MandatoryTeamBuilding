@@ -699,6 +699,12 @@ B2 to B4. `src/Core/Body/BodyFeel.cs` and `BodyMotion.cs`. Looks at first. **Fro
 | `body.turnedAside` | 60° | 20 to 90 | The head turns so far, then the chest comes along |
 | `body.fade`, `fadeFast` | 0.3, 0.12 s | 0.02 to 0.7 ! | From one move to the next. The shortest clip that begins a move takes 0.7 s, and only four can fade at a time |
 | `body.fadeTurn` | 270° per s | 100 ! to 2,000 | A fade takes longer where a joint has far to go |
+| `body.holeJerk` | 6° | 0 to 30 | [A hole in a living body](player-body.md#a-hole-alive): how far what was hit gives way, for a moment |
+| `body.holeFold` | 100% | 0 to 130 | How far the body bends round the hole, or over [a stump](player-body.md#a-stump-held-by-the-code-alone). 100: as in the approved poses |
+| `body.holeSide`, `holeBack` | 80, 50% | 0 to 130 | How much of that for a hole in the side, and in the back |
+| `body.holeSpeed` | 100% | 40 to 200 | The tempo of it all. At 100 it is over after 7.7 s |
+| `body.holeHand` | 0.75 s | 0.2 to 3 | A hand's way to the hole or the stump and back |
+| `body.holeBow`, `holeBowFor` | 25°, 2.5 s | 0 to 40, 0.5 to 6 | How far the head hangs, and how long. Only on others |
 | `body.blowFrom`, `blowFull` | 2, 20 m/s | 0 to 10, 12 to 40 | [A blow](player-body.md#a-blow): slower does nothing, and faster is no worse. Bits and blood go by the same |
 | `body.blowBend` | 100% | 0 to 130 | How far the body closes round the place that was struck |
 | `body.blowLean` | 25° | 0 to 60 | How far the whole body tips away from what struck it, about the head. 0: not at all |
