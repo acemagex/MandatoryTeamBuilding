@@ -100,6 +100,8 @@ Things that went wrong once and could again. One entry each: the rule, why, the 
 - **What a session in the Claude app writes under `HKCU` lands in a copy that only the app's own programs see.** Reading it back in the same session shows nothing of that. The same goes for a game that the session starts itself, and not for one that Steam starts. To know what is really there, ask Windows' own service: `Test-InRealRegistry` in `test\hidden.ps1`. (2026-12-29)
 - **A script with a plain `param()` takes an unknown parameter without a word.** `-At` instead of `-All` went into `$args`, the script looked at an empty folder and said "not now", and its helper tried again for seven minutes. When something waits longer than usual, read what it says before waiting on. (2026-12-29)
 - **`$PWD` inside `{ … }.GetNewClosure()` is the folder from when the block was made,** not the one where it runs. A rehearsal wrote its file into another worktree's path, and stopped as that folder wasn't there. Write `$(Get-Location)` in such a block. (2026-12-29)
+- **`node ""` ends with 0 and says nothing.** A script that asks `node "$list" slots` whether the PC is free took a clone without the setting for a free PC, as `$list` was empty. Look whether the path is there before you call it, and say what is missing. (2026-12-29)
+- **Windows PowerShell breaks a longer error over several lines, wherever the window ends.** A proof looked for a whole sentence with a path in it, and failed though the script had said just that. In a pattern for an error, ask for its first words only. (2026-12-29)
 
 ## The game
 
