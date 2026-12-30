@@ -35,7 +35,7 @@ It says what is missing. If your game isn't in Steam's usual folder, add `-Game 
 1. Make a fork and a branch in it: `gh repo fork --remote`, run in your clone. One subject for each branch.
 2. Commit. The hook looks for wrong links, personal paths, game files and secrets.
 3. Push, open a pull request and fill in its form.
-4. One of the two authors reviews it. They also run the check that needs the game, if you can't.
+4. One of the two authors reads it and merges it. They also run the check that needs the game, if you can't.
 
 ## With a coding agent
 

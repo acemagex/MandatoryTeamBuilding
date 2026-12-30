@@ -177,4 +177,4 @@ NOT FIXED OR NOT SHARED YET
 - A guest can read "CHARACTER NAME, CHARACTER LOCATION, NO TEXT AVAILABLE" as the subtitle of
   what somebody says. Only the words are missing.
 
-Full details are in README.md. For coding agents: CHANGES SINCE 0.53.0.md.
+Full details are in README.md. For coding agents: CHANGES SINCE 0.54.0.md.

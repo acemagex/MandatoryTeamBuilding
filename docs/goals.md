@@ -150,7 +150,7 @@ The owner's answers to the choices in [Damage and death](../coop/docs/design/dam
 - **Public,** with the licence below.
 - **One version:** both authors and all agents work on it by the same rules, and everything new comes in as a pull request.
 - **The ship builder,** a second mod by the first author, lives in the same repository, in its own folder and with its own DLL.
-- **How work gets into `main`:** "everyone works on their own branch, the other side's Claude looks it over, then it goes into main. Only main gets built for play tests." This replaces the merging without a second side of 2026-12-22 once the shared repository stands. Zips for playing come from `main` alone from now on.
+- **How work gets into `main`:** "everyone works on their own branch, the other side's Claude looks it over, then it goes into main. Only main gets built for play tests." This replaces the merging without a second side of 2026-12-22 once the shared repository stands. Zips for playing come from `main` alone from now on. Since [2026-12-30](#decisions-2026-12-30) nobody waits for the other side any more.
 - **`docs/goals.md` and `docs/lessons.md`** are part of the public repository.
 - **Licence** as in Faetouched: MIT for the code, our animations and art reserved.
 - **The new name is "Mandatory Team Building",** as it is "probably the biggest mod ever published for HSSB, and encompasses more than just basic co-op functionality". The owner: "Mandatory Team Building is perfect".
@@ -230,7 +230,8 @@ The owner's answers to the choices in [Damage and death](../coop/docs/design/dam
 - **The three quiet moves** are right as finished: "Yes, all three".
 - **The light on the visor** stays as the game shows it, a little paler than its picture. Its strength is in the dev menu.
 - **Moves by code:** rolling, a hand on a hole and a hand on a stump go into the game as in their three films.
-- **Crushed:** the way the plates are pushed in is right, its measure isn't yet: "Bend them in a little less, but in a wider area." The owner sees a new picture before it goes into the game.
+- **Crushed, from scratch:** "They still just look like debris has punched into them, not like they were crushed. In the game, it is basically always going to be a full face of the plates that is crushed." So no hole and no cracks around one spot: every hard part on that side goes in over its whole face. The owner sees a picture before it goes into the game, and 0.55.0 waits for it.
+- **Nobody waits for a review:** "Because rolling back is possible, neither me nor my friend need to wait on each other for reviews, as long as changes are documented." GitHub doesn't ask for one any more. Pull requests with a full form, both checks, and zips from `main` alone stay ([how](../AGENTS.md#how-work-gets-into-main)).
 
 ## Limits
 
