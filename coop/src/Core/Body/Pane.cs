@@ -25,6 +25,8 @@ namespace ShipCoop
                 readonly P3 mMiddle, mIn, mX, mY; readonly float[] mFar = new float[Ways]; readonly P3[] mRim = new P3[Ways]; readonly (float Down, float A, float B)[] mFrame = new (float, float, float)[Ways]; Line mFold; float mFolds;
 
                 public IEnumerable<Bit> Bits => mFacets.Select(f => f.Bit);
+                // Pressed from the side, what lies behind the glass doesn't lie behind the shell beside it, and has to be put there (Sinks)
+                public bool Sideways => Math.Abs(P3.Dot(mOf.mOutward, mX)) > 0.65f; public int Dark => mDark.Count;
 
                 // Null when the face doesn't touch the glass.
                 public static Pane Of(Work work, Box box, float might, Random dice)
@@ -139,9 +141,9 @@ namespace ShipCoop
                 {
                     foreach (var f in mFacets) foreach (var i in mOf.Points(f.Bit.Tri)) { var on = On(i); mOf.To(i, Place(i, out var loose, out var folds) + mIn * (folds + loose * f.In(on.X, on.Y))); mOf.mUv[i * 2] += loose * f.X * 0.22f; mOf.mUv[i * 2 + 1] += loose * f.Y * 0.22f; }   // the picture on it too: see Mirrors
                     // What one sees where a piece is missing, and between two of them
-                    var under = new Dictionary<int, int>(); foreach (var i in mDark) { if (!under.TryGetValue(i, out var n)) { var place = Place(i, out var loose, out var folds) + mIn * (0.005f + folds + loose * Behind); under[i] = n = mOf.Copy(i, mOf.mPieces); mOf.mAt[n] = place; mOf.mUnder[n] = -1; } mOf.mHollow.Add(n); }
+                    var under = new Dictionary<int, int>(); foreach (var i in mDark) { if (!under.TryGetValue(i, out var n)) { var place = Place(i, out var loose, out var folds) + mIn * (0.005f + folds + loose * Behind); under[i] = n = mOf.Laid(i, mOf.mPieces); mOf.mAt[n] = place; } mOf.mHollow.Add(n); }
                     // And the back of the glass, or somebody who looks in at a slant sees out through it
-                    under.Clear(); int Back(int i) { if (!under.TryGetValue(i, out var n)) { under[i] = n = mOf.Copy(i, mOf.mPieces); mOf.mAt[n] = mOf.mTo[i] + mIn * 0.0015f; mOf.mOut[n] = mOf.mOut[i] * -1; mOf.mUnder[n] = -1; } return n; }
+                    under.Clear(); int Back(int i) { if (!under.TryGetValue(i, out var n)) { under[i] = n = mOf.Laid(i, mOf.mPieces); mOf.mAt[n] = mOf.mTo[i] + mIn * 0.0015f; mOf.mOut[n] = mOf.mOut[i] * -1; } return n; }
                     foreach (var f in mFacets) for (var t = 0; t < f.Bit.Tri.Count; t += 3) if (Outer(f.Bit.Tri, t)) Put(mOf.mHollow, Back(f.Bit.Tri[t]), Back(f.Bit.Tri[t + 2]), Back(f.Bit.Tri[t + 1])); mOf.mPieces++;
                 }
             }

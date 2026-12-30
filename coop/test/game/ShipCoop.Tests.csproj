@@ -3,6 +3,7 @@
   <Import Project="..\..\Game.props" />
   <ItemGroup>
     <Compile Include="**\*.cs" />
+    <Compile Include="..\Darkness.cs" />   <!-- the offline tests measure with it too -->
     <ProjectReference Include="..\..\ShipCoop.csproj" Private="false" />
     <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(Managed)\UnityEngine.ImageConversionModule.dll" Private="false" />   <!-- the film in SufferingTest.cs -->
     <Reference Include="MonoMod.RuntimeDetour" HintPath="$(Core)\MonoMod.RuntimeDetour.dll" Private="false" />   <!-- the mouse in HiddenRun.cs -->

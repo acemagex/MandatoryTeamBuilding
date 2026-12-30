@@ -16,6 +16,8 @@ namespace ShipCoop
             Test("everything hard on a side ends at that level, in pieces, and the cloth and the limbs stay as they are", CrushPlates);
             Test("the visor goes in with its frame, cracked and whole, and a hard one has bits missing at the rim", CrushPane);
             Test("from any side, at any strength", CrushAround);
+            Test("the dark behind a crack lies behind the plate, also where that has a dip", CrushDark);
+            Test("the bare edges stay at their cracks when the second face presses the same plate again", CrushEdges);
             Test("the same places break the same way on every PC", CrushSame);
             Test("a piece of a body with none of the places on it doesn't break, and the rest does", CrushGone);
             Test("a crushed suit can be cut in two, and half of one crushed", CrushCut);
@@ -111,6 +113,36 @@ namespace ShipCoop
                 }
                 Check(all > 200 && dark < all * (might < 1 ? 0.03f : 0.2f), what + ": " + dark + " of " + all + " places are open");
             }
+        }
+        // The dark behind the cracks lies behind them, and never in or before the front: there it would be a black patch on a whole plate, as on the pack in run 260 of 2026-12-30. A front with a dip in it, which the thing just doesn't reach, had one.
+        static void CrushDark()
+        {
+            var suit = Dented(); var body = Person(); var stands = CrushRests(); var dice = new Random(5); var seen = 0; for (var n = 0; n < 40; n++)
+            {
+                P3 way = new P3((float)dice.NextDouble() * 0.5f - 0.25f, (float)dice.NextDouble() * 0.5f - 0.25f, n % 2 == 0 ? 1 : -1).Unit; var might = n % 5 / 4f; var made = Crush.Between(body, suit, Crush.Meets(body, suit, stands, way, might), might);
+                foreach (var side in Darkness.Round(way, true)) { var (before, dark, _, _) = Darkness.Of(made.Shape, side); seen += dark; Check(before * Darkness.Square < Darkness.Most, before * Darkness.Square + " cm2 of dark before the front, along " + way + " at " + might + ", seen from " + side); }
+            }
+            Check(seen > 100, "no crack was looked into: " + seen);
+        }
+        // Pressed from the sides, both faces meet the pack. The edges that the first one broke stayed where they were, as wires in the air beside it.
+        static void CrushEdges()
+        {
+            foreach (var might in new[] { 0, 0.5f, 1 })
+            {
+                var s = Crush.Between(Person(), Armored(), CrushFaces(P3.Right, might), might).Shape; var hard = s.Parts.Where(p => p.Kind == SuitPart.Plate || p.Kind == SuitPart.Pack || p.Kind == SuitPart.Helmet).SelectMany(p => s.Tri.Skip(p.First).Take(p.Count)).Distinct().Select(i => s.At[i]).ToArray(); var all = 0;
+                foreach (var p in s.Parts) if (p.Material == ShapePart.Edge || p.Material == ShapePart.Crease) foreach (var i in s.Tri.Skip(p.First).Take(p.Count).Distinct()) { all++; var at = s.At[i]; var near = 9f; foreach (var h in hard) { var off = h - at; near = Math.Min(near, P3.Dot(off, off)); } Check(near < 0.012f * 0.012f, "an edge " + Math.Sqrt(near) * 100 + " cm from any plate at " + might); }
+                Check(all > 100, "no edges at " + might);
+            }
+        }
+        static BodyShape sDented;
+        static BodyShape Dented()
+        {
+            if (sDented != null) return sDented; var suit = Armored(); var at = (P3[])suit.At.Clone(); foreach (var part in suit.Parts) if (part.Kind == SuitPart.Plate || part.Kind == SuitPart.Pack)
+            {
+                var its = Enumerable.Range(part.First, part.Count).Select(t => suit.Tri[t]).Distinct().ToArray(); var out_ = part.Kind == SuitPart.Plate ? 1 : -1; float front = its.Max(i => suit.At[i].Z * out_), low = its.Min(i => suit.At[i].Y), high = its.Max(i => suit.At[i].Y);
+                foreach (var i in its) { var up = (suit.At[i].Y - low) / (high - low); if (suit.At[i].Z * out_ > front - 0.001f && up > 0.3f && up < 0.7f) at[i] += P3.Ahead * (out_ * -(part.Kind == SuitPart.Plate ? 0.05f : 0.06f)); }
+            }
+            return sDented = new BodyShape { At = at, Out = suit.Out, Side = suit.Side, Uv = suit.Uv, Skin = suit.Skin, Tri = suit.Tri, Parts = suit.Parts, Piece = suit.Piece, Under = suit.Under, Pieces = suit.Pieces, Lump = suit.Lump };
         }
         // The material of what one sees
         static int CrushSees(BodyShape s, P3 from, P3 way)
