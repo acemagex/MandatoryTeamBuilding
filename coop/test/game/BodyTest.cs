@@ -242,7 +242,7 @@ namespace ShipCoop
         {
             foreach (var a in bent) a.Hide();
             var tools = new[] { Tool.Cutter, Tool.Grapple, Tool.Charge }; var view = Quaternion.Euler(0, 180, 0);
-            yield return For(2.5f, gone => { for (var i = 0; i < 3; i++) Step(bent[i], sStage + new Vector3((i - 1) * 1.4f, 0, 0), view, tools[i]); });
+            yield return For(3.2f, gone => { for (var i = 0; i < 3; i++) Step(bent[i], sStage + new Vector3((i - 1) * 1.4f, 0, 0), view, tools[i]); });
             for (var i = 0; i < 3; i++)
             {
                 var a = bent[i]; var hand = a.Body.Bone(Bones.RightHand).position; var held = a.Held;
