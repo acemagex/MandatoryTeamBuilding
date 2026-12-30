@@ -18,7 +18,7 @@ For whoever works on the mod, people and coding agents: what is new, where its c
 | Moves | Others are seen thrusting, burning, choking, pulled by air, bracing and pushing off, in 33 finished clips. Each fire gets one of two moves by chance | `src/Core/Body/ClipPlayer.cs`, `src/Players/Avatar.cs` | `docs/design/animation.md` | 24 |
 | Quiet moves | Floating idle, a tool held ready, and switching tools. The new tool is there after 0.43 s, and every tool sits higher and further ahead of the chest | the same | the same | 41 |
 | Holes and stumps | Somebody with a hole folds over it and a free hand goes there. A stump is held until it is closed. Worked out by the code, wherever the wound is | `src/Core/Body/WoundHold.cs`, `StumpHold.cs`, `Flinch.cs` | `docs/design/player-body.md` | 43 |
-| Holes in a cut limb | A hole goes on bleeding and hissing when a cut in two goes through the same limb and leaves it on the shorter end | `src/Core/Body/BodyPiece.cs`, `src/Players/Wounds.cs` | the same | issue 46 |
+| Holes in a cut limb | A hole goes on bleeding and hissing when a cut in two goes through the same limb and leaves it on the shorter end | `src/Core/Body/BodyPiece.cs`, `src/Players/Wounds.cs` | the same | 47 |
 | Rolling | The body goes along with a roll by code. The pack slides down up to 6 cm, so that the helmet stays clear of it | `src/Core/Body/Rolls.cs` | the same | 44 |
 | Hips | After a long roll they come all the way back under the view | `src/Core/Body/BodyMotion.cs` | the same | 23 |
 | Frozen | A frozen body stays locked for good. It doesn't thaw any more | `src/Core/Body/Fate.cs`, `src/Core/AfterDeath.cs` | `docs/design/damage-and-death.md` | 31 |
@@ -28,6 +28,7 @@ For whoever works on the mod, people and coding agents: what is new, where its c
 | Crushed | The suit is broken where two things met it: plates, cloth, helmet, and air that shoots out. **How the plates look is being made again** | `src/Core/Body/Crush.cs` | the same | 33 |
 | The dead stay as they died | Charred, frozen and broken bodies are still so in the next shift, after a restart, and for whoever joins late | `src/Core/Body/KeptBody.cs`, `src/Ship/SharedBodies.cs` | `docs/design/damage-and-death.md` | 32 |
 | Cut-off limbs | A limb of an earlier life is in the same place for everybody, and can be cut | `src/Ship/SharedBodies.cs` | `docs/design/netcode/n6-bodies.md` | 25 |
+| Inside of a cut | Bones and organs come sooner after a long cut, as along a thigh: in half of the time, and lengthwise through the body in a quarter | `src/Core/Body/Section.cs` | `docs/design/skeleton-inside.md` | 48 |
 | Visor | Its rim lights up when a team-mate writes or pings | `src/Core/RimLight.cs`, `src/Damage/VisorLook.cs` | `docs/design/sound-and-ui.md` | 37 |
 | Kiosk | It sells a limb also after a change of number or host, and takes no money without one. Alone it says why it doesn't | `src/Damage/LimbShop.cs`, `src/Core/NewLimbs.cs` | `docs/design/replacement-limb.md` | 36 |
 | Story | When the mod loads the Hab again, it presses on from the loading screen by itself | `src/HabReload.cs` | `docs/design/crew-story.md` | 22 |
@@ -51,5 +52,5 @@ Nothing changes in the game's own saves. The mod's file with the dead beside the
 
 ## Known, and not solved
 
-- The first cut of a session can take up to a second until its inside is there.
+- After a long cut, as along both thighs, it can take about half a second until its inside is there. Behind a splitsaw nobody sees that, as the end still glows.
 - What else is known is in `START HERE.txt`, under NOT SEEN IN THE GAME YET and NOT FIXED OR NOT SHARED YET.
