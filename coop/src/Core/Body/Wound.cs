@@ -341,7 +341,7 @@ namespace ShipCoop
 
         // Which of a half's own bones hang together, and who takes over from a lost one. Skin that followed bones of two limbs, or of the other half, would
         // stretch between them like gum. So each point follows bones that hang together, or the nearest one along the body.
-        sealed class Kin
+        internal sealed class Kin
         {
             const int Reach = 5;                               // bones along the body. What has none of its own that near is left out: fingertips without a finger, say
             public readonly int[] Group = new int[Bones.All];  // the same for bones that hang together, -1 for lost ones

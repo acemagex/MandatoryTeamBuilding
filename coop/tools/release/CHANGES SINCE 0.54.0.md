@@ -18,6 +18,7 @@ For whoever works on the mod, people and coding agents: what is new, where its c
 | Moves | Others are seen thrusting, burning, choking, pulled by air, bracing and pushing off, in 33 finished clips. Each fire gets one of two moves by chance | `src/Core/Body/ClipPlayer.cs`, `src/Players/Avatar.cs` | `docs/design/animation.md` | 24 |
 | Quiet moves | Floating idle, a tool held ready, and switching tools. The new tool is there after 0.43 s, and every tool sits higher and further ahead of the chest | the same | the same | 41 |
 | Holes and stumps | Somebody with a hole folds over it and a free hand goes there. A stump is held until it is closed. Worked out by the code, wherever the wound is | `src/Core/Body/WoundHold.cs`, `StumpHold.cs`, `Flinch.cs` | `docs/design/player-body.md` | 43 |
+| Holes in a cut limb | A hole goes on bleeding and hissing when a cut in two goes through the same limb and leaves it on the shorter end | `src/Core/Body/BodyPiece.cs`, `src/Players/Wounds.cs` | the same | issue 46 |
 | Rolling | The body goes along with a roll by code. The pack slides down up to 6 cm, so that the helmet stays clear of it | `src/Core/Body/Rolls.cs` | the same | 44 |
 | Hips | After a long roll they come all the way back under the view | `src/Core/Body/BodyMotion.cs` | the same | 23 |
 | Frozen | A frozen body stays locked for good. It doesn't thaw any more | `src/Core/Body/Fate.cs`, `src/Core/AfterDeath.cs` | `docs/design/damage-and-death.md` | 31 |
@@ -50,6 +51,5 @@ Nothing changes in the game's own saves. The mod's file with the dead beside the
 
 ## Known, and not solved
 
-- A hole in a limb stops bleeding when a cut in two goes through that same limb and leaves the hole on the shorter end.
 - The first cut of a session can take up to a second until its inside is there.
 - What else is known is in `START HERE.txt`, under NOT SEEN IN THE GAME YET and NOT FIXED OR NOT SHARED YET.
