@@ -101,7 +101,7 @@ namespace ShipCoop
                 for (var i = 0; i < spots.Length; i++) foreach (var right in new[] { limb == 2, limb != 2 })   // the hand on that side first
                 {
                     if (right ? !rightFree : !leftFree) continue; var one = Put(girth, stands, i == 0 ? bone : i < 3 ? hip + 1 : hip, spots[i], right, number, Leg, null, null);
-                    if (one != null && (one.Score < Lies || i == spots.Length - 1)) { if (i < 3 && bone != hip) one.Takes = 1.2f; two[right ? 0 : 1] = one; return two; }   // the knee comes to meet the hand that goes to a shin, and the elbow would snap shut
+                    if (one != null && (one.Score < Lies || i == spots.Length - 1)) { if (i < 3 && bone != hip) one.Takes = 1.25f; two[right ? 0 : 1] = one; return two; }   // the knee comes to meet the hand that goes to a shin, and the elbow would snap shut
                 }
                 return two;
             }

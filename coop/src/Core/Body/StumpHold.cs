@@ -23,6 +23,7 @@ namespace ShipCoop
         const float NoHand = 60;                             // and none at all
         internal const float Opens = 4.9f, Lowers = 5.4f;    // when the hand leaves, and when the arm does, by the reaction's clock. It doesn't get that far before the stump is closed
         const float Thigh = 0.09f, Shin = 0.075f;            // how thick a leg is, from the middle
+        const float LegTakes = 1.4f, ArmTakes = 1.25f;       // how much longer than to a hole a hand takes to a stump: that comes to meet it, and the elbow would snap open or shut
         const int Ways = 6;                                  // so many ways to hold the limb are tried with the hand
 
         // Which way the upper arm and the forearm go, as the upper chest sees them, for the right one. For an arm that is off above the elbow only the first counts.
@@ -139,7 +140,7 @@ namespace ShipCoop
                 var across = P3.Cross(along, out_).Unit; foreach (var slant in new[] { -30, 0, 30, 150, 180, 210 }) Add(there, out_, Q4.About(out_, slant) * across, 0, over ? Joint : Above, Skin);
             }
             if (!Best(girth, stands, null, bone, shoulder, upper, fore, longest, all, hurt, tries, 480, 40, out var best)) return null;
-            var press = new Press { Number = number * 4 + 1, Bone = bone, At = best.Wrist, Turn = Turned(best.Fingers, best.Faces, side), Elbow = best.Elbow, Since = 0.35f, Until = Opens, Open = true, Deep = best.Deep, Off = best.Off, Score = best.Score, Costs = best.Costs };
+            var press = new Press { Number = number * 4 + 1, Bone = bone, At = best.Wrist, Turn = Turned(best.Fingers, best.Faces, side), Elbow = best.Elbow, Since = 0.35f, Until = Opens, Open = true, Takes = arm ? ArmTakes : LegTakes, Deep = best.Deep, Off = best.Off, Score = best.Score, Costs = best.Costs };
             var j = new Joints(body); j.Set(calm.Pose); Lead(j, press, right); press.Wrist = (j.Turned(shoulder + 1).Back * j.Turned(shoulder + 2)).Unit; Close(girth, calm, press, right, false); return press;
         }
     }
