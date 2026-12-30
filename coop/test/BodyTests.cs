@@ -311,10 +311,10 @@ namespace ShipCoop
             }
         }
 
-        // Each dial has a number here and each number a dial, but for how the legs hang when there is no clip, and for the reaction to a hole: nothing in the game starts that yet, so its dials would do nothing.
+        // Each dial has a number here and each number a dial, but for how the legs hang when there is no clip.
         static void FeelFromDials()
         {
-            var fields = typeof(BodyFeel).GetFields().Where(f => !f.IsStatic).ToArray(); var alone = new[] { "ThighRight", "ThighLeft", "KneeRight", "KneeLeft", "FootDown", "HoleJerk", "HoleFold", "HoleSide", "HoleBack", "HoleSpeed", "HoleHand", "HoleBow", "HoleBowFor" };
+            var fields = typeof(BodyFeel).GetFields().Where(f => !f.IsStatic).ToArray(); var alone = new[] { "ThighRight", "ThighLeft", "KneeRight", "KneeLeft", "FootDown" };
             var dials = Dials.List.All.Where(d => d.Key.StartsWith("body.")).ToArray(); Check(dials.Length == fields.Length - alone.Length, dials.Length + " dials for " + fields.Length + " numbers");
             try
             {

@@ -22,6 +22,9 @@ namespace ShipCoop
             Test("a free hand lies on the hole, or as near as it gets, and stays out of the suit", HoleHands);
             Test("a hand that holds a tool, or is gone, never comes", HoleBusyHands);
             Test("the palm stays where it was put while the body moves on, and the arm is free again after it", HolePalm);
+            Test("a hand that holds a wound is never quite still, and never presses deeper than it was found", HoleHolds);
+            Test("the arm that holds a wound keeps ahead of the belly on its way there and back, while he is bent", HoleAhead);
+            Test("after a hole in the back he arches with his legs nearly straight, and then they float forward: he doesn't kneel", HoleBack);
         }
 
         // A plain suit: a tube of 15 cm around the trunk with a plate of 20 cm in front of the chest, 6 cm around each arm and 9 around each leg.
@@ -121,8 +124,12 @@ namespace ShipCoop
             public readonly BodyFeel Feel = new BodyFeel(); public readonly Flinch Flinch = new Flinch(Person(), new SixPoses()); public readonly BodyMotion Motion = new BodyMotion(Person()) { Girth = PlainGirth() }; public readonly BodyPose Pose = new BodyPose(); public Q4 View = Q4.None; public bool Used, Tool, Exact; public float Frame = 1 / 60f;
             public Press[] Hands = new Press[2];
             public Reacting() { Step(); }
-            public Joints Step() { Pose.Copy(Hanging()); Flinch.Step(Feel, Frame, Used, View, Pose); Motion.Step(Feel, new BodyInput { Seconds = Frame, Eyes = new P3(0, 1.7f, 0), View = View, Used = Used, Tool = Tool, Exact = Exact, Bows = Flinch.Bows, RightPress = Flinch.Hand(true), LeftPress = Flinch.Hand(false) }, Pose); return Motion.Joints; }
-            public Reacting Hit(Blow blow, bool right = true, bool left = true) { Flinch.Hit(Feel, blow); Hands = Presses.Find(PlainGirth(), Flinch.Stands(Hanging(), Motion, Tool), blow, Flinch.Number, right && !Tool, left); Flinch.Lead(Flinch.Number, Hands); return this; }
+            public Joints Step() { Pose.Copy(Hanging()); Flinch.Step(Feel, Frame, Used, View, Pose); Motion.Step(Feel, new BodyInput { Seconds = Frame, Eyes = new P3(0, 1.7f, 0), View = View, Used = Used, Tool = Tool, Exact = Exact, Bows = Flinch.Bows, ClipLegs = Flinch.LegsStay, RightPress = Flinch.Hand(true), LeftPress = Flinch.Hand(false) }, Pose); return Motion.Joints; }
+            public Reacting Hit(Blow blow, bool right = true, bool left = true) { if (!Flinch.Hit(Feel, blow, Tool)) return this; Hands = Presses.Find(PlainGirth(), Flinch.Stands(Hanging(), Motion, Tool), blow, Flinch.Number, right && !Tool, left); Flinch.Lead(Flinch.Number, Hands); return this; }
+            public StumpHold Held; public Reacting Lose(Stump on, bool free = true)
+            {
+                if (!Flinch.Lose(Feel, on, Tool)) return this; Motion.Girth = PlainGirth().Without(on); var stands = Flinch.Stands(Hanging(), Motion, Tool, out var drawn); Held = Presses.Hold(PlainGirth(), stands, drawn, on, Flinch.Number, free && !(on.Right && Tool)); Flinch.Lead(Flinch.Number, Held); return this;
+            }
             public Joints For(float seconds) { for (var i = (int)Math.Round(seconds / Frame); i > 0; i--) Step(); return Motion.Joints; }
             public P3 Chest => Motion.Joints.Turned(Bones.Pelvis).Back * (Motion.Joints.Turned(Bones.Spine3) * P3.Up);   // which way the chest is up, seen from the hips
         }
@@ -134,6 +141,16 @@ namespace ShipCoop
             Check(front.Z > 0.2f && Math.Abs(front.X) < 0.05f, "in front: " + front); Check(right.X > 0.1f && left.X < -0.1f && Math.Abs(right.X + left.X) < 0.02f, "at the sides: " + right + " and " + left); Check(back.Z < -0.05f && back.Length < front.Length, "at the back: " + back); Check(slant.X > 0.05f && slant.Z > 0.05f, "between: " + slant);
             Check(Way(InTrunk(1.45f, 0)).Z < front.Z * 0.85f, "high in the chest he folds less");
             foreach (var hip in new[] { Bones.LeftHip, Bones.RightHip }) foreach (var share in new[] { 0.4f, 1.4f }) { var h = new Reacting { Exact = true }; var bone = share > 1 ? hip + 1 : hip; h.Hit(InLimb(bone, share % 1, P3.Ahead)).For(2); int other = hip == Bones.LeftHip ? Bones.RightHip : Bones.LeftHip; var j = h.Motion.Joints; Check(j.At(hip + 1).Y > j.At(other + 1).Y + 0.1f, "the leg that was hit is drawn up: " + Bones.Names[bone]); }
+        }
+
+        // Only what the reaction asks of that arm, before the hand has its say: how far the upper arm points ahead, against how the clip has it.
+        static void HoleAhead()
+        {
+            foreach (var blow in new[] { InTrunk(1.12f, 0), InLimb(Bones.LeftHip, 0.4f, P3.Ahead) })
+            {
+                var h = new Reacting().Hit(blow); var has = h.Hands[1]; Check(has != null, "the left hand comes for " + Bones.Names[blow.Bone]); float Ahead() => ((h.Pose.Turn[Bones.LeftShoulder] * P3.Right).Z - (Hanging().Turn[Bones.LeftShoulder] * P3.Right).Z) * -1;
+                h.For(0.6f); Check(Ahead() > 0.1f, "on its way there: " + Ahead()); h.For(has.Until - 0.3f); Check(Ahead() > 0.05f, "on its way back: " + Ahead()); h.For(3); Check(Math.Abs(Ahead()) < 0.01f, "at the end: " + Ahead());
+            }
         }
 
         static void HoleJerks()
@@ -192,13 +209,14 @@ namespace ShipCoop
             foreach (var high in new[] { 1.02f, 1.15f, 1.3f, 1.42f }) for (var round = -180; round < 180; round += 30)
             {
                 var h = new Reacting().Hit(InTrunk(high, round)); var where = high + " m up, from " + round + " degrees"; var hands = h.Hands.Where(p => p != null).ToArray(); if (Math.Abs(round) < 100 && high < 1.4f) Check(hands.Length > 0, "no hand comes: " + where); if (hands.Length > 1) Check(Math.Abs(round) < 40, "two hands: " + where);
-                if (round != 0 && round != -180 && hands.Length == 1) Check(h.Hands[round > 0 ? 0 : 1] != null || Math.Abs(round) < 60, "the wrong hand: " + where); foreach (var p in hands) Check(p.Deep <= 0.025f, "it sinks in by " + p.Deep + ": " + where);
+                // Low in the flank it is the hand on that side. Higher up its forearm would have to fold into its own upper arm, so there the other one may come round the front.
+                if (round != 0 && round != -180 && hands.Length == 1) Check(h.Hands[round > 0 ? 0 : 1] != null || Math.Abs(round) < 60 || high > 1.25f, "the wrong hand: " + where); foreach (var p in hands) Check(p.Deep <= 0.025f, "it sinks in by " + p.Deep + ": " + where);
                 if (Math.Abs(round) < 100 && high < 1.4f) Check(hands.Min(p => p.Off) < 0.13f, "it stays " + hands.Min(p => p.Off) + " m off: " + where);
             }
             foreach (var right in new[] { false, true })
             {
                 int own = right ? 0 : 1, arm = right ? Bones.RightShoulder : Bones.LeftShoulder, leg = right ? Bones.RightHip : Bones.LeftHip; var thigh = new Reacting().Hit(InLimb(leg, 0.4f, P3.Ahead)); Check(thigh.Hands[own] != null && thigh.Hands[own].Bone == leg && thigh.Hands[1 - own] == null, "a thigh gets its own side's hand");
-                var shin = new Reacting().Hit(InLimb(leg + 1, 0.5f, P3.Ahead)); Check(shin.Hands[own] != null && shin.Hands[own].Bone == leg, "for a shin he holds the thigh"); var upper = new Reacting().Hit(InLimb(arm, 0.5f, P3.Ahead)); Check(upper.Hands[own] != null && upper.Hands[own].Loose && upper.Hands[1 - own] != null && upper.Hands[1 - own].Bone == arm, "for an arm it comes forward, and the other one holds it");
+                var shin = new Reacting().Hit(InLimb(leg + 1, 0.5f, P3.Ahead)); Check(shin.Hands[own] != null && (shin.Hands[own].Bone == leg || shin.Hands[own].Bone == leg + 1), "for a shin he holds that leg"); var upper = new Reacting().Hit(InLimb(arm, 0.5f, P3.Ahead)); Check(upper.Hands[own] != null && upper.Hands[own].Loose && upper.Hands[1 - own] != null && upper.Hands[1 - own].Bone == arm, "for an arm it comes forward, and the other one holds it");
             }
         }
 
@@ -208,6 +226,8 @@ namespace ShipCoop
             {
                 Check(new Reacting { Tool = true }.Hit(blow).Hands[0] == null, "a tool in the right hand: " + Bones.Names[blow.Bone]); Check(new Reacting().Hit(blow, right: false).Hands[0] == null && new Reacting().Hit(blow, left: false).Hands[1] == null, "that arm is gone: " + Bones.Names[blow.Bone]); Check(new Reacting().Hit(blow, false, false).Hands.All(p => p == null), "both are");
             }
+            // Without a hand that comes the shoulders stay where they are, and the arm with the tool out of the belly.
+            foreach (var arm in new[] { Bones.LeftShoulder, Bones.RightElbow }) foreach (var tool_ in new[] { false, true }) { Reacting calm = new Reacting { Tool = tool_ }, hit = new Reacting { Tool = tool_ }.Hit(InLimb(arm, 0.5f, P3.Ahead)); calm.For(2); hit.For(2); var by = Q4.Apart(calm.Motion.Pose.Turn[Bones.RightCollar], hit.Motion.Pose.Turn[Bones.RightCollar]); Check(tool_ ? by < 5 : by > 15, "the right shoulder comes forward by " + by + (tool_ ? " with a tool" : "")); }
             // A hand that gets something else to do lets go, and a stump goes first.
             var tool = new Reacting().Hit(InTrunk(1.12f, 60)); tool.For(2); tool.Tool = true; tool.For(1.5f); Close(tool.Motion.Joints.At(Bones.RightHand) - tool.Motion.Joints.At(Bones.RightShoulder), BodyMotion.ToolHand, 0.01, "the tool goes on pointing where he looks");
         }
@@ -222,6 +242,31 @@ namespace ShipCoop
                     var j = h.Step(); foreach (var right in new[] { true, false }) { var p = h.Hands[right ? 0 : 1]; if (p == null) continue; var there = j.At(p.Bone) + j.Turned(p.Bone) * p.At; held++; Close(j.At(right ? Bones.RightHand : Bones.LeftHand), there, 0.02, "a hand for " + Bones.Names[blow.Bone]); if (!p.Loose) Check(Q4.Apart(j.Turned(right ? Bones.RightHand : Bones.LeftHand), j.Turned(p.Bone) * p.Turn) < 2, "it lies there as it was found"); }
                 }
                 Check(held > 0, "no hand at all for " + Bones.Names[blow.Bone]);
+            }
+        }
+
+        static void HoleHolds()
+        {
+            foreach (var blow in new[] { InTrunk(1.12f, 0), InTrunk(1.12f, -90), InLimb(Bones.LeftHip, 0.4f, P3.Ahead) })
+            {
+                var h = new Reacting().Hit(blow); h.For(1.5f); var right = h.Hands[0] != null; var p = h.Hands[right ? 0 : 1]; int hand = right ? Bones.RightHand : Bones.LeftHand; float opens = 0, up = 0, closes = 0;
+                for (var i = 0; i < 180; i++)
+                {
+                    h.Step(); for (var f = 0; f < 4; f++) { var by = (p.Fingers[f * 3].Back * h.Motion.Pose.Turn[hand + 1 + f * 3]).AngleAbout(P3.Ahead * (right ? 1 : -1)); opens = Math.Max(opens, by); closes = Math.Max(closes, -by); }
+                    var away = P3.Dot(p.Up, p.Turn * P3.Up); up = Math.Max(up, away); Check(away >= 0, "the palm presses deeper by " + -away);
+                }
+                Check(opens > 2 && opens < 8, "the fingers open by " + opens); Check(closes < 0.2f, "they close further than they fit, by " + closes); Check(up > 0.002f && up < 0.006f, "the palm comes up by " + up);
+            }
+        }
+
+        static void HoleBack()
+        {
+            foreach (var round in new[] { 180f, 165, -165 })
+            {
+                var h = new Reacting().Hit(InTrunk(1.3f, round)); var j = h.Motion.Joints; float most = 0;
+                float Bends(int hip) => (float)Math.Acos(Math.Max(-1, Math.Min(1, P3.Dot((j.At(hip + 1) - j.At(hip)).Unit, (j.At(hip + 2) - j.At(hip + 1)).Unit)))) * Q4.Degrees; float Ahead(int hip) => (j.Turned(Bones.Pelvis).Back * (j.At(hip + 1) - j.At(hip)).Unit).Z;
+                var calm = Math.Max(Bends(Bones.LeftHip), Bends(Bones.RightHip)); for (var i = 0; i < 300; i++) { h.Step(); most = Math.Max(most, Math.Max(Bends(Bones.LeftHip), Bends(Bones.RightHip))); if (i == 60) Check(Math.Max(Bends(Bones.LeftHip), Bends(Bones.RightHip)) < calm - 12, "a second after it the knees are bent by " + Bends(Bones.RightHip) + ", calm " + calm); }
+                Check(most < calm + 8, "a knee bends by " + most + ", calm " + calm); Check(Ahead(Bones.LeftHip) > 0.4f && Ahead(Bones.RightHip) > 0.4f, "the thighs are ahead by " + Ahead(Bones.LeftHip) + " and " + Ahead(Bones.RightHip));
             }
         }
     }

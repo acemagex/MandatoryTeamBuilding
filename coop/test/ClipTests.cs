@@ -43,8 +43,7 @@ namespace ShipCoop
         static void ClipsOfTheMod()
         {
             var wrong = new List<string>(); var own = ClipStore.Own(wrong.Add); Check(wrong.Count == 0, string.Join("; ", wrong));
-            foreach (var name in BodyClips.Approved) Check(name.StartsWith("hit_", StringComparison.Ordinal) && own[name] != null, "the owner approved " + name + ", and it isn't there");
-            foreach (var name in new[] { BodyClips.Drift, BodyClips.SwitchTool, "thrust_hold" }) Check(own[name] != null, "there is a clip " + name);
+            foreach (var name in new[] { BodyClips.Drift, BodyClips.SwitchTool, "thrust_hold", Flinch.Poses }) Check(own[name] != null, "there is a clip " + name);
             foreach (var name in new[] { "burn_hold", "burn_b_hold" }) Check(own[name].Events.Any(e => e.Name == BodyClips.Hit), name + " says when a hand hits the suit");
             Check(own[BodyClips.PushOff].Events.Count(e => e.Name == BodyClips.LetGo) == 1, "pushing off says when the hands leave the wall");
             Check(string.Join(" ", own[BodyClips.SwitchTool].Events.Select(e => e.Name)) == "swap up", "changing the tool says when that is, and when the hand comes up");
@@ -293,14 +292,6 @@ namespace ShipCoop
                 clips.Struck(Bones.Pelvis); var last = now(Bones.Spine1); for (var i = 0; i < 150; i++) { if (i > 0 && i < 70 && i % 14 == 0) clips.Struck(Bones.Pelvis); Play(clips, 1 / 60f, Push.None); var a = now(Bones.Spine1); Check(a < 42.5f && Math.Abs(a - last) < 6, "many: " + last + " to " + a); last = a; } Near(last, 12, 0.05, "and all is over");
             }
             var none = Chosen(MakeMove("drift", 4, true)); Check(!none.Struck(Bones.LeftHand) && !none.Struck(Bones.Head) && !none.Struck(-1) && !none.Struck(999), "without a clip, or nowhere");
-            // Somebody is hit: only what the owner has approved plays.
-            var kept = BodyClips.Approved.ToArray(); BodyClips.Approved.Clear(); var some = Stored(MakeMove("drift", 4, true), MakeMove("hit_arm_left", 1)); some.Add(blow); var hits = new BodyClips(some, Person());
-            try
-            {
-                Check(!hits.Reacts(Bones.Spine2) && !hits.Reacts(Bones.LeftHand) && hits.Added == null && !hits.Reacts(Bones.Head) && !hits.Reacts(-1), "nothing is approved"); BodyClips.Approved.Add("hit_belly");
-                Check(hits.Reacts(Bones.Spine2) && hits.Added == "hit_belly" && !hits.Reacts(Bones.LeftHand) && !hits.Reacts(Bones.Head), "one is, and only that one plays");
-            }
-            finally { BodyClips.Approved.Clear(); BodyClips.Approved.UnionWith(kept); }
             // About the bone's own axes: a bent elbow bends further, whichever way the arm is held.
             var pose = new BodyPose(); var turned = Q4.About(new P3(0.3f, 0.5f, -0.2f).Unit, 70); pose.Turn[Bones.LeftElbow] = turned * Q4.About(P3.Up, 50); var change = new BodyPose(); change.Turn[Bones.LeftElbow] = Q4.About(P3.Up, 25); pose.Add(change); Near(Q4.Apart(pose.Turn[Bones.LeftElbow], turned * Q4.About(P3.Up, 75)), 0, 0.02, "an elbow");
             foreach (var b in new[] { Bones.LeftKnee, Bones.RightKnee }) { pose.Clear(); pose.Turn[b] = Q4.About(P3.Right, 20); change.Clear(); change.Turn[b] = Q4.About(P3.Right, -50); pose.Add(change); Near(pose.Turn[b].AngleAbout(P3.Right), 2, 0.02, "a knee never bends the other way"); }

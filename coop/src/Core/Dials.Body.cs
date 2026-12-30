@@ -45,6 +45,15 @@ namespace ShipCoop
             public static readonly Dial HandTurn = Dial.Look("Hand's turn", 400, 50, 2000, "° per s", "A hand turns no faster than this on its way.");
             public static readonly Dial TurnedAside = Dial.Look("Chest follows the head", 60, 20, 90, "°", "The head turns this far off the chest, then the chest follows.");
 
+            public static readonly Dial HoleJerk = Dial.Look("Hole, jerk", 6, 0, 30, "°", "How far the part that a stinger hits gives way, for a moment.");
+            public static readonly Dial HoleFold = Dial.Look("Hole, bend", 100, 0, 130, "%", "How far the body bends round a hole or over a stump. 100: as in the approved poses.");
+            public static readonly Dial HoleSide = Dial.Look("Hole in the side, bend", 80, 0, 130, "%", "The same for a hole in the side, on top of that.");
+            public static readonly Dial HoleBack = Dial.Look("Hole in the back, bend", 50, 0, 130, "%", "How far it arches for a hole in the back.");
+            public static readonly Dial HoleSpeed = Dial.Look("Hole, tempo", 100, 40, 200, "%", "How fast it all goes. At 100 it is over after 7.7 s.");
+            public static readonly Dial HoleHand = Dial.Look("Hand to a wound", 0.75f, 0.2f, 3, "s", "How long a hand takes to a hole or a stump and back.");
+            public static readonly Dial HoleBow = Dial.Look("Hole, head hangs", 25, 0, 40, "°", "How far the head hangs down at first. Only on the others.");
+            public static readonly Dial HoleBowFor = Dial.Look("Hole, head hangs for", 2.5f, 0.5f, 6, "s", "How long. It ends sooner when the player looks around.");
+
             public static readonly Dial BlowFrom = Dial.Look("Blow, felt from", 2, 0, 10, "m/s", "Slower than this, hitting something does nothing.");   // below BlowFull whatever the two say
             public static readonly Dial BlowFull = Dial.Look("Blow, full at", 20, 12, 40, "m/s", "From here on it gets no worse. Bits and blood go by the same.");
             public static readonly Dial BlowBend = Dial.Look("Blow, bend", 100, 0, 130, "%", "How far the body closes round the place that was struck.");

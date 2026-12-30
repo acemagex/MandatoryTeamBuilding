@@ -49,8 +49,8 @@ namespace ShipCoop
             // A test of the game starts with everything as usual, whatever this player has changed, and writes nothing into their settings.
             // Before the first setting: one that is new to the file is written into it at once.
             if (testing) Config.SaveOnConfigSet = false;
-            coop.Kit = new BodyKit(coop.Log);
             coop.Moves = ClipStore.Own(coop.Log.LogWarning);
+            coop.Kit = new BodyKit(coop.Log, coop.Moves[Flinch.Poses]);
             coop.Own = new OwnBody(coop.Kit, coop.Moves, coop.Suits.Paint, coop.Log);
             coop.Dead = new Bodies(coop);
             coop.GoreLevel = Config.Bind("Game", "Gore", Gore.Full, "What you see of wounds: Full (flesh and blood), Reduced (dark, burnt ends) or Off (ends closed with cloth). Only the looks on your PC change: what is cut off is there for everyone. The F8 menu has it too.");
