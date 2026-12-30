@@ -19,8 +19,6 @@ namespace ShipCoop
         static readonly List<OnDead> sDead = new List<OnDead>();
         static int sLooked; static double sAsk;
 
-        // Whether whoever died from current twitches. Any move that the code works out needs the owner's yes to a video first (docs\animation-pipeline.md), and this one has none yet. Run 260 puts it on, and films it for that.
-        public static bool Twitches = false;
         public static int Twitched, Kept;      // for tests. Kept: how often something went over from a player to their body
 
         sealed class OnDead
@@ -208,7 +206,7 @@ namespace ShipCoop
         {
             for (var limb = 1; limb < Limbs.Count; limb++)
             {
-                var pull = Twitches ? one.Goes.Pulled(limb, since) : -1; var now = one.Cramps[limb];
+                var pull = one.Goes.Pulled(limb, since); var now = one.Cramps[limb];
                 if (now != null && now.Pull != pull) { now.Ends(); one.Cramps[limb] = now = null; }
                 if (pull < 0) continue;
                 if (now == null) foreach (var piece in one.Of.Pieces) if (Pulls(piece, limb)) { one.Cramps[limb] = now = new Cramp(piece, limb, pull); break; }
