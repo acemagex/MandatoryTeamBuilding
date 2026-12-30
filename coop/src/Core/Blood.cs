@@ -139,7 +139,7 @@ namespace ShipCoop
                 case Spill.Drip: return K(1, 1, 30, 0.05f, 0.2f, 0);
                 case Spill.Beat: return K(6, 6, 16, 0.6f, 1.8f, 0, Flow.Beat);
                 case Spill.Shreds: return K(6, 12, 75, 0.3f, 2.5f, 0);
-                case Spill.Glass: return K(12, 12, 80, 0.2f, 1.8f, 0);
+                case Spill.Glass: return K(3, 12, 80, 0.2f, 1.8f, 0);
                 case Spill.Embers: return K(6, 6, 180, 1, 4, 1);
                 case Spill.Processed: return K(0, 0, 180, 0, 0, 1);
                 case Spill.Vanish: return K(0, 0, 180, 0, 0, 0.6f);

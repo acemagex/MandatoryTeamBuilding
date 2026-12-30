@@ -121,7 +121,9 @@ namespace ShipCoop
         static void CrushAround()
         {
             var dice = new Random(3); P3 Turn() => new P3((float)dice.NextDouble() * 2 - 1, (float)dice.NextDouble() * 2 - 1, (float)dice.NextDouble() * 2 - 1).Unit; var stands = new Joints(Person()); stands.Set(Bending());
-            for (var n = 0; n < 24; n++) { var way = Turn(); var might = (float)dice.NextDouble(); var its = Crush.Meets(Person(), Armored(), stands, way, might); Check(its.Length >= 2 && its.Length <= Crush.Most, "places along " + way); var made = Crush.Between(Person(), Armored(), its, might); Check(made != null, "nothing broke along " + way); CrushWhole(Armored(), made, "along " + way); }
+            int glass = 0, whole = 0; for (var n = 0; n < 24; n++) { var way = Turn(); var might = (float)dice.NextDouble(); var its = Crush.Meets(Person(), Armored(), stands, way, might); Check(its.Length >= 2 && its.Length <= Crush.Most, "places along " + way); var made = Crush.Between(Person(), Armored(), its, might); Check(made != null, "nothing broke along " + way); CrushWhole(Armored(), made, "along " + way); if (made.Shape.Parts.Any(p => p.Material == ShapePart.Crease)) { glass++; Check(its.Any(m => Crush.Glass(Person(), m)), "its visor broke along " + way + ", and nobody says so"); } else whole++; }
+            Check(glass > 4 && whole > 0, "the visor broke " + glass + " times and stayed whole " + whole);
+            Check(!CrushFaces(P3.Ahead, 1).Where(m => (Person().SkinTurned[m.Bone] * m.Way).Z > 0.5f).Any(m => Crush.Glass(Person(), m)), "it was the back of the helmet");
         }
 
         static void CrushSame()

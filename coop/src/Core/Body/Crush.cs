@@ -36,6 +36,9 @@ namespace ShipCoop
 
     public static partial class Crush
     {
+        // Whether it was the visor's side of the helmet: then its glass has broken, and none of what we lay on a visor belongs on it any more.
+        public static bool Glass(Skeleton body, Met met) => met.Bone == Bones.Head && P3.Dot(body.SkinTurned[Bones.Head] * met.Way.Unit, P3.Ahead) < 0.5f;
+
         public const int Most = 4;                  // places: two faces, and each may meet the chest and the head
         const int Chest = Bones.Spine3, Head = Bones.Head;   // the pack hangs on the one, the helmet on the other, and the chest plate goes with the pack
         const float Large = 0.16f;                  // metres from corner to corner: smaller things don't say where a front is

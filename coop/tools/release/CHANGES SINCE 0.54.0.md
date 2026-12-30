@@ -25,7 +25,7 @@ For whoever works on the mod, people and coding agents: what is new, where its c
 | Current | The dead cramp: whole limbs lock, the back arches, and then it lets go at once | `src/Core/AfterDeath.cs` | the same | 31 |
 | Pressed flat | Gone, with its two rules | `src/Core/Body/Fate.cs` | the same | 31 |
 | Broken joints | They give way as the blow hit them, one to three by its speed | `src/Core/Body/Fate.cs` | `docs/design/player-body.md` | 33 |
-| Crushed | The suit is broken where two things met it: plates, cloth, helmet, and air that shoots out. **How the plates look is being made again** | `src/Core/Body/Crush.cs` | the same | 33 |
+| Crushed | Chest plate, pack and helmet are pressed in flat on both sides, the deeper the harder the two things met. The visor cracks and goes in with its helmet, and air shoots out | `src/Core/Body/Crush.cs`, `Flat.cs`, `Pane.cs`, `src/Core/Might.cs` | the same | 33 |
 | The dead stay as they died | Charred, frozen and broken bodies are still so in the next shift, after a restart, and for whoever joins late | `src/Core/Body/KeptBody.cs`, `src/Ship/SharedBodies.cs` | `docs/design/damage-and-death.md` | 32 |
 | Cut-off limbs | A limb of an earlier life is in the same place for everybody, and can be cut | `src/Ship/SharedBodies.cs` | `docs/design/netcode/n6-bodies.md` | 25 |
 | Inside of a cut | Bones and organs come sooner after a long cut, as along a thigh: in half of the time, and lengthwise through the body in a quarter | `src/Core/Body/Section.cs` | `docs/design/skeleton-inside.md` | 48 |
