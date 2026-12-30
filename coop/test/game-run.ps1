@@ -1,4 +1,6 @@
-# Pieces of the test runs in the real game, inside a gap that the modpack's side keeps free for us (docs\running-the-game.md).
+# Pieces of the test runs in the real game (docs\running-the-game.md). On a PC with a list of who uses it ("git config mtb.slotList" names it)
+# they run inside a gap that is kept free for us there, or in a place beside others. On any other PC there is no gap: they start when no other
+# game is open, the memory is enough and the processor is quiet, and end when somebody opens a game.
 #
 #   test\game-run.ps1 -KeepSaves <new folder>        first, once a night: a copy of the player's saves and settings, which every start
 #                                                    and every run are compared with. In local\ of the main folder, not of a worktree
@@ -46,11 +48,12 @@ param([Parameter(Position = 0)][string[]]$Piece = @(), [string[]]$Only = @(), [s
       [string]$Game = 'C:\Program Files (x86)\Steam\steamapps\common\Hardspace Shipbreaker',
       # The rest is for tools\test-tools.ps1, which rehearses this without the game. -Scale 0.1: a tenth of the time for every run.
       [string]$GameProcess = 'Shipbreaker', [string]$Launcher = '', [int]$Port = 27199, [double]$Scale = 1,
-      [string]$SlotTool = "$env:APPDATA\PrismLauncher\instances\Faetouched\tools\headless-test.js", [string[]]$HeavyNames = @('java', 'javaw'), [double]$HeavyGB = 2, [double]$NeedGB = 8,
+      [string]$SlotTool = '', [string[]]$HeavyNames = @('java', 'javaw'), [double]$HeavyGB = 2, [double]$NeedGB = 8, [double]$MaxBusy = 0.25,
       [string]$SteamApps = 'HKCU:\Software\Valve\Steam\Apps', [string]$PlayerFolder = "$HOME\AppData\LocalLow\Blackbird Interactive\Hardspace_ Shipbreaker", [string]$UsedFile = '')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 . "$root\tools\quiet-pc.ps1"
+if (-not $SlotTool) { $SlotTool = $SlotToolHere }   # still empty: this PC has no list of who uses it
 . "$PSScriptRoot\aside.ps1"
 
 # Minutes: Least is what a run needs to be worth starting, Most is when it has gone wrong. Keep is the name under which a run's
@@ -335,8 +338,9 @@ $places = @($mods, "$Game\BepInEx\config")
 $beside = @()   # another mod that is in the game for these runs: from where, and to where
 function Get-Theirs { if ($there = @($beside | Where-Object { Test-Path -LiteralPath $_.To } | ForEach-Object { $_.To })) { "the game has this already, and it is the player's: $($there -join ', ')" } }
 $patience = 30   # seconds for a slot list that can't be read. The gap doesn't get longer by that: every run has to end within it
-$tool = @{ Patience = $patience; GameProcess = $GameProcess; SlotTool = $SlotTool; HeavyNames = $HeavyNames; HeavyGB = $HeavyGB; NeedGB = $NeedGB; MaxCores = 1; SteamApps = $SteamApps; InGap = $true }
-function Get-Left([string]$slots) { [Math]::Min([double](Get-GapLeft $slots), ($Until - (Get-Date)).TotalMinutes) }
+$tool = @{ Patience = $patience; GameProcess = $GameProcess; SlotTool = $SlotTool; HeavyNames = $HeavyNames; HeavyGB = $HeavyGB; NeedGB = $NeedGB; MaxCores = 1; MaxBusy = $MaxBusy; SteamApps = $SteamApps; InGap = [bool]$SlotTool }
+# Without a list only -Until ends it.
+function Get-Left([string]$slots) { $byHour = ($Until - (Get-Date)).TotalMinutes; if ($SlotTool) { [Math]::Min([double](Get-GapLeft $slots), $byHour) } else { $byHour } }
 $nobody = 10 * $Scale   # minutes that nobody has used mouse or keyboard, before a run starts beside others
 $inUse = '^somebody used the PC'
 function Get-Trouble([double]$minutes) {
@@ -348,12 +352,13 @@ function Get-Trouble([double]$minutes) {
     Get-PcTrouble @tool -Beside:$withOthers -NeedMinutes $minutes
 }
 # When nothing but the memory is short, somebody's build has it for a moment, and it comes back. What waits here for long only holds a place that others want.
-$short = 'GB of memory is free, the game needs|^Windows can give out '; $forMemory = 120 * $Scale
+# The same for the processor, which a PC without a list looks at: a game that has just closed can keep it busy for a moment.
+$short = 'GB of memory is free, the game needs|^Windows can give out |^the processor is busy: '; $forMemory = 120 * $Scale
 function Wait-ForMemory([double]$minutes, [string]$who) {
     $since = Get-Date; $told = $false
     while (((Get-Date) - $since).TotalSeconds -lt $forMemory) {
         $trouble = @(Get-Trouble $minutes); if (-not $trouble -or $trouble -notmatch $short) { return }   # what comes next says what else is in the way
-        if (-not $told) { $told = $true; Say "$who waits up to $forMemory seconds for memory: $($trouble -join '; ')" }
+        if (-not $told) { $told = $true; Say "$who waits up to $forMemory seconds for $(if ($trouble -match '^the processor') { 'a quieter processor' } else { 'memory' }): $($trouble -join '; ')" }
         Start-Sleep -Seconds 3
     }
 }
@@ -774,7 +779,7 @@ $noCopy = if (-not $before -or $before.LastWriteTime -lt (Get-Date).AddHours(-12
 # later, the script inside ends, with everything put back, and this waits again and asks for another place, for the runs that are left.
 if ($Place) {
     $some = @($runs | Where-Object { $_.Beside }); $alone = @($runs | Where-Object { -not $_.Beside } | ForEach-Object { $_.Run })
-    $trouble = @(if ($noCopy) { $noCopy }; if ($alone -and (-not $Continue -or -not $some)) { "run $($alone -join ', ') needs the whole PC, and a place is beside others" })
+    $trouble = @(if (-not $SlotTool) { 'this PC has no list of who uses it that could keep a place for us (git config mtb.slotList). Leave -Place out' }; if ($noCopy) { $noCopy }; if ($alone -and (-not $Continue -or -not $some)) { "run $($alone -join ', ') needs the whole PC, and a place is beside others" })
     # Beside others everything takes longer, and one of them may have to be played again. A minute more, as the line gives the end of a place in whole minutes: a place of 6 was over 58 s early, and 225 got no second try for want of 3 s (26 December 2026).
     $minutes = if ($some) { [int][Math]::Ceiling((Get-Need $some) + 0.5 * $Scale * ($some | ForEach-Object { $_.Least } | Measure-Object -Sum).Sum + $Scale * ($some | ForEach-Object { $_.Least } | Measure-Object -Maximum).Maximum + $Scale) } else { 0 }
     if ($minutes -gt $longest) { if ($Continue) { $minutes = $longest } else { $trouble += "it needs a place of $minutes minutes, and the longest is $longest. With -Continue it makes what fits" } }
@@ -853,7 +858,7 @@ if ($Place) {
 
 if ($Hidden) { . "$PSScriptRoot\hidden.ps1" }
 $slots = Get-Slots $SlotTool -Seconds $patience
-if (-not $slots) { "NOT STARTED: can't tell whether the PC is free, as the modpack's slot list couldn't be read for $patience seconds: $SlotTool"; exit 2 }
+if ($SlotTool -and -not $slots) { "NOT STARTED: can't tell whether the PC is free, as the modpack's slot list couldn't be read for $patience seconds: $SlotTool"; exit 2 }
 $withOthers = Test-Beside $slots
 if ($withOthers -and -not $PSBoundParameters.ContainsKey('NeedGB')) { $NeedGB = $tool.NeedGB = 6 }   # its place already keeps memory for it, and this looks once more
 # One of the modpack's hidden Minecraft clients wants the graphics card for itself, and is over by itself. So a run waits for it as long as it still fits.
@@ -868,6 +873,7 @@ function Wait-ForClients([double]$minutes) {
     }
 }
 $left = Get-Left $slots
+$ends = $SlotTool -or $Until -lt [datetime]::MaxValue   # or nothing does, and there are no minutes to speak of
 $need = if ($Continue) { 0 } else { Get-Need $runs }
 if ($withOthers -and -not $OnlyCheck) { Wait-ForClients ([Math]::Max($need, $runs[0].Least * $Scale + $spare)); $left = Get-Left (Get-Slots $SlotTool -Seconds $patience) }
 $trouble = @(Get-Trouble $need)
@@ -884,7 +890,7 @@ if ($noCopy) { $trouble += $noCopy }
 if ($trouble) { 'NOT STARTED:'; $trouble | ForEach-Object { "  $_" }; exit $(if ($trouble -match $inUse) { 4 } else { 2 }) }
 $changes = @(Get-OwnChanges)
 if ($changes) { "NOT STARTED: $(if ($OnlyCheck) { "the player's own saves or settings changed: $($changes -join '; ')" } else { Stop-ForSaves 'Before the first run' $changes })"; exit 1 }
-if ($OnlyCheck) { "It would start: $([Math]::Floor($left)) minutes are left, and $(if ($Continue) { "all $($runs.Count) runs need" } else { 'it needs' }) $([Math]::Ceiling((Get-Need $runs)))"; exit 0 }
+if ($OnlyCheck) { "It would start: $(if ($ends) { "$([Math]::Floor($left)) minutes are left, and " })$(if ($Continue) { "all $($runs.Count) runs need" } else { 'it needs' }) $([Math]::Ceiling((Get-Need $runs)))"; exit 0 }
 
 if (-not $Sound) { . "$PSScriptRoot\silent.ps1" }   # only here, as it is compiled each time
 Enter-Game ($names -join '')
@@ -895,7 +901,7 @@ try {
     # Harmony then writes each patch in the game's log, whatever the mod says itself. So two builds can be compared.
     $loader = "$Game\BepInEx\config\BepInEx.cfg"
     if (Test-Path -LiteralPath $loader) { [IO.File]::WriteAllText($loader, ([IO.File]::ReadAllText($loader) -replace '(?m)^LogChannels = [^\r\n]*', 'LogChannels = Warn, Error, Info')) }
-    Say "$(if ($names.Count -eq 1) { 'Piece' } else { 'Pieces' }) $($names -join ', ') $(if ($Continue) { 'with' } else { 'starts with' }) $([Math]::Floor($left)) minutes left$(if ($withOthers) { ', beside others' })$(if ($Continue) { ", $($runs.Count) of $all runs to make" }). $(($installed.Said -split "`n")[0])"
+    Say "$(if ($names.Count -eq 1) { 'Piece' } else { 'Pieces' }) $($names -join ', ') $(if (-not $ends) { 'starts' } else { "$(if ($Continue) { 'with' } else { 'starts with' }) $([Math]::Floor($left)) minutes left" })$(if ($withOthers) { ', beside others' })$(if ($Continue) { ", $($runs.Count) of $all runs to make" }). $(($installed.Said -split "`n")[0])"
     foreach ($run in $runs | ForEach-Object { $_, $_ }) {   # each stands there twice, and the second time is only for one that failed beside others
         $n = $run.Run
         $second = [object]::ReferenceEquals($run, $last); $last = $run
@@ -955,8 +961,9 @@ try {
             # Somebody else in a slot counts at once. That only our gap is gone has to be there twice in a row: when the modpack's
             # tool gets an empty list of processes, it calls every slot free. And a list that can't be read has $patience seconds.
             $slots = Get-Slots $SlotTool
-            $trouble = @(if ($withOthers) { Get-BesideTrouble $slots } else { Get-SlotTrouble $slots -InGap })
-            if ($slots) { $silent = $null; $closed = if ($trouble -match '^(modpack server or build: (?!waiting for )|not beside this: )') { 2 } elseif ($trouble) { $closed + 1 } else { 0 } }
+            $trouble = @(if (-not $SlotTool) { } elseif ($withOthers) { Get-BesideTrouble $slots } else { Get-SlotTrouble $slots -InGap })
+            if (-not $SlotTool) { }   # nobody keeps a gap that could close
+            elseif ($slots) { $silent = $null; $closed = if ($trouble -match '^(modpack server or build: (?!waiting for )|not beside this: )') { 2 } elseif ($trouble) { $closed + 1 } else { 0 } }
             elseif (-not $silent) { $silent = $asked }
             $others = @(Get-OtherGames $HeavyNames $HeavyGB $SteamApps -Beside:$withOthers)
             if (Test-Path -LiteralPath $stop) { continue }
@@ -969,8 +976,7 @@ try {
         $whole = $text -match 'own saves are unchanged: (True|False)'
         if (-not $whole) { Close-OurGame; Stop-Peers }
         $ending = Get-Ending $itself
-        Stop-Asked
-        $seen = if ($watch) { $watch.End(); $watch = $null }
+        $seen = if ($watch) { $watch.End() }; Stop-Asked; $watch = $null   # in this order, as the watch looks once more at its end
         if ($seen) { $text += "`r`n$seen"; Say "Run ${n}, $seen" }
         if ($byHand) { } elseif ($byHand = Test-ClosedByHand $text $itself) { Say "STOPPED BY THE OWNER: somebody closed the game's window in run $n, so nothing more starts" }
         $heard = if ($silence) { $silence.End(); $silence = $null } else { 'left on' }
@@ -1025,7 +1031,7 @@ try {
         if ($changes -or $byHand -or (Test-Path -LiteralPath $stop)) { break }
         if ($dead) { Say "Steam doesn't start the game, so what follows is skipped"; break }
         $slots = Get-Slots $SlotTool -Seconds $patience
-        if (-not $slots) { Say "The slot list couldn't be read for $patience seconds, so what follows is skipped"; break }
+        if ($SlotTool -and -not $slots) { Say "The slot list couldn't be read for $patience seconds, so what follows is skipped"; break }
         $left = (Get-Left $slots) - $pause / 60
     }
 }
