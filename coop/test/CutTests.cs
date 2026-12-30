@@ -18,6 +18,8 @@ namespace ShipCoop
             Test("and nothing of it stretches from one limb to the next", PieceLumps);
             Test("a limb that is cut twice has only what is left of it", PieceTwice);
             Test("a wound stays on the piece that has its place, whatever is cut later", WoundStays);
+            Test("and on the skin of a limb's shorter end, when a cut in two gives the bone to the other half", WoundOnEnd);
+            Test("also when that end is cut again", WoundOnEndAgain);
             Test("a slanted beam at a limb that was cut makes its hole in that piece", HoleNearCut);
             Test("beside a cut in two is always a bone of the half that it is told of", CutBeside);
             Test("each lump of a cut gets its own lid", CutLids);
@@ -179,6 +181,51 @@ namespace ShipCoop
             Check(rest.Holds(Bones.LeftElbow, near) == 0 && off.Holds(Bones.LeftElbow, near) == 2 && rest.Holds(Bones.Spine2, near) == 2 && off.Holds(Bones.Spine2, near) == 0, "other bones");
             // And then through the waist: a hole in the chest goes with the upper half, and so does the stump.
             var j = new Joints(body); j.Set(Hanging()); var halves = rest.InTwo(Hanging(), P3.Up, j.At(Bones.Spine1).Y); Check(halves != null && halves[0].Holds(Bones.Spine3, new P3()) > 0 && halves[1].Holds(Bones.Spine3, new P3()) == 0 && halves[0].Holds(bone, cut) == 2 && halves[1].Holds(bone, cut) == 0, "a cut at the waist");
+        }
+
+        static readonly int[] sLong = { Bones.LeftShoulder, Bones.LeftElbow, Bones.RightShoulder, Bones.RightElbow, Bones.LeftHip, Bones.LeftKnee, Bones.RightHip, Bones.RightKnee };
+
+        // A cut in two gives a whole bone to one half. A hole on the other end of that limb stopped bleeding, as no half said that it has it: 100 of 360 of them. It has to go where its skin goes.
+        static void WoundOnEnd()
+        {
+            var body = Person(); var doll = Doll(); var whole = new BodyPiece(body); var j = new Joints(body); var later = new Joints(body); int holes = 0, ends = 0, skin = 0;
+            var moved = Bending(); moved.Turn[Bones.Pelvis] = Q4.About(P3.Ahead, 50); foreach (var b in sLong) moved.Turn[b] = Q4.About(new P3(1, b % 3, 0.3f).Unit, 25 + b % 5 * 9) * moved.Turn[b]; later.Set(moved);
+            foreach (var pose in new[] { body.Standing, Bending() }) foreach (var bone in sLong) for (var at = 1; at <= 9; at++)
+            {
+                j.Set(pose); P3 from = j.At(bone), to = j.At(bone + 1), normal = (to - from).Unit; var away = P3.Dot(P3.Mix(from, to, at / 10f), normal); var what = Bones.Names[bone] + " cut at " + at + "/10";
+                var two = whole.InTwo(pose, normal, away); Check(two != null, what); var suits = at % 4 == 1 ? Wound.InTwo(body, doll, pose, normal, away) : null; var way = body.SkinTurned[bone].Back * (body.SkinAt[bone + 1] - body.SkinAt[bone]);
+                for (var hole = 0; hole < 10; hole++)
+                {
+                    var place = way * ((hole + 0.5f) / 10); var stands = j.At(bone) + j.Turned(bone) * place; var half = P3.Dot(stands, normal) > away ? 0 : 1; holes++;
+                    if (two[half].Holds(bone, place) > 0) { Check(two[1 - half].Holds(bone, place) == 0, what + ": both halves have hole " + hole); continue; }
+                    Check(two[1 - half].Holds(bone, place) == 0, what + ": the other half has hole " + hole); Check(two[half].Keeps(bone, place, out var on, out var lies, out var turned) && !two[1 - half].Keeps(bone, place, out _, out _, out _), what + ": no half has hole " + hole);
+                    Check(two[half].Has(on), what + ": it goes along with " + Bones.Names[on] + ", which that half hasn't got"); Close(j.At(on) + j.Turned(on) * (lies + turned * place), stands, 1e-4, what + ": hole " + hole + " is where it was"); ends++;
+                    if (suits == null) continue;
+                    // Then that half floats on, bent otherwise. The skin right around the hole is as far from it as before.
+                    var suit = suits[half].Shape; new Bend(j).Skin(suit, out var then, out _); new Bend(later).Skin(suit, out var now, out _); var goes = later.At(on) + later.Turned(on) * (lies + turned * place);
+                    for (var i = 0; i < then.Length; i++) if ((then[i] - stands).Length < 0.09f && Follows(suit.Skin, i, on) > 0.999f) { skin++; Near((now[i] - goes).Length, (then[i] - stands).Length, 0.002, what + ": hole " + hole + " has left its skin"); }
+                }
+            }
+            Check(holes == 2 * 8 * 90 && ends > holes / 5 && skin > 100, "of " + holes + " holes " + ends + " are on a shorter end, with " + skin + " points of skin around them");
+        }
+
+        // A plane through what the first cut has left of a limb on the half without its bone, and a limb that comes off with such an end or without it.
+        static void WoundOnEndAgain()
+        {
+            var body = Person(); var whole = new BodyPiece(body); var j = new Joints(body); var pose = body.Standing; j.Set(pose); int bone = Bones.LeftHip, both = 0; P3 place(float share) => body.SkinTurned[bone].Back * (body.SkinAt[bone + 1] - body.SkinAt[bone]) * share; float high(float share) => P3.Mix(j.At(bone), j.At(bone + 1), share).Y;
+            BodyPiece[] first = whole.InTwo(pose, P3.Up, high(0.4f)), again = first[0].InTwo(pose, new P3(0.3f, 1, 0).Unit, P3.Dot(P3.Mix(j.At(bone), j.At(bone + 1), 0.2f), new P3(0.3f, 1, 0).Unit));
+            Check(first[1].Has(bone) && !first[0].Has(bone) && again != null, "the thigh is on the lower half, and the upper one can be cut again");
+            for (var share = 0.02f; share < 0.4f; share += 0.02f)
+            {
+                if (Math.Abs(share - 0.2f) < 0.005f) continue; Check(first[0].Keeps(bone, place(share), out _, out _, out _), "after the first cut");
+                var side = share < 0.2f ? 0 : 1; Check(!again[1 - side].Keeps(bone, place(share), out _, out _, out _), "a hole at " + share + " isn't on the wrong side of the second cut"); if (!again[side].Keeps(bone, place(share), out var on, out var lies, out var turned)) { Check(side == 1, "above the second cut the hole stays"); continue; }
+                Check(again[side].Has(on), "it goes along with a bone that is there"); Close(j.At(on) + j.Turned(on) * (lies + turned * place(share)), P3.Mix(j.At(bone), j.At(bone + 1), share), 1e-4, "it is where it was"); both++;
+            }
+            Check(both >= 9, "holes on what is left: " + both);
+            // The lower end of a thigh stays with the shin's upper part when that is sawn through, and goes with the shin when it is torn off.
+            var low = whole.InTwo(pose, P3.Up, high(0.6f))[1]; Check(!low.Has(bone) && low.Keeps(bone, place(0.8f), out var shin, out _, out _) && shin == Bones.LeftKnee, "the lower end goes along with the shin");
+            var off = low.Off(Bones.LeftKnee, Way(body, Bones.LeftKnee), 0.15f); Check(off != null && !off[0].Keeps(bone, place(0.8f), out _, out _, out _) && off[1].Keeps(bone, place(0.8f), out _, out _, out _), "a foot that comes off leaves it");
+            var torn = first[0].Torn(new[] { Bones.Spine1 }); Check(torn != null && torn.Count == 2 && torn.Count(p => p.Keeps(bone, place(0.2f), out _, out _, out _)) == 1 && torn.Single(p => p.Keeps(bone, place(0.2f), out _, out _, out _)).Has(Bones.Pelvis), "the trunk that is torn off leaves it with the hips");
         }
 
         static void HoleNearCut()

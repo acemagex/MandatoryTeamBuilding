@@ -34,6 +34,7 @@ namespace ShipCoop
         {
             public int Id, Frame; public PlayerBody Body; public bool Own; public int Bone; public Vector3 At, Out; public float Heat, Wide;
             public FreshWound? Hole; public float Age;                      // it has burned through, and cools
+            public WoundPlace? There;                                       // where that hole is by now, once it is on another piece
             public bool Made, OnArms; public P3? Middle; public P3 Facing;  // OnArms: on the game's own arms. Middle: in the resting suit, when At was From
             public Vector3 From; public float When; public Matrix4x4 ToRest = Matrix4x4.identity; public SpotShape Shape;   // of the copy
             public P3 Crept => BodyMeshes.P(ToRest.MultiplyVector(At - From));   // since then, in the resting suit
@@ -110,9 +111,8 @@ namespace ShipCoop
         {
             spot.Age += Time.deltaTime; if (spot.Age >= Set.Cools) return false;
             spot.Heat = 1 - spot.Age / Set.Cools;
-            var on = coop.Wounds.Where(spot.Hole.Value); if (on == null) return true;   // for a moment nobody has it
-            if (spot.Body != null && !spot.Body.Gone && spot.Body.Bone(spot.Bone) == on) return true;
-            spot.Body = coop.Dead.Pieces.Select(p => p.Figure).FirstOrDefault(f => f != null && f.Bone(spot.Bone) == on); spot.Made = false;   // on another piece from now on
+            if (!(coop.Wounds.Where(spot.Hole.Value) is WoundPlace there)) return true;   // for a moment nobody has it
+            if (spot.Body != there.Body || (spot.There?.Bone ?? spot.Bone) != there.Bone) { spot.Body = there.Body; spot.There = there; spot.Made = false; }   // on another piece from now on
             return true;
         }
 
@@ -192,7 +192,10 @@ namespace ShipCoop
             }
             else
             {
-                var rest = spot.ToRest = coop.Kit.Binds[spot.Bone].inverse; place = rest.MultiplyPoint3x4(spot.At); way = rest.MultiplyVector(spot.Out);
+                // A hole that goes along with another bone now lies elsewhere in the resting suit too, together with its skin, and so does the middle that is known of it.
+                var carries = spot.There?.Bone ?? spot.Bone; var rest = coop.Kit.Binds[carries].inverse * (spot.There?.Seen ?? Matrix4x4.identity); var moved = rest * spot.ToRest.inverse; spot.ToRest = rest;
+                if (spot.Middle != null && carries != spot.Bone) { spot.Middle = BodyMeshes.P(moved.MultiplyPoint3x4(BodyMeshes.V(spot.Middle.Value))); spot.Facing = BodyMeshes.P(moved.MultiplyVector(BodyMeshes.V(spot.Facing))); }
+                place = rest.MultiplyPoint3x4(spot.At); way = rest.MultiplyVector(spot.Out);
                 foreach (var r in spot.Body.Root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 {
                     var i = r.sharedMesh == null || r.sharedMaterial == null || r.shadowCastingMode == ShadowCastingMode.ShadowsOnly ? -1 : parts.FindIndex(p => p.Mesh == r.sharedMesh);
@@ -201,7 +204,7 @@ namespace ShipCoop
             }
             if (worn.Count == 0) { Says = "nothing: no part is drawn"; return; }
 
-            var s = on.Shape; var limb = Bones.Limb(spot.Bone);
+            var s = on.Shape; var limb = Bones.Limb(spot.There?.Bone ?? spot.Bone);
             Func<int, bool> drawn = t => (s.Under == null || !s.Hidden(t, null)) && worn.Any(w => Has(s.Parts[w.Part], t));
             Func<int, bool> hit = t => Bones.Limb(Heaviest(s.Skin, s.Tri[t])) == limb;
             var shape = spot.Middle == null ? SpotShape.On(on.Map, BodyMeshes.P(place), BodyMeshes.P(way), spot.Wide, spot.Hole == null ? Spare : 0, drawn, arms ? null : hit)   // the game's arms have their own numbers, and are nothing but arms

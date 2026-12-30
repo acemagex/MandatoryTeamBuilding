@@ -24,6 +24,18 @@ namespace ShipCoop
         public Vector3 Speed;        // of the body, in the world, in m/s. Nothing for a hole in another player: nobody says it
     }
 
+    // Where a wound is by now (Wounds.Where). Nearly always on the bone that it was made in. After a cut in two through that limb it can be on the half without the bone, and then it goes along with the next one, as its
+    // skin does (BodyPiece.Keeps). Point and Way take a place and a direction as the wound's own bone sees them, so whoever uses them needn't know.
+    public struct WoundPlace
+    {
+        public PlayerBody Body; public int Bone; public Transform On;   // whose, and the bone that it goes along with
+        public Matrix4x4 Seen;                                          // how that one sees the wound's own bone. Nothing changes when it is the same one
+        public WoundPlace(PlayerBody body, int bone) { Body = body; Bone = bone; On = body.Bone(bone); Seen = Matrix4x4.identity; }
+        public WoundPlace(PlayerBody body, int bone, P3 from, Q4 turned) : this(body, bone) { Seen = Matrix4x4.TRS(BodyMeshes.V(from), BodyMeshes.V(turned), Vector3.one); }
+        public Vector3 Point(Vector3 at) => On.TransformPoint(Seen.MultiplyPoint3x4(at));
+        public Vector3 Way(Vector3 way) => On.TransformDirection(Seen.MultiplyVector(way));
+    }
+
     public sealed class Wounds
     {
         // Whoever breaks while hearing one of these isn't told again until they ask anew. The others go on.
@@ -109,12 +121,12 @@ namespace ShipCoop
 
         readonly HashSet<int>[] mWithOld = Enumerable.Range(0, Session.MaxPlayers).Select(p => new HashSet<int>()).ToArray();   // for each player: the wounds that went with a limb which they have a new one of
 
-        // Where a wound is by now: its bone, on whichever piece of the body has that place. A later cut or a hand can change it, so ask in every frame. Null when nobody has it: the limb was closed or
+        // Where a wound is by now: on whichever piece of the body has that place. A later cut or a hand can change it, so ask in every frame. Null when nobody has it: the limb was closed or
         // is gone with its body, or, for a moment, a player's figure is just becoming their dead body.
-        public Transform Where(FreshWound wound)
+        public WoundPlace? Where(FreshWound wound)
         {
             var body = wound.Body; if (body == null || body.Gone) return null; var at = BodyMeshes.P(wound.Asked ?? wound.At);
-            if (body == mCoop.FigureOf(wound.Player) && (wound.Dead || !mWithOld[wound.Player].Contains(wound.Number)) && body.Look.Is.Holds(wound.Bone, at) > 0) return body.Bone(wound.Bone);
+            if (body == mCoop.FigureOf(wound.Player) && (wound.Dead || !mWithOld[wound.Player].Contains(wound.Number)) && body.Look.Is.Holds(wound.Bone, at) > 0) return new WoundPlace(body, wound.Bone);
             return mCoop.Dead.Where(body, wound.Player, !wound.Dead, wound.Bone, at);
         }
 
