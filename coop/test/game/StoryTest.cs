@@ -469,7 +469,7 @@ namespace ShipCoop
             Stands(coop, StepOf("14_01_UnionNewsCrackdown"), true);   // no host starts before their own evening is over, and nothing is due in the Hab after this
             yield return CareerTest.Until(() => GameSession.CurrentGameState == State.GameComplete, 300, "the end of the host's third shift");
             yield return Look(8);
-            yield return KeepTest.Home();
+            yield return KeepTest.Home(folder, 9);   // the loading screen after an ordinary shift, to hold beside picture 6
             yield return CrewTest.ToTheBoard(folder, sSay);
             Say("START SHIFT takes its key after an evening that was cut off, screens: " + string.Join(", ", CrewTest.Views()), CrewTest.Views().Contains("Job Board"));
             CrewTest.Push("ContinueShipButtonClicked");   // READY, on the page of the host's ship
@@ -486,9 +486,9 @@ namespace ShipCoop
         // The host has no ship any more and plays the next part of their story. So the Hab loads again here too, and that evening comes.
         static IEnumerator EmptyBay(Coop coop, string folder)
         {
-            var next = StepOf("16_01_LouResolveWaning_NIGHT"); var words = StoryWords.HabAgain("", true); var loaded = HabReload.Loaded; var offers = Offers(); var shifts = Main.Instance.MainSettings.PlayerSettings.ShiftEndedAction.name; var ended = Count(shifts);
+            var pressed = HabReload.Pressed; var next = StepOf("16_01_LouResolveWaning_NIGHT"); var words = StoryWords.HabAgain("", true); var loaded = HabReload.Loaded; var offers = Offers(); var shifts = Main.Instance.MainSettings.PlayerSettings.ShiftEndedAction.name; var ended = Count(shifts);
             Forget();
-            SceneLoader.Instance.LoadScreenToggleEnabled = true;   // as a player has it: the loading screen comes and asks for a key. Without it the Hab stays black, and nothing says why
+            SceneLoader.Instance.LoadScreenToggleEnabled = true;   // as a player has it: the loading screen comes and waits for a key
             HazardTest.Order(coop, 32, Vector3.zero, Array.IndexOf(StoryBook.Steps, next));
             yield return Until(() => coop.TellingOf(words), 10);
             bool told = coop.TellingOf(words), soon = Game.Loading; var asked = Time.realtimeSinceStartup;
@@ -498,16 +498,18 @@ namespace ShipCoop
             var read = Time.realtimeSinceStartup - asked; var loads = Game.Loading;
             Say("A WORD BEFORE the host's Hab loads again: " + told + ", and " + read.ToString("F1") + " s to read it, then this one loads " + loads, told && !soon && loads && read > 4);
             yield return Until(() => GameSession.CurrentGameState == State.LoadingComplete, 60);
-            yield return Look(2);
             var asks = SceneLoader.Instance.LoadScreenVisible;
+            yield return Steps.Seconds(0.5f);
             CareerTest.Shot(folder, 6);
-            Say("THE LOADING SCREEN is there and asks for a key: " + asks + ", state " + GameSession.CurrentGameState, asks && GameSession.CurrentGameState == State.LoadingComplete);
+            yield return Until(() => HabReload.Pressed > pressed && !Game.Loading && GameSession.CurrentGameState != State.LoadingComplete, 10);   // nobody presses a key here
+            Say("THE LOADING SCREEN was there " + asks + ", and the mod pressed on from it " + (HabReload.Pressed - pressed) + " time(s), state " + GameSession.CurrentGameState,
+                asks && HabReload.Pressed == pressed + 1 && GameSession.CurrentGameState != State.LoadingComplete);
             yield return Opened("the host's Hab once more");
             SceneLoader.Instance.LoadScreenToggleEnabled = false;
             yield return Until(() => Evening() != null, 40);
             yield return Look(5);
             CareerTest.Shot(folder, 8);
-            Say("THE ROOM can be seen after that key: " + string.Join(", ", CrewTest.Views()), !CrewTest.Views().Contains("WakeUpFade") && !SceneLoader.Instance.LoadScreenVisible);
+            Say("THE ROOM can be seen after that: " + string.Join(", ", CrewTest.Views()), !CrewTest.Views().Contains("WakeUpFade") && !SceneLoader.Instance.LoadScreenVisible);
             Say("THE HOST'S EVENING with an empty bay: " + EveningNow() + ", due " + List(sDue) + ", loaded " + (HabReload.Loaded - loaded) + " time(s), away " + Story.Away + ", " + ShiftNow(), Evening() != null && List(sDue) == next.Asks && HabReload.Loaded == loaded + 1 && Story.Away && Campaign.InHab);
             var now = Offers();
             Say("THIS CAREER after it: shifts ended " + ended + ", then " + Count(shifts) + ", its own job offers and their shifts " + offers + (now == offers ? ", the same" : ", then " + now), Count(shifts) == ended && now == offers && offers != "none");

@@ -359,6 +359,11 @@ namespace ShipCoop
                 coop.PanelOpen = true; coop.MenuTab = "Session";
                 yield return Steps.Seconds(2);
                 Shot(highest ? "menu-highest" : "menu-lowest");
+                if (highest)
+                {
+                    var head = coop.MenuSheet.Root.GetComponentsInChildren<TextMeshProUGUI>().Take(2).Select(OnScreen).ToArray();
+                    say("THE TITLE of F8: the name ends at " + head[0].xMax.ToString("F0") + ", the version begins at " + head[1].xMin.ToString("F0") + Verdict(head[0].width > 100 && head[0].xMax + 8 < head[1].xMin));
+                }
                 yield return Steps.Seconds(0.5f);
                 var there = File.Exists(file); var reset = coop.ResetValues();
                 yield return Steps.Seconds(1.5f);

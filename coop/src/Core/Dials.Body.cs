@@ -19,7 +19,7 @@ namespace ShipCoop
 
             public static readonly Dial PullAhead = Dial.Look("Air pulls, boots ahead", 80, 0, 100, "°", "How far air that pulls turns the body, with the boots ahead.");
             public static readonly Dial PullAside = Dial.Look("Air pulls, boots aside", 60, 0, 90, "°", "The same with the boots to the side or behind.");
-            public static readonly Dial PullEase = Dial.Look("Air pulls, how soon", 0.7f, 0.05f, 3, "s", "The time to turn there and back.");
+            public static readonly Dial PullEase = Dial.Look("Air pulls, how soon", 1.4f, 0.05f, 3, "s", "The time to turn there and back.");
 
             public static readonly Dial SwingAhead = Dial.Look("Legs trail, ahead", 9, 0, 30, "° per m/s", "How far the legs trail when the body flies ahead or back.");
             public static readonly Dial SwingSide = Dial.Look("Legs trail, aside", 6, 0, 30, "° per m/s", "The same to the side.");
@@ -45,6 +45,15 @@ namespace ShipCoop
             public static readonly Dial HandTurn = Dial.Look("Hand's turn", 400, 50, 2000, "° per s", "A hand turns no faster than this on its way.");
             public static readonly Dial TurnedAside = Dial.Look("Chest follows the head", 60, 20, 90, "°", "The head turns this far off the chest, then the chest follows.");
 
+            public static readonly Dial HoleJerk = Dial.Look("Hole, jerk", 6, 0, 30, "°", "How far the part that a stinger hits gives way, for a moment.");
+            public static readonly Dial HoleFold = Dial.Look("Hole, bend", 100, 0, 130, "%", "How far the body bends round a hole or over a stump. 100: as in the approved poses.");
+            public static readonly Dial HoleSide = Dial.Look("Hole in the side, bend", 80, 0, 130, "%", "The same for a hole in the side, on top of that.");
+            public static readonly Dial HoleBack = Dial.Look("Hole in the back, bend", 50, 0, 130, "%", "How far it arches for a hole in the back.");
+            public static readonly Dial HoleSpeed = Dial.Look("Hole, tempo", 100, 40, 200, "%", "How fast it all goes. At 100 it is over after 7.7 s.");
+            public static readonly Dial HoleHand = Dial.Look("Hand to a wound", 0.75f, 0.2f, 3, "s", "How long a hand takes to a hole or a stump and back.");
+            public static readonly Dial HoleBow = Dial.Look("Hole, head hangs", 25, 0, 40, "°", "How far the head hangs down at first. Only on the others.");
+            public static readonly Dial HoleBowFor = Dial.Look("Hole, head hangs for", 2.5f, 0.5f, 6, "s", "How long. It ends sooner when the player looks around.");
+
             public static readonly Dial BlowFrom = Dial.Look("Blow, felt from", 2, 0, 10, "m/s", "Slower than this, hitting something does nothing.");   // below BlowFull whatever the two say
             public static readonly Dial BlowFull = Dial.Look("Blow, full at", 20, 12, 40, "m/s", "From here on it gets no worse. Bits and blood go by the same.");
             public static readonly Dial BlowBend = Dial.Look("Blow, bend", 100, 0, 130, "%", "How far the body closes round the place that was struck.");
@@ -58,6 +67,12 @@ namespace ShipCoop
             public static readonly Dial FadeTurn = Dial.Look("Fade, joints", 270, 100, 2000, "° per s", "A joint turns no faster while a move fades into another.");
             public static readonly Dial BusyArms = Dial.Look("Blow on busy arms", 25, 0, 100, "%", "How much of a blow the arms show while the hands are busy.");
             public static readonly Dial ThrustAfter = Dial.Look("Thrust shows after", 0.15f, 0, 1, "s", "A push lasts this long before the body stretches out for it.");
+        }
+
+        // Which move plays, where there is more than one.
+        public static class Moves
+        {
+            public static readonly Dial Fire = Dial.Look("Burning, which move", 0, 0, 2, "", "0: by chance, once for each fire. 1: always the first. 2: always the second. From the next fire on.").By(1).Next();
         }
 
         // Those that went limp. The joints' own limits aren't here: they are how far a person bends.

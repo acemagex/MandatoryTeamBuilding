@@ -82,7 +82,7 @@ namespace ShipCoop
             if (Them == null || coop.Grasp == null || coop.Catch == null) { say("GRASP: the stand-in has no figure, or holding by hand is off. RESULT FAIL"); yield break; }
             if (!PastTest.Room(out sFrom, out sLook)) { say("GRASP: no free place for it. RESULT FAIL"); yield break; }
             for (var end = Time.time + 10; Time.time < end && (coop.Grasp.Reach == 0 || !Seen(Chest, out _));) yield return Aim(() => sFrom + sLook, 0.1f);   // the hand has looked once, and the suit is ready to be looked at. Otherwise the first looks go by its rounded shapes
-            try { yield return Holding(); yield return Throwing(); yield return Escaping(); yield return Held(); yield return Dead(); }
+            try { yield return Holding(); yield return Throwing(); yield return Escaping(); yield return Held(); yield return Dead(); yield return WoundHoldTest.Run(coop, folder, say, sMe, sOther, sFrom, sLook); }
             finally { BeamTest.Beside = -1; BeamTest.LetGo(); Catching.TestTap = null; HazardTest.Order(coop, 0, sFrom, 0); }
         }
 

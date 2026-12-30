@@ -242,36 +242,41 @@ namespace ShipCoop
                 }
         }
 
-        // Real sessions on a bad connection, each with a list of its own.
+        // Real sessions on a bad connection, each with a list of its own. A busy PC takes longer to let somebody in, so nothing here has to be done
+        // within a time: whoever comes is waited for, and at the end a last message, as all that was said before it has come in by then.
         public static void Real(int port)
         {
-            const string code = "ABCD-2345";
+            const string code = "ABCD-2345"; const int turns = 100, visits = 3, apart = 40;   // the second visit begins after 40 turns, the third after 80
             Session Begin(bool host, string name) => new Session(new ShipCoop.Settings { Host = host, Address = "127.0.0.1", Port = port, Code = code, Name = name, ModVersion = "1", ModBuild = "b", GameId = "g", Rough = Rough.Parse("ping=60 wobble=30 loss=3") });
-            // There is only one Some in a process, so the host's values are kept here as they were sent, and compared with what each guest took.
+            // There is only one Some in a process, so what each guest took is kept here, and compared with the host's values.
             var list = Fresh(); var teller = new DialTeller(list.Number); var random = new Random(3);
-            var got = new Dictionary<Session, byte[]>(); var last = list.Set().ToBytes(list); var turned = 0; var joined = 0; Session guest = null, stays = null;
+            var got = new Dictionary<Session, byte[]>(); var through = new HashSet<Session>(); var turned = 0; var turnedAt = 0.0; var visit = 0; var ended = false; Session guest = null, stays = null;
             using (var host = Begin(true, "Host"))
             try
             {
                 stays = Begin(false, "Stays");
-                for (var from = Session.Now; Session.Now - from < 14; System.Threading.Thread.Sleep(5))
+                for (var from = Session.Now; !through.Contains(stays) || !through.Contains(guest); System.Threading.Thread.Sleep(5))
                 {
-                    var now = Session.Now - from;
-                    // One who comes three times, goes twice, and is there at the end.
-                    if (guest == null && now % 4 < 2.8) guest = Begin(false, "Goes");
-                    else if (guest != null && now % 4 >= 2.8 && now < 8) { guest.Dispose(); got.Remove(guest); guest = null; }
-                    if (turned < 100 && now > 1 + turned * 0.09) { Done(list.Turn(Some.Tether.Strength, random.Next(0, 201))); Done(list.Turn(Some.Grapple.Allowed, turned % 2)); turned++; }
-                    if (teller.Due(list.Number, now)) host.Send(Msg.Rules, last = list.Set().ToBytes(list));
-                    for (Frame f; host.TryReceive(out f); ) if (f.Type == Msg.Connected) { joined++; host.SendTo(f.From, Msg.Rules, list.Set().ToBytes(list)); }
-                    foreach (var one in new[] { stays, guest }.Where(g => g != null)) for (Frame f; one.TryReceive(out f); ) if (f.Type == Msg.Rules) { DialSet.From(f.Body, list); got[one] = f.Body; }
+                    var now = Session.Now - from; var told = guest != null && got.ContainsKey(guest);
+                    Check(now < 90, "it hangs: turned " + turned + " times, on visit " + visit + (guest == null || told ? "" : ", and who came was never told") + (got.ContainsKey(stays) ? "" : ", and who stayed was never told"));
+                    // One who comes three times, goes twice, and is there at the end. They go only after they were told.
+                    if (guest == null && turned == visit * apart) { guest = Begin(false, "Goes"); visit++; }
+                    else if (told && visit < visits && turned == visit * apart - 10) { guest.Dispose(); got.Remove(guest); guest = null; }
+                    // Ten changes while they come in, and the rest after it. None on the second visit: then nobody tells them but the answer to their coming.
+                    var most = guest == null ? visit * apart : !told ? (visit - 1) * apart + (visit == 2 ? 0 : 10) : visit < visits ? visit * apart - 10 : turns;
+                    if (turned < most && now > turnedAt + 0.09) { Done(list.Turn(Some.Tether.Strength, random.Next(0, 201))); Done(list.Turn(Some.Grapple.Allowed, turned % 2)); turned++; turnedAt = now; }
+                    if (teller.Due(list.Number, now)) host.Send(Msg.Rules, list.Set().ToBytes(list));
+                    if (!ended && turned == turns && got.ContainsKey(stays) && now > turnedAt + DialTeller.Every) { host.Send(Msg.Gone, new byte[4]); ended = true; }   // by now the teller has said the last one
+                    for (Frame f; host.TryReceive(out f); ) if (f.Type == Msg.Connected) host.SendTo(f.From, Msg.Rules, list.Set().ToBytes(list));
+                    foreach (var one in new[] { stays, guest }.Where(g => g != null))
+                        for (Frame f; one.TryReceive(out f); )
+                        {
+                            if (f.Type == Msg.Rules) { DialSet.From(f.Body, list); got[one] = f.Body; }
+                            if (f.Type == Msg.Gone) through.Add(one);
+                        }
                 }
-                Check(turned == 100 && joined >= 4, "turned " + turned + " times, somebody came " + joined + " times");
                 foreach (var one in new[] { stays, guest })
-                {
-                    var who = one == stays ? "who stayed" : "who came back";
-                    Check(one != null && got.ContainsKey(one), who + " isn't there, or was never told");
-                    Check(got[one].SequenceEqual(last), who + " has other values than the host");
-                }
+                    Check(got[one].SequenceEqual(list.Set().ToBytes(list)), (one == stays ? "who stayed" : "who came back") + " has other values than the host");
             }
             finally { guest?.Dispose(); stays?.Dispose(); }
         }

@@ -25,7 +25,7 @@ A trained worker in a heavy, pressurised suit.
 | Floating idle | "Calmer pose" | At rest the body is almost upright, and the hands are well clear of the belly (12 to 16 cm) |
 | Thrusting forward | "Heavier" | Whatever pushes the body: a start of about 1.2 s, and a stop that swings well past, back again, and settles over 2.7 s |
 | Patting out a fire | "More panic" | In danger the moves are fast and hard, and head, chest and legs jerk along |
-| Switching tools | "Keep" | Work with the hands is quick and tidy, and the eyes follow it. 1.5 s is right |
+| Switching tools | "Keep" | Work with the hands is quick and tidy, and the eyes follow it. 1.5 s is right. **Since 29 December 2026 it takes 2.5 s:** the tool is there sooner, after 0.43 s, and the hand settles slowly |
 
 ## The files
 
@@ -102,29 +102,33 @@ Planned on 2026-12-24 from what is decided: [the goals](../../../docs/goals.md),
 
 | Move | Clips | Plays when | Length | Body | Round |
 |---|---|---|---|---|---|
-| Floating idle | `drift` | nothing else does | loop, 4 s | whole | done, waits for the owner |
-| Thrusting forward | `thrust_start`, `_hold`, `_stop` | the forward jets fire | 1.2 s, loop 2 s, 2.7 s | whole | done, waits for the owner |
-| Switching tools | `switch_tool` | another tool is chosen; it changes at frame 22 | 1.5 s | upper | **final** |
+| Floating idle | `drift` | nothing else does | loop, 10 s | whole | from Cascadeur, in |
+| Thrusting forward | `thrust_start`, `_hold`, `_stop` | the forward jets fire | 1.4 s, loop 2 s, 3.3 s | whole | from Cascadeur, in |
+| Switching tools | `switch_tool` | another tool is chosen; it changes at frame 13, at the hip, and the hand comes up from frame 24 on | 2.5 s | upper | from Cascadeur, in |
 | Patting out a fire | `fire_pat_out` | burning ends. Follows the game's burning clip; hands land at frames 18, 28, 37, 55, 61, 67, 73, 79, 86 | 4.5 s | whole | done, waits for the owner |
-| Thrusting back | `thrust_back_start`, `_hold`, `_stop` | those jets fire | as forward | whole | 1: made, waits for the owner |
-| A tool held ready | `tool_ready` | a tool is in the hand. Begins and ends where `switch_tool` does | loop, 4 s | upper | 1: made, waits for the owner |
-| Thrusting left, right | `thrust_left_…`, `thrust_right_…` | those jets fire | as forward | whole | 1: made, waits for the owner |
-| Thrusting up, down | `thrust_up_…`, `thrust_down_…` | those jets fire | as forward | whole | 1: made, waits for the owner |
-| Bracing on a wall | `brace_start`, `brace_hold` | a hand holds something that doesn't move | 0.9 s, loop 4 s | whole; code puts the hands on the spot | 2: made, waits for the owner |
-| Pushing off | `push_off` | that hand lets go with a push. It begins as `brace_hold` does, and the hands leave at frame 20 | 2.4 s, back in the idle | whole; code keeps the hands on the wall until they leave | 2: made, waits for the owner |
-| Rolling left, right | `roll_left_…`, `roll_right_…` | the roll jets fire | 0.8 s, loop 2 s, 1.6 s | whole. Chest and head go ahead, arms and legs come after; the turning itself is code | 4: made, waits for the owner |
+| Thrusting back | `thrust_back_start`, `_hold`, `_stop` | those jets fire | as forward | whole | from Cascadeur, in |
+| A tool held ready | `tool_ready` | a tool is in the hand. Begins and ends where `switch_tool` does | loop, 8 s | upper | from Cascadeur, in |
+| Thrusting left, right | `thrust_left_…`, `thrust_right_…` | those jets fire | as forward | whole | from Cascadeur, in |
+| Thrusting up, down | `thrust_up_…`, `thrust_down_…` | those jets fire | as forward | whole | from Cascadeur, in |
+| Bracing on a wall | `brace_start`, `brace_hold` | a hand holds something that doesn't move | 3.8 s, loop 4 s | whole; code puts the hands on the spot | from Cascadeur, in |
+| Pushing off | `push_off` | that hand lets go with a push. It begins as `brace_hold` does, and the hands leave at frame 20 | 4.9 s, back in the idle | whole; code keeps the hands on the wall until they leave | from Cascadeur, in |
+| Rolling left, right | none | the roll jets fire | as long as the key is held, and 2 to 3 s | whole. [The code does it](player-body.md#a-roll), over whatever plays | in. The six clips `roll_…` that were made for it are gone |
+
+**The three quiet moves, 29 December 2026:** `drift`, `tool_ready` and `switch_tool`, finished from the key poses that the owner has seen ("Yes, finish all three"). The idle hangs with the thighs further forward than before, by 36° and 27°, so there is more to fade between it and the other moves. `tool_ready` and `switch_tool` were made again the same evening: the thumb goes round the handle, and the hand is 3 cm further out and ahead, where no tool touches the trunk. The code holds a tool in the same place ([one place](player-body.md)). At the hip the fingers open by up to 31° in a frame.
+
+**The new moves from Cascadeur, 28 December 2026:** all six thrusts, both moves for a fire, `burn` (A) and `burn_b` (B), `choke`, `air_pull`, and `brace` with `push_off` are in. **The owner hasn't seen `choke_stop` yet,** and judges it in the game. **Clipping that is known:** in `burn` the right upper arm goes into the helmet's lower edge at each pat on the shoulder, as deep as in the video that the owner saw. In `choke_stop` the helmet's rim goes about 5 cm into the chest plate during the long breath. What of these a body shows in the game says `Suffering.Acted`. Run 133 plays each of them once (`MOVES`).
 
 ### Hurt, and still alive
 
 | Move | Clips | Plays when | Length | Body | Until then | Round |
 |---|---|---|---|---|---|---|
-| Choking: hands at the neck, legs kicking | `choke_start`, `_hold`, `_stop` | the air is gone ([D3](damage-and-death.md#d3-stinger-anywhere-else), [D8](damage-and-death.md#d8-out-of-air), [D9](damage-and-death.md#d9-broken-helmet-and-leaking-suit)). `_stop` when there is air again | 1 s, loop 4 s, 1.6 s | whole | the middle of the game's `death_asphyxiation` | 2: made, waits for the owner |
-| Beating out flames | `burn_start`, `_hold`, `_stop` | burning ([D4](damage-and-death.md#d4-fire)), 5 s and more. Hands land in the loop at frames 4, 14, 36, 42 and 48 | 1 s, loop 2.4 s, 1.8 s | whole | the game's `fire`, then our `fire_pat_out` | 2: made, waits for the owner |
-| Pulled by air, arms out | `air_pull_start`, `_hold`, `_stop` | the air rushes out ([D12](damage-and-death.md#d12-decompression)). | 0.7 s, loop 2 s, 2.2 s | whole; code turns it along the pull | the thrust that fits | 2: made, waits for the owner |
-| Hit in the belly | `hit_belly` | a hole there (D3), and later a hard knock ([D13](damage-and-death.md#d13-impact)). Only once its name is in `BodyClips.Approved` | 1.3 s | difference | nothing | 2: made, waits for the owner |
-| Hit in an arm or a leg | `hit_arm_left`, `_right`, `hit_leg_left`, `_right` | the same, there | 1.2 s each | difference | nothing | 3: made, waits for the owner |
-| Holding the stump of an arm | `stump_arm_right_start`, `_hold`, and left | from losing the arm to the patch kit ([D20](damage-and-death.md#d20-limb-off)) | 1 s, loop 3 s. No end: code fades | upper; **code leads the other hand to the stump** ([how](#a-hand-on-a-stump)) | `generic_react` once | 3: made, waits for the owner |
-| Holding the stump of a leg | `stump_leg_right_start`, `_hold`, and left | the same. Always the left hand, as the right one nearly always holds a tool | 0.8 s, loop 3 s | whole, without the right arm when it holds a tool; **code leads the left hand** | `generic_react` once | 4: made, waits for the owner |
+| Choking: hands at the neck, legs kicking | `choke_start`, `_hold`, `_stop` | the air is gone ([D3](damage-and-death.md#d3-stinger-anywhere-else), [D8](damage-and-death.md#d8-out-of-air), [D9](damage-and-death.md#d9-broken-helmet-and-leaking-suit)). `_stop` when there is air again | 7.2 s, loop 12.5 s, 5.2 s | whole | the middle of the game's `death_asphyxiation` | from Cascadeur, seen by the owner on 28 December 2026 without its end, in |
+| Beating out flames | `burn_start`, `_hold`, `_stop`, or the same three of `burn_b` | burning ([D4](damage-and-death.md#d4-fire)), 5 s and more. The files say when a hand lands. In the loop: frames 7, 39, 49, 63, 72, 85, 91, 98, 103 and 142, in `burn_b` 71 instead of 72 | 1.9 s, loop 5 s, 4.7 s | whole | the game's `fire`, then our `fire_pat_out` | from Cascadeur, seen by the owner on 28 December 2026, in |
+| Pulled by air, arms out | `air_pull_start`, `_hold`, `_stop` | the air rushes out ([D12](damage-and-death.md#d12-decompression)). | 1.4 s, loop 3 s, 4.4 s | whole; code turns it along the pull | the thrust that fits | from Cascadeur, in |
+| Hit in the belly | `hit_belly` | a hole there (D3), and later a hard knock ([D13](damage-and-death.md#d13-impact)). **Not played:** [the code does it](player-body.md#a-hole-alive) | 1.3 s | difference | nothing | 2: made, not needed |
+| Hit in an arm or a leg | `hit_arm_left`, `_right`, `hit_leg_left`, `_right` | the same, there | 1.2 s each | difference | nothing | 3: made, not needed |
+| Holding the stump of an arm | `stump_arm_right_start`, `_hold`, and left | from losing the arm to the patch kit ([D20](damage-and-death.md#d20-limb-off)) | 1 s, loop 3 s. No end: code fades | upper; **code leads the other hand to the stump** ([how](#a-hand-on-a-stump)) | `generic_react` once | 3: made. Plays only when [the code](player-body.md#a-stump-held-by-the-code-alone) can't |
+| Holding the stump of a leg | `stump_leg_right_start`, `_hold`, and left | the same. Always the left hand, as the right one nearly always holds a tool | 0.8 s, loop 3 s | whole, without the right arm when it holds a tool; **code leads the left hand** | `generic_react` once | 4: made. Plays only when the code can't |
 
 Holding a stump goes before choking, and choking before burning, when several are true at once. That order is ours, to be tried.
 
@@ -163,6 +167,7 @@ The cut was straight across, as `led()` doesn't know the slant (up to 45°) yet:
 | Aiming, carrying, grabbing, a hand on a door | Code puts the hands there (IK), over `tool_ready` or the idle |
 | Buttons, kiosk, patch kit, canister | The same: reach and let go |
 | **How a living player reacts to a hole** | Code: bend, legs, hands and fingers, with the acting of six approved poses ([how](player-body.md#a-hole-alive)) |
+| **Holding the stump of an arm or a leg** | Code, in the same way ([how](player-body.md#a-stump-held-by-the-code-alone)) |
 | Pulled by a grapple, thrown | Code: the limbs trail. Nobody asked for more |
 | Shock, cold, cough, a blast, thumbs-up | The game's own `electrical`, `cryo`, `generic_react`, `thumbsup` |
 | Dying by fire, current or without air | The game's `fire_death`, `electrical_death`, `death_asphyxiation` for 2.5 to 4 s, then limp |

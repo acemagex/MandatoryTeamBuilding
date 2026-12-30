@@ -1,6 +1,7 @@
 // How far out the suit goes: for the trunk and each part of an arm or leg, how far its outermost layer is from the line through its middle, by how far along that line and which way round.
 // Made once for a suit, from all of its triangles. Then asking how deep a point is in the suit takes next to nothing, so a hand can try many places before it goes to one. No game code here.
 using System;
+using System.Linq;
 
 namespace ShipCoop
 {
@@ -51,7 +52,15 @@ namespace ShipCoop
                 }
             }
             foreach (var p in mParts) if (p != null) Fill(p);
+            for (var k = 0; k < Shares.Length; k++)
+            {
+                var sum = 0f; foreach (var elbow in new[] { Bones.LeftElbow, Bones.RightElbow }) { var p = mParts[elbow]; var row = Math.Max(0, Math.Min(p.Rows - 1, (int)Math.Round((body.From[elbow + 1].Length * Shares[k] - p.Low) / Row))); for (var i = 0; i < Round; i++) sum += p.Out[row * Round + i]; }
+                Sleeve[k] = Math.Max(0.045f, sum / (2 * Round));
+            }
         }
+
+        // How thick a forearm is in its sleeve, from the middle, at each of these places between the elbow and the wrist: the mean all the way round.
+        public static readonly float[] Shares = { 0.1f, 0.235f, 0.37f, 0.505f, 0.64f, 0.775f, 0.91f }; public readonly float[] Sleeve = new float[Shares.Length];
 
         public bool HasHelmet => mParts[Bones.Head] != null;   // then Depth knows the head as well. It isn't one of the parts, as no hand of one's own goes there
         int Map(int bone) => bone == Bones.Head && HasHelmet ? bone : Of(bone);
@@ -103,14 +112,36 @@ namespace ShipCoop
             float low = one * (1 - a) + two * a, high = three * (1 - a) + four * a; return low * (1 - r) + high * r;
         }
 
+        // The same suit with a limb off. There is nothing beyond the cut, and just before it the way out can be shorter through there.
+        public Girth Without(Stump cut) { var rest = (Girth)MemberwiseClone(); rest.mCuts = mCuts.Append(cut).ToArray(); return rest; }
+        Stump[] mCuts = new Stump[0];
+        float Cut(int part, P3 at, float deep)
+        {
+            foreach (var cut in mCuts) if (Bones.Limb(part) == Bones.Limb(cut.Bone) && part >= cut.Bone) deep = part > cut.Bone ? -1 : Math.Min(deep, P3.Dot(cut.At - at, cut.Normal.Unit));
+            return deep;
+        }
+
         // How many metres a point is inside a part, less than nothing outside. at: in the body's space, as body stands now. edges: as in Reach, on an arm or a leg only.
         public float Depth(Joints body, int part, P3 at, bool edges = false)
         {
-            var deep = Depth(mParts[part], Resting(body, part, at), edges && part != Bones.Pelvis && part != Bones.Head); if (part != Bones.Pelvis) return deep;
+            var resting = Resting(body, part, at); var deep = Depth(mParts[part], resting, edges && part != Bones.Pelvis && part != Bones.Head); if (part != Bones.Pelvis) return Cut(part, resting, deep);
             var stiff = Skin(body, Bones.Spine3, at); return Math.Max(Math.Max(deep, Depth(mPlate, stiff)), Pack(stiff));
         }
         // The pack on the back is a mesh of its own. A box is near enough: metres in the resting suit.
         static float Pack(P3 at) { return Math.Max(-1, Math.Min(0.23f - Math.Abs(at.X), Math.Min(Math.Min(at.Y - 0.97f, 1.66f - at.Y), Math.Min(-0.17f - at.Z, at.Z + 0.41f)))); }
+        // How deep a forearm in its sleeve is in one of the others, all the way round: at the elbow's pad and at the cuff a sleeve is 2 cm thicker on one side than Sleeve says. What the map says there is the way straight out from a part's middle,
+        // and the nearest way out is shorter: measured on the suit, by about a third.
+        public float Sleeved(Joints body, int elbow, int[] others)
+        {
+            const int Ways = 12; const float Nearest = 0.65f; var p = mParts[elbow]; var deep = -1f; var length = mBody.From[elbow + 1].Length;
+            foreach (var share in Shares) for (var i = 0; i < Ways; i++)
+            {
+                var angle = i * 2 * Math.PI / Ways; var thick = Reach(p, length * share, i / (float)Ways); if (thick <= 0) continue;
+                var at = body.At(elbow) + body.Turned(elbow) * (p.From + p.Along * (length * share) + (p.Side * (float)Math.Sin(angle) + p.Ahead * (float)Math.Cos(angle)) * thick);
+                foreach (var part in others) if (part != elbow && part != elbow - 1) deep = Math.Max(deep, Depth(body, part, at));
+            }
+            return deep > 0 ? deep * Nearest : deep;
+        }
         static float Depth(Part p, P3 at, bool edges = false) { Cylinder(p, at, out var along, out var round, out var far); var reach = Reach(p, along, round, edges); return reach <= 0 ? -1 : reach - far; }
 
         // How a point has to move to be so many metres outside of a part, or nothing when it is: straight away from a line behind its middle. Away from the middle itself, what goes through there would change sides at once.

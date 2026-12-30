@@ -21,11 +21,11 @@ namespace ShipCoop
 {
     public enum AutoConnect { Off, Host, Join }
 
-    [BepInPlugin("local.shipcoop", Plugin.Short, Version)]   // the id stays, so settings carry over
+    [BepInPlugin("local.shipcoop", Plugin.Name, Version)]   // the id stays, so settings carry over
     public sealed class Plugin : BaseUnityPlugin
     {
-        public const string Name = ModName.Long, Short = ModName.Short;
-        public const string Version = "0.54.0";
+        public const string Name = ModName.Name;
+        public const string Version = "0.55.0";
 
         const bool SkipIntroByDefault = false;   // stays false in anything shared; true in this PC's config file saves time while testing
 
@@ -49,8 +49,8 @@ namespace ShipCoop
             // A test of the game starts with everything as usual, whatever this player has changed, and writes nothing into their settings.
             // Before the first setting: one that is new to the file is written into it at once.
             if (testing) Config.SaveOnConfigSet = false;
-            coop.Kit = new BodyKit(coop.Log);
             coop.Moves = ClipStore.Own(coop.Log.LogWarning);
+            coop.Kit = new BodyKit(coop.Log, coop.Moves[Flinch.Poses]);
             coop.Own = new OwnBody(coop.Kit, coop.Moves, coop.Suits.Paint, coop.Log);
             coop.Dead = new Bodies(coop);
             coop.GoreLevel = Config.Bind("Game", "Gore", Gore.Full, "What you see of wounds: Full (flesh and blood), Reduced (dark, burnt ends) or Off (ends closed with cloth). Only the looks on your PC change: what is cut off is there for everyone. The F8 menu has it too.");
@@ -204,11 +204,11 @@ namespace ShipCoop
             try
             {
                 var label = new Private<FrontEndProfileUIController, TMPro.TextMeshProUGUI>("m_VersionText").Of(__instance);
-                if (label == null || label.text.Contains(Short)) return;
+                if (label == null || label.text.Contains(Name)) return;
                 label.enableWordWrapping = false;
                 label.overflowMode = TMPro.TextOverflowModes.Overflow;
                 label.alignment = TMPro.TextAlignmentOptions.MidlineRight;   // the game's place for it is too short, and ends near the edge of the screen: so it grows to the left
-                label.text = Short + " " + Version + " (" + Build.Substring(0, 8) + ")  |  " + label.text;
+                label.text = Name + " " + Version + " (" + Build.Substring(0, 8) + ")  |  " + label.text;
                 MenuLabel = label;
             }
             catch (Exception e) { Coop.Instance.Log.LogWarning("No version on the main menu: " + e.Message); }
@@ -1259,7 +1259,7 @@ namespace ShipCoop
             Hud.Plainly(mLabel);
             Paper.Take(Mathf.Max(1f, Screen.height / 1080f), mLabel);
             if (listed) try { List.Draw(Paper.Width, Paper.Height, mLabel); } catch (Exception e) { NoList(e); }
-            if (panel) GUILayout.Window(0x5C0B, new Rect(20, 20, 420, 0), DrawPanel, Plugin.Short + " " + Plugin.Version + " (F8 to close)");   // the plain one, if the game's look can't be had
+            if (panel) GUILayout.Window(0x5C0B, new Rect(20, 20, 420, 0), DrawPanel, Plugin.Name + " " + Plugin.Version + " (F8 to close)");   // the plain one, if the game's look can't be had
         }
 
         string mBad = "";   // the bad connection being imitated

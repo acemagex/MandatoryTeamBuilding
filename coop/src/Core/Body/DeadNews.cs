@@ -34,7 +34,7 @@ namespace ShipCoop
         public byte Mover;                   // whose PC moves the body at first
         public HurtCause Cause; public byte Bone = NoBone; public P3 At, Way;   // the hit that killed them, as that bone sees it. NoBone: only limp
         public P3 Speed, Spin;               // m/s, and radians a second
-        public Fate Fate = Fate.Whole;       // what the death has made of the body. Stiff and flat only with a pose
+        public Fate Fate = Fate.Whole;       // what the death has made of the body. Stiff only with a pose
         public BodyPose Pose; public P3 Place; public Q4 Facing = Q4.None;      // no pose: that PC can't make a body, and the others take the one that they see
 
         public byte[] ToBytes() => Wire.Write(w =>
@@ -57,7 +57,7 @@ namespace ShipCoop
         });
     }
 
-    public enum CutKind : byte { Hole, Limb, InTwo, Torn, Furnace, Processor, Thawed }   // furnace and processor: a machine has taken the whole piece, and nothing is left of it. Thawed: no cut at all, but a frozen piece that bends again
+    public enum CutKind : byte { Hole, Limb, InTwo, Torn, Furnace, Processor }   // furnace and processor: a machine has taken the whole piece, and nothing is left of it
 
     // Something done to a body that lies there. Whoever does it asks the host, and the host tells everybody, also the one who asked. So all make the same cuts in the same order, each of
     // them only when that comes, and nobody has to say what came of it.
@@ -86,7 +86,7 @@ namespace ShipCoop
         {
             var c = new BodyCut { Visit = r.ReadInt32(), Number = r.ReadInt32(), Player = r.ReadByte() }; var bits = r.ReadByte(); c.Is = (CutKind)(bits & 7); c.Same = (bits & 8) != 0;
             c.Bone = r.ReadByte(); c.At = PackedPose.P(Vec.Read(r)); c.Way = PackedPose.P(Vec.ReadDirection(r)); c.Away = r.ReadSingle(); c.Joints = r.ReadUInt16(); if (c.Is == CutKind.InTwo) c.Pose = PackedPose.Read(r);
-            if (bits > 15 || c.Is > CutKind.Thawed || c.Player >= Session.MaxPlayers || c.Bone >= Bones.Count || !HitRules.Near(PackedPose.V(c.At)) || !(Math.Abs(c.Away) < 10) || c.Joints >> Wound.Tears.Length != 0) throw new InvalidDataException("Bad cut of a body");
+            if (bits > 15 || c.Is > CutKind.Processor || c.Player >= Session.MaxPlayers || c.Bone >= Bones.Count || !HitRules.Near(PackedPose.V(c.At)) || !(Math.Abs(c.Away) < 10) || c.Joints >> Wound.Tears.Length != 0) throw new InvalidDataException("Bad cut of a body");
             return c;
         });
 

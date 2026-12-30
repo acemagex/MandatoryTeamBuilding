@@ -83,6 +83,32 @@ namespace ShipCoop
         public void Forget() { mKnown = false; mCough = 0; Now = new PlayerState(); Breaks = Coughs = Sprays = false; }
     }
 
+    // Burning has two moves, and the owner feels out in the game which is the better one (28 December 2026). This says which of them a fire gets: once for each, so it doesn't change while somebody burns.
+    // No message carries it. It comes from the ship, the player and how many fires they had in that ship, so all who saw the same fires show the same move.
+    public sealed class FireMoves
+    {
+        const double Same = 2;   // seconds: one that is back so soon is still the same fire
+
+        int mShip, mFires; bool mBurns; double mOut = double.MinValue;
+
+        public bool Second { get; private set; }
+
+        // wanted: 0 by chance, 1 always the first, 2 always the second. It counts from the next fire on.
+        public void Step(bool burns, int ship, int player, int wanted, double time)
+        {
+            if (ship != mShip) { mShip = ship; mFires = 0; }
+            if (burns && !mBurns && time - mOut >= Same) { mFires++; Second = wanted == 0 ? Chance(ship, player, mFires) : wanted == 2; }
+            if (burns) mOut = time;
+            mBurns = burns;
+        }
+
+        // Half of them, in no order that anybody sees.
+        static bool Chance(int ship, int player, int fire)
+        {
+            unchecked { var n = (uint)ship * 2654435761u ^ (uint)(player + 1) * 668265263u ^ (uint)fire * 374761393u; n = (n ^ n >> 15) * 2246822519u; n = (n ^ n >> 13) * 3266489917u; return ((n ^ n >> 16) & 1) != 0; }
+        }
+    }
+
     // Points all over a body, for flames and sparks to start from. Each stays at its place on its bone, so they move along with the limbs.
     public sealed class BodyDots
     {

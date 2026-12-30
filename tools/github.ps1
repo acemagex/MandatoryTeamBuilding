@@ -5,8 +5,7 @@
 #   tools\github.ps1 -Apply              labels and settings
 #   tools\github.ps1 -Apply -Protect     and the protection of main. Only after the first "Offline checks" there, and one "Builds with the game"
 #
-# One case without a review, by the owner alone: gh api -X DELETE repos/<owner>/<name>/branches/main/protection/enforce_admins
-# and afterwards -Apply -Protect again.
+# No review is asked for (docs\goals.md, 2026-12-30): the two authors merge their own work once both checks are green. Nobody else can merge.
 param([string]$Repo = 'acemagex/MandatoryTeamBuilding', [switch]$Apply, [switch]$Protect)
 $ErrorActionPreference = 'Stop'
 $labels = @(
@@ -26,7 +25,12 @@ $labels = @(
 )
 function Invoke-Gh([string]$what, [string[]]$words, [string]$json) {
     if (-not $Apply) { "would  $what"; return }
-    if ($json) { $json | & gh @words | Out-Null } else { & gh @words | Out-Null }
+    # In a file, and not through a pipe: Windows PowerShell can put a byte-order mark in front of what it pipes into a program, and GitHub refuses that.
+    $ownTemp = if ($json) { & "$PSScriptRoot\own-temp.ps1" }
+    try {
+        if ($json) { $file = "$env:TEMP\github.json"; [IO.File]::WriteAllText($file, $json); $words += '--input', $file }
+        & gh @words | Out-Null
+    } finally { & "$PSScriptRoot\own-temp.ps1" -Back $ownTemp }
     if ($LASTEXITCODE) { throw "Not done: $what" }
     "ok     $what"
 }
@@ -39,9 +43,9 @@ Invoke-Gh 'checks of a stranger''s pull request wait until one of the authors le
 if ($Protect) {
     # "Offline checks" is the job in .github\workflows\checks.yml, "Builds with the game" what tools\check.ps1 -Report says.
     # strict: checked together with what main is now, as two green branches can break each other.
-    Invoke-Gh 'main: only by pull request, with both checks and one review by somebody who didn''t push last, for the owner too' @('api', '-X', 'PUT', "repos/$Repo/branches/main/protection", '--input', '-') (ConvertTo-Json -Depth 5 @{
+    Invoke-Gh 'main: only by pull request, with both checks and no need for a review, for the owner too' @('api', '-X', 'PUT', "repos/$Repo/branches/main/protection") (ConvertTo-Json -Depth 5 @{
         required_status_checks = @{ strict = $true; contexts = @('Offline checks', 'Builds with the game') }
-        required_pull_request_reviews = @{ required_approving_review_count = 1; dismiss_stale_reviews = $true; require_last_push_approval = $true }
+        required_pull_request_reviews = @{ required_approving_review_count = 0; dismiss_stale_reviews = $false; require_last_push_approval = $false }
         enforce_admins = $true; restrictions = $null; allow_force_pushes = $false; allow_deletions = $false })
 }
 if (-not $Apply) { 'Nothing was changed. To do it: -Apply' }

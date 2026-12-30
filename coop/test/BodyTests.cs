@@ -26,6 +26,7 @@ namespace ShipCoop
             Test("the hips stay while the view turns", HipsStay);
             Test("a view past the limit drags them along", HipsDragged);
             Test("they get back under the view, without swinging past it", HipsCatchUp);
+            Test("a roll that runs out by itself ends with them under the view", HipsRollOut);
             Test("nothing of the body is in view while a tool is aimed", HipsBusy);
             Test("looking straight down doesn't spin them", HipsLookingDown);
             Test("slow and fast PCs work out the same hips", HipsAnyRate);
@@ -204,6 +205,16 @@ namespace ShipCoop
             h.Reset(Q4.None); Look(h, feel, Q4.None, view, 0.5f); h.Step(feel, 1 / 60f, view, true, false); Look(h, feel, view, view, 0.75f); Check(h.Down < 1, "a tap is enough to get all the way: " + h.Down);
         }
 
+        // As the game rolls: faster for as long as the key is held, and then slower by itself.
+        static void HipsRollOut()
+        {
+            foreach (var rate in new[] { 30, 144 })
+            {
+                var feel = new BodyFeel(); var h = new Hips(); h.Reset(Q4.None); float rolled = 0, speed = 0, most = 0; for (var i = 0; i < 8 * rate; i++) { var held = i < 4 * rate; speed = held ? speed + 17f / rate : speed / (1 + 2f / rate); rolled += speed / rate; h.Step(feel, 1f / rate, Q4.About(P3.Ahead, rolled), held, false); most = Math.Max(most, Math.Abs(h.Away.AngleAbout(P3.Ahead))); }
+                Check(most > 5, "they come after the view: " + most); Near(h.Away.AngleAbout(P3.Ahead), 0, 1, "and end under it, at " + rate + " frames a second");
+            }
+        }
+
         static void HipsBusy()
         {
             var feel = new BodyFeel(); var h = new Hips(); h.Reset(Q4.None); var view = Looking(70); Look(h, feel, Q4.None, view, 0.5f); var was = h.Down; h.Step(feel, 1 / 60f, view, false, true); Check(was - h.Down > 0.5f && was - h.Down < 3, "it begins at once, without a jump: " + (was - h.Down));
@@ -256,7 +267,8 @@ namespace ShipCoop
 
         static void HipsPulled()
         {
-            var feel = new BodyFeel(); var h = new Hips(); Action<Q4, P3, float, bool> pull = (view, to, seconds, busy) => { for (var i = 0; i < Math.Round(seconds * 60); i++) { h.Step(feel, 1 / 60f, view, false, busy, to); Check(h.Spin.Length < 750, "no jump: " + h.Spin.Length); } };
+            var feel = new BodyFeel { PullEase = 0.7f };   // the times below go by that
+            var h = new Hips(); Action<Q4, P3, float, bool> pull = (view, to, seconds, busy) => { for (var i = 0; i < Math.Round(seconds * 60); i++) { h.Step(feel, 1 / 60f, view, false, busy, to); Check(h.Spin.Length < 750, "no jump: " + h.Spin.Length); } };
             // Boots along the pull, wherever the player looks, and no further off the view than a back and a neck can bend.
             foreach (var view in new[] { Q4.None, Looking(40, 120) }) foreach (var c in new[] { new[] { 0, -1, 0, 0 }, new[] { 0, -1, 1, 0 }, new[] { 1, -1, 0, 0 }, new[] { 0, 0, 1, 10 }, new[] { 1, 0, 0, 30 }, new[] { -1, 0, 0, 30 }, new[] { 0, 0, -1, 30 } })
             {
@@ -282,7 +294,7 @@ namespace ShipCoop
         // Somebody who holds on and looks at that hand, with the hole behind: the hand stays, the boots go to the hole, and the head goes on looking.
         static void BodyPulled()
         {
-            var feel = new BodyFeel(); var m = new BodyMotion(Person()); var clip = Hanging(); var hold = new P3(-0.15f, 0, 0.3f); var behind = 0f;
+            var feel = new BodyFeel { PullEase = 0.7f }; var m = new BodyMotion(Person()); var clip = Hanging(); var hold = new P3(-0.15f, 0, 0.3f); var behind = 0f;
             for (var i = 0; i < 180; i++)
             {
                 var now = Looks(new P3(), Q4.None); now.LeftHand = new Grip { On = true, At = hold }; now.ClipLegs = 1; if (i >= 60) now.Pull = -P3.Ahead; m.Step(feel, now, clip);
@@ -310,10 +322,10 @@ namespace ShipCoop
             }
         }
 
-        // Each dial has a number here and each number a dial, but for how the legs hang when there is no clip, and for the reaction to a hole: nothing in the game starts that yet, so its dials would do nothing.
+        // Each dial has a number here and each number a dial, but for how the legs hang when there is no clip.
         static void FeelFromDials()
         {
-            var fields = typeof(BodyFeel).GetFields().Where(f => !f.IsStatic).ToArray(); var alone = new[] { "ThighRight", "ThighLeft", "KneeRight", "KneeLeft", "FootDown", "HoleJerk", "HoleFold", "HoleSide", "HoleBack", "HoleSpeed", "HoleHand", "HoleBow", "HoleBowFor" };
+            var fields = typeof(BodyFeel).GetFields().Where(f => !f.IsStatic).ToArray(); var alone = new[] { "ThighRight", "ThighLeft", "KneeRight", "KneeLeft", "FootDown" };
             var dials = Dials.List.All.Where(d => d.Key.StartsWith("body.")).ToArray(); Check(dials.Length == fields.Length - alone.Length, dials.Length + " dials for " + fields.Length + " numbers");
             try
             {
@@ -418,6 +430,8 @@ namespace ShipCoop
             for (var i = 0; i < 60; i++) { var now = Looks(new P3(), Q4.None); now.Tool = true; now.RightHand = new Grip { On = true, At = new P3(0.2f, -0.45f, 0.35f) }; m.Step(feel, now, clip); } Close(m.At(Bones.RightHand), new P3(0.2f, -0.45f, 0.35f), 0.003, "the grip comes before the tool");
             var none = new BodyMotion(Person()); for (var i = 0; i < 60; i++) { var now = Looks(new P3(), Q4.None); none.Step(feel, now, clip); now.ClipHands = 1; now.LeftHand = now.RightHand = new Grip { On = true, At = new P3(0, -0.45f, 0.9f) }; m.Step(feel, now, clip); }
             foreach (var hand in new[] { Bones.LeftHand, Bones.RightHand }) Close(m.At(hand), none.At(hand), 0.01, "the clip has the hands, and nothing leans");
+            for (var i = 0; i < 60; i++) { var now = Looks(new P3(), Q4.None); now.ClipHands = now.LeftFree = 1; now.LeftHand = now.RightHand = new Grip { On = true, At = new P3(0, -0.45f, 0.35f) }; m.Step(feel, now, clip); }
+            Close(m.At(Bones.LeftHand), new P3(0, -0.45f, 0.35f), 0.005, "while the tool changes the left hand holds on"); Check((m.At(Bones.RightHand) - new P3(0, -0.45f, 0.35f)).Length > 0.1f, "and only that one");
             m.Reset(); Check(!m.Known, "forgotten"); m.Step(feel, Looks(new P3(1, 0, 0), Looking(70)), clip); Near(Q4.Apart(m.Turned, Looking(70)), 0, 0.1, "and begun again");
         }
 
@@ -462,7 +476,7 @@ namespace ShipCoop
             foreach (var view in new[] { Q4.None, Looking(50), Looking(-20, 30) })
             {
                 for (var i = 0; i < 60; i++) { var now = Looks(new P3(), view); now.Tool = true; m.Step(feel, now, clip); }
-                var fore = view.Back * (m.At(Bones.RightHand) - m.At(Bones.RightElbow)); Close(fore.Unit, new P3(-0.12f, 0, 1).Unit, 0.01, "the forearm points where the player looks"); Close(m.At(Bones.RightElbow) - m.At(Bones.RightShoulder), view * m.ToolElbow, 0.003, "with the elbow where it hangs"); Near(Q4.Apart(m.Turned * m.Joints.Turned(Bones.RightHand), view * m.ToolTurn), 0, 0.5, "and the tool with it");
+                Close(m.At(Bones.RightHand) - m.At(Bones.RightShoulder), view * BodyMotion.ToolHand, 0.003, "the hand is where the player looks"); Close(m.At(Bones.RightElbow) - m.At(Bones.RightShoulder), view * BodyMotion.ToolElbow, 0.02, "with the elbow below it"); Near(Q4.Apart(m.Turned * m.Joints.Turned(Bones.RightHand), view * m.ToolTurn), 0, 0.5, "and the tool with it");
             }
             for (var i = 0; i < 60; i++) { var now = Looks(new P3(), Q4.None); now.Tool = true; now.ClipHands = 1; m.Step(feel, now, clip); }
             Check(m.At(Bones.RightHand).Y < m.At(Bones.RightShoulder).Y - 0.45f, "a clip that needs the hand gets it");

@@ -1,5 +1,5 @@
-# Makes the zip for friends: dist\ShipCoop-<version>-<build>-for-friends.zip, with the DLL, README.md and every file in
-# tools\release. Only from main as it stands on GitHub, whatever this clone believes of it: "Only main gets built for play tests" (the owner,
+# Makes the zip for friends: dist\MandatoryTeamBuilding-<version>-<build>-for-friends.zip, with the DLL, README.md and
+# every file in tools\release. Only from main as it stands on GitHub, whatever this clone believes of it: "Only main gets built for play tests" (the owner,
 # 2026-12-27). Runs ..\tools\check.ps1 first, so what goes out is committed, built without warnings and tested.
 #
 #   tools\release.ps1
@@ -34,7 +34,7 @@ $dll = "$root\ShipCoop.dll"
 $build = powershell -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\build-id.ps1" $dll
 if ($LASTEXITCODE) { throw "Can't read the build number of $dll" }
 $texts['README.md'] = [IO.File]::ReadAllText("$root\README.md")
-$zipFile = "$root\dist\ShipCoop-$version-$build-for-friends.zip"
+$zipFile = "$root\dist\MandatoryTeamBuilding-$version-$build-for-friends.zip"
 New-Item -ItemType Directory -Force "$root\dist" | Out-Null
 if (Test-Path -LiteralPath $zipFile) { Remove-Item -LiteralPath $zipFile }   # the same build again
 

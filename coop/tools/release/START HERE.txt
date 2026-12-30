@@ -1,6 +1,8 @@
 {written for 0.54.0}
-Comp. HSSB Co-Op {version} (build {build}) - play test
-=====================================================
+Mandatory Team Building {version} (build {build}) - play test
+============================================================
+
+This is the co-op mod that was called "Comp. HSSB Co-Op". Its file is still ShipCoop.dll.
 
 EVERYONE needs exactly this one: version {version}, build {build}. It can't connect to any other,
 0.53.0 included: if you have that one, replace it on every PC before you play together.
@@ -24,8 +26,8 @@ INSTALL (every player)
    Start the game once and quit, so BepInEx makes its folders.
 3. Copy the BepInEx folder from this zip into the game folder (it only adds
    BepInEx\plugins\ShipCoop.dll; replace the old one if asked).
-4. Start the game. The main menu shows "Comp. HSSB Co-Op {version}" and build {build}
-   at the bottom right. Everyone must show the same version and build.
+4. Start the game. The main menu shows "Mandatory Team Building {version}" and build
+   {build} at the bottom right. Everyone must show the same version and build.
 5. Whoever hosts: numbers that you changed in F8 > Values stay, also from 0.53.0, and the main
    menu tells you: "... values are changed". To play with the usual ones, press "Reset all" at
    the top of F8. Yours are then kept in F8 > Values as "before the reset".
@@ -167,13 +169,12 @@ NOT FIXED OR NOT SHARED YET
 - The airlock that cycled for one player only: the likely cause is fixed, but not proven.
 - If two pull at one body, it goes to whoever took hold of it last.
 - The dead look unfinished: burnt and frozen bodies get better looks in the next version.
-- In the next shift, a body that was burnt or frozen lies there without those marks.
 - After a long roll, others can see your hips a little crooked.
 - Someone who leans on a wall that slants towards their feet can have a foot in it.
-- When the host's story goes on with no ship in the bay, the Hab loads again for everyone. If your
-  screen stays black after that, press SPACE or click the left mouse button: the room is behind it.
+- When the host's story goes on with no ship in the bay, the Hab loads again for everyone. Your
+  screen can be black for a moment before the room comes.
 - Guests don't see Lou's visit in the host's Hab. Your own career offers it later, to play or skip.
 - A guest can read "CHARACTER NAME, CHARACTER LOCATION, NO TEXT AVAILABLE" as the subtitle of
   what somebody says. Only the words are missing.
 
-Full details are in README.md. For coding agents: CHANGES SINCE 0.53.0.md.
+Full details are in README.md. For coding agents: CHANGES SINCE 0.54.0.md.

@@ -47,6 +47,12 @@ namespace ShipCoop
         // A patch on the suit, and what it closes. It was a 0.32 grey: beside a suit in the dock's shade that is as dark as a hole.
         public static Material Grey => sCap != null ? sCap : (sCap = Plain("cap", new Color(0.56f, 0.57f, 0.59f), 0.3f));
 
+        // The dark inside of a suit, where its plates or its cloth broke.
+        static Material sLining; public static Material Lining => sLining != null ? sLining : (sLining = Plain("lining", new Color(0.035f, 0.035f, 0.04f), 0.1f));
+
+        // What is under the paint of a plate, along its cracks. Without it nobody saw them from the front: the chest plate is as dark as what lies behind it (run 260).
+        static Material sBare; public static Material Bare => sBare != null ? sBare : (sBare = Plain("bare edge", new Color(0.74f, 0.75f, 0.77f), 0.45f));
+
         // It was a plain 0.30 red: almost black in the dock's shade, as that is only 7% of the light, and pale brown where a lamp shone on it, as it was too smooth (run 133).
         static Material Fleshy()
         {
@@ -96,6 +102,12 @@ namespace ShipCoop
             mWaiting.Enqueue(MakeChange(who, "a hole", null, shape => { var made = Wound.Hole(mKit.Body, shape, bone, start, along, radius); return made == null ? null : new[] { made }; }, wound, null));
         }
 
+        // Two things have crushed somebody: the suit is broken where they met it (Crush.cs). wide: how long the longest tear is, in metres.
+        public void Broken(Func<PlayerBody> who, Met[] places, float wide)
+        {
+            mWaiting.Enqueue(MakeChange(who, "a broken suit", null, shape => { var made = Crush.Break(mKit.Body, shape, places, wide); return made == null ? null : new[] { made }; }, ShapePart.Never, null));
+        }
+
         // A patch kit has closed these (PlayerBody.Opened): grey patches over the holes and a cap over a stump, on the suit. last: the kit's number. What isn't there on this PC, as with gore off, gets none.
         public void Close(Func<PlayerBody> who, List<Opening> closes, int last)
         {
@@ -128,9 +140,6 @@ namespace ShipCoop
 
         // Limbs torn off at some of the joints in Wound.Tears. The first piece is the one with the pelvis.
         public void Torn(Func<PlayerBody> who, int[] joints, Action<BodyLook[]> ready) { mWaiting.Enqueue(MakePieces(who, "torn limbs", piece => piece.Torn(joints), shape => Wound.Torn(mKit.Body, shape, joints), ready)); }
-
-        // The suit of a body that was pressed flat (LimpBody.Become). Its bones and its shapes to touch are flat already, so until this is there its limbs lie in each other for a tenth of a second.
-        public void Flat(Func<PlayerBody> who, Pressed by) { mWaiting.Enqueue(MakeChange(who, "a body pressed flat", null, shape => new[] { by.Suit(shape) }, ShapePart.Never, null)); }
 
         // What is no cut, and yet has to come after those that were asked for before it.
         public void Then(Action act) { mWaiting.Enqueue(Once(act)); }

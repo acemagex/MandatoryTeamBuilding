@@ -1,10 +1,11 @@
 # Puts a build into the game, and puts back what was there before.
 #
-#   tools\deploy.ps1 free       is the PC free for the game? (docs\running-the-game.md) Changes nothing; exit code 0 means yes
+#   tools\deploy.ps1 free       is the PC free for the game? (docs\running-the-game.md) Changes nothing; exit code 0 means yes.
+#                               It asks the list that "git config mtb.slotList" names, or looks for itself when there is none
 #                               -InGap: only while the modpack's side keeps it free for us. -NeedMinutes 8: and that long
 #   tools\deploy.ps1 status     what is installed, and what restore would put back
 #   tools\deploy.ps1 install    puts this folder's ShipCoop.dll (or -Dll <file>) into the game, and keeps the one there
-#   tools\deploy.ps1 restore    puts the kept one back
+#   tools\deploy.ps1 restore    puts the kept one back, and what a run that was cut off had taken out of the game's folder
 #
 # Installing several times in a row keeps the first DLL, the one from before you began. Another worktree can't install
 # until that has been put back. Nothing is changed while the game runs, and every copy is compared by its SHA-256.
@@ -13,8 +14,8 @@
 param([Parameter(Mandatory = $true, Position = 0)][ValidateSet('free', 'status', 'install', 'restore')][string]$Command,
       [string]$Dll, [switch]$InGap, [double]$NeedMinutes = 0, [string]$Game = 'C:\Program Files (x86)\Steam\steamapps\common\Hardspace Shipbreaker',
       # The rest is for tools\test-tools.ps1.
-      [string]$GameProcess = 'Shipbreaker', [string]$SlotTool = "$env:APPDATA\PrismLauncher\instances\Faetouched\tools\headless-test.js",
-      [string[]]$HeavyNames = @('java', 'javaw'), [double]$HeavyGB = 2, [double]$NeedGB = 8, [double]$MaxCores = 1,
+      [string]$GameProcess = 'Shipbreaker', [string]$SlotTool = '',
+      [string[]]$HeavyNames = @('java', 'javaw'), [double]$HeavyGB = 2, [double]$NeedGB = 8, [double]$MaxCores = 1, [double]$MaxBusy = 0.25,
       [string]$SteamApps = 'HKCU:\Software\Valve\Steam\Apps')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -22,8 +23,10 @@ function Test-GameRuns { [bool](Get-Process $GameProcess -ErrorAction SilentlyCo
 
 if ($Command -eq 'free') {
     . "$PSScriptRoot\quiet-pc.ps1"
-    $busy = @(Get-PcTrouble -GameProcess $GameProcess -SlotTool $SlotTool -HeavyNames $HeavyNames -HeavyGB $HeavyGB -NeedGB $NeedGB -MaxCores $MaxCores -SteamApps $SteamApps -InGap:$InGap -NeedMinutes $NeedMinutes)
+    if (-not $SlotTool) { $SlotTool = $SlotToolHere }
+    $busy = @(Get-PcTrouble -GameProcess $GameProcess -SlotTool $SlotTool -HeavyNames $HeavyNames -HeavyGB $HeavyGB -NeedGB $NeedGB -MaxCores $MaxCores -MaxBusy $MaxBusy -SteamApps $SteamApps -InGap:$InGap -NeedMinutes $NeedMinutes)
     if ($busy) { 'The PC is NOT free. Wait, and stop nothing that you did not start:'; $busy | ForEach-Object { "  $_" }; exit 1 }
+    if (-not $SlotTool) { 'The PC is free, as far as it shows: no other game, enough memory, and a quiet processor'; exit 0 }
     $left = Get-GapLeft (Get-Slots $SlotTool)
     "The PC is free: no modpack server, build or client$(if ($null -ne $left) { ". It is kept free for us for another $([Math]::Floor($left)) minutes" })"
     exit 0
@@ -88,6 +91,7 @@ try {
     }
     if ($Command -eq 'restore') {
         Assert-GameClosed
+        . "$root\test\aside.ps1"; Restore-Aside $Game   # what a run had taken out when the PC went down
         if (-not $state) { throw 'Nothing to restore: no session has installed a build' }
         if ($state.previous -and (Get-Hash $kept) -ne $state.previous) { throw "$kept is missing or damaged, so nothing was changed. The mod's last release is in play\" }
         $now = Get-Hash $installed

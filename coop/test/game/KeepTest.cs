@@ -41,9 +41,18 @@ namespace ShipCoop
         }
 
         // Past the end screen, to the Hab.
-        internal static IEnumerator Home()
+        // folder: with a picture of the loading screen as it asks for a key.
+        internal static IEnumerator Home(string folder = null, int picture = 0)
         {
+            if (folder != null) SceneLoader.Instance.LoadScreenToggleEnabled = true;
             AccessTools.Method(typeof(PostMissionScreen), "ContinueAndClosePostMission").Invoke(EndScreen, null);
+            if (folder != null)
+            {
+                yield return CareerTest.Until(() => GameSession.CurrentGameState == GameSession.GameState.LoadingComplete || (Campaign.InHab && !Game.Loading), 120, "the Hab's loading screen");
+                yield return Steps.Seconds(0.5f);
+                CareerTest.Shot(folder, picture);
+                yield return Steps.Seconds(0.5f);
+            }
             // As a player does. The mod put their setting back after the host's ship, so the loading screen asks for a key, and the game counts as loading until then.
             yield return CareerTest.Until(() => { Game.PressAnyKey(); return Campaign.InHab && !Game.Loading; }, 120, "going home");
             SceneLoader.Instance.LoadScreenToggleEnabled = false;   // nobody is there to press it after the next ones

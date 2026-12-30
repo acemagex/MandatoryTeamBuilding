@@ -41,6 +41,20 @@ namespace ShipCoop
         public BodyState Is => (Open(RightArm) ? BodyState.RightArmOff : 0) | (Open(LeftArm) ? BodyState.LeftArmOff : 0) | (Open(RightLeg) ? BodyState.RightLegOff : 0) | (Open(LeftLeg) ? BodyState.LeftLegOff : 0) |
             (mLost[RightArm] ? BodyState.NoToolArm : 0);
 
+        // For a body that holds it by itself, without a clip (StumpHold.cs): the last one that nobody has closed, and which hand goes there, whether it is there or not.
+        public Stump Last
+        {
+            get
+            {
+                var last = Final; if (last == 0) return new Stump(); var s = mEnd[last]; s.Right = last == LeftArm; return s;
+            }
+        }
+        public int LastNumber => Final == 0 ? 0 : mNumber[Final];   // that wound's, or 0
+        int Final { get { var last = 0; for (var limb = 1; limb < Limbs; limb++) if (Open(limb) && (last == 0 || mNumber[limb] > mNumber[last])) last = limb; return last; } }
+
+        // The map of the suit without what has come off, closed or not.
+        public Girth Left(Girth whole) { for (var limb = 1; limb < Limbs; limb++) if (mEnd[limb].Bone > 0) whole = whole.Without(mEnd[limb]); return whole; }
+
         // The stump to lead a hand to, while the clip plays that brings it within reach. A leg always gets the left hand, as the right one nearly always holds a tool.
         public Stump For(BodyState lasts)
         {

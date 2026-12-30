@@ -58,7 +58,7 @@ namespace ShipCoop
             Hitting.Update();
             if (Hurtable(Goes, out var me)) PassOn.Update(me); else PassOn.Forget();
             if (Here) { OwnWounds.Update(); Kits.Update(); LostArms.Update(); } else if (OwnWounds.Any) OwnWounds.LetGo();   // another ship, or alone again: whole again
-            Gusts.Update(); CloneBill.Update(); Noticing.Late(); Debris.Update(); Suffering.OfTheDead(); BodyFates.Thaw();
+            Gusts.Update(); CloneBill.Update(); Noticing.Late(); Debris.Update(); Suffering.OfTheDead();
         }
 
         // What CloneBill counts stays: it is about who pays, and a new shift clears it.

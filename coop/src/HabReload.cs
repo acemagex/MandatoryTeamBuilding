@@ -15,10 +15,13 @@ namespace ShipCoop
     static class HabReload
     {
         const float LookEvery = 0.5f;
+        const float Shown = 1;      // so long the new Hab is there before its loading screen is pressed on
+        const float Gives = 90;     // a loading that takes longer than that went wrong, and then no key is pressed later on
 
         static readonly HabWait sWait = new HabWait(); static float sNext;
         static bool sOurs;          // the loading that begins now is this one
-        public static int Loaded;   // for tests
+        static float sBegan = -1, sThere = -1;   // our loading, until its screen is gone
+        public static int Loaded, Pressed;       // for tests
 
         static class Its
         {
@@ -42,8 +45,25 @@ namespace ShipCoop
         public static void Soon() { sWait.Begin(Time.realtimeSinceStartup); }
         public static void End() { sWait.End(); sOurs = false; }
 
+        // The loading screen is there for the loading only. Nobody asked for this one, and in run 296 the screen that waits for a key was black. So its key is
+        // pressed for the player. Also after a session: the Hab still comes then, and would wait.
+        static void PressOn(Coop coop)
+        {
+            if (sBegan < 0) return;
+            var now = Time.realtimeSinceStartup;
+            var waits = GameSession.CurrentGameState == GameSession.GameState.LoadingComplete && Game.Scene == SceneLoader.SceneType.Hab;
+            if (waits && sThere < 0) sThere = now;
+            if (waits && now - sThere < Shown) return;
+            if (!waits && sThere < 0 && now - sBegan < Gives) return;   // it still loads
+            sBegan = sThere = -1;                                       // pressed on, by the player or here, or it never came
+            if (!waits) return;
+            Pressed++; coop.Log.LogInfo("Story: the Hab is there again; pressing on from its loading screen");
+            Game.PressAnyKey();
+        }
+
         public static void Update(Coop coop)
         {
+            PressOn(coop);
             if (!sWait.On || Time.realtimeSinceStartup < sNext) return;
             sNext = Time.realtimeSinceStartup + LookEvery;
             var flow = coop.Flow; var loads = Game.Loading || flow.Cover.On || flow.Loading;
@@ -52,8 +72,8 @@ namespace ShipCoop
             coop.Log.LogInfo("Story: loading the Hab again, as the host does");
             Game.ClearHab(coop.Log);
             try { HabScene.Cut(); } catch (Exception e) { coop.Log.LogWarning("Story: couldn't end the evening's scene: " + e); }   // one that takes longer than we wait
-            // With the game's loading screen and its key, as after every shift. Without it one would look into the bay until the new Hab is there.
-            sOurs = true; Loaded++;
+            // With the game's loading screen, as after every shift. Without it one would look into the bay until the new Hab is there.
+            sOurs = true; Loaded++; sBegan = Time.realtimeSinceStartup; sThere = -1;
             SceneLoader.Instance.LoadHabForPostShiftAsync();
             if (Game.Loading) try { HabScene.Gone(); } catch (Exception e) { coop.Log.LogWarning("Story: couldn't take the evening's scene out: " + e); }
         }

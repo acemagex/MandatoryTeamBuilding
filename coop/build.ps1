@@ -1,5 +1,5 @@
 # Builds ShipCoop.dll with the .NET SDK, and runs the offline tests.
-# Only reads from the game folder; everything it writes stays next to this script. Downloads nothing (nuget.config).
+# Only reads from the game folder; everything it writes stays next to this script, and for the moment in ..\local\temp. Downloads nothing (nuget.config).
 #
 #   build.ps1                    compile everything, run every test, then put ShipCoop.dll here
 #   build.ps1 -Test              only the tests: all groups at the same time
@@ -24,6 +24,8 @@ $ErrorActionPreference = 'Stop'
 if ($Test -and $NoTests) { throw '-Test and -NoTests contradict each other' }
 if ($Groups -and -not $Test) { throw "Unknown argument: $Groups. To run some test groups: build.ps1 -Test $($Groups -join ',')" }
 $Groups = @($Groups | ForEach-Object { $_ -split ',' } | Where-Object { $_ })   # with powershell -File, a,b arrives as one text
+$ownTemp = & "$PSScriptRoot\..\tools\own-temp.ps1"
+try {
 $managed = Join-Path $Game 'Shipbreaker_Data\Managed'
 $core = Join-Path $Game 'BepInEx\core'
 $obj = Join-Path $PSScriptRoot 'test\obj'
@@ -85,3 +87,5 @@ if (-not $NoTests) {
 if ($Test) { return }
 Copy-Item "$obj\ShipCoop.Tests.dll" $tests; Copy-Item "$obj\ShipCoop.dll" $dll   # the mod last: when it is there, both are
 "Built $dll from $(@(Get-ChildItem (Join-Path $PSScriptRoot 'src') -Recurse -File -Filter *.cs).Count) files$(if ($NoTests) { ', NOT TESTED' })"
+}
+finally { & "$PSScriptRoot\..\tools\own-temp.ps1" -Back $ownTemp }

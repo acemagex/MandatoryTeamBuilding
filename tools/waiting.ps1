@@ -19,19 +19,23 @@ function Show([string]$title, [object[]]$found, [scriptblock]$line) {
 }
 
 [void](Ask @('repo', 'view', '--json', 'nameWithOwner'))   # a search in a repository that can't be reached finds nothing, and gives no error
-$reviews = @(Ask @('pr', 'list', '--search', 'review-requested:@me draft:false', '--json', 'number,title,author'))
-Show 'REVIEWS THAT WAIT FOR YOU:' $reviews { param($p) ", by $($p.author.login)" }
-if ($reviews) { '  Read the whole change before you build it: gh pr diff <number>. Then: gh pr review <number> --approve, or --request-changes -b "..."' }
+$outside = @(Ask @('pr', 'list', '--search', 'draft:false -author:@me', '--json', 'number,title,author,isCrossRepository') | Where-Object { $_.isCrossRepository })   # from a fork: whoever opened it can't merge it
+Show 'FROM OUTSIDE, NEEDS ONE OF THE AUTHORS:' $outside { param($p) ", by $($p.author.login)" }
+if ($outside) { '  Read the whole change before you build it: gh pr diff <number>. How: AGENTS.md' }
+$since = (Get-Date).AddDays(-7).ToString('yyyy-MM-dd')
+Show 'MERGED BY THE OTHER SIDE IN THE LAST 7 DAYS:' @(Ask @('pr', 'list', '--state', 'merged', '--search', "-author:@me merged:>=$since", '--limit', '40', '--json', 'number,title,author')) { param($p) ", by $($p.author.login)" }
 
 $mine = @(Ask @('pr', 'list', '--author', '@me', '--json', 'number,title,isDraft,reviewDecision,mergeable,statusCheckRollup'))
 Show 'YOUR OWN PULL REQUESTS:' $mine {
     param($p)
     # A check of GitHub's own has a conclusion, a result that a PC reported has a state.
     $checks = @($p.statusCheckRollup | ForEach-Object { if ($_.conclusion) { $_.conclusion } elseif ($_.state) { $_.state } else { 'PENDING' } })
-    $says = @($(if ($p.isDraft) { 'a draft' }), $(switch ($p.reviewDecision) { 'APPROVED' { 'approved' } 'CHANGES_REQUESTED' { 'CHANGES WANTED' } default { 'waits for a review' } }),
-        $(if ($checks | Where-Object { $_ -in 'FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED' }) { 'A CHECK FAILED' } elseif ($checks -contains 'PENDING') { 'a check still runs' }),
-        $(if ($p.mergeable -eq 'CONFLICTING') { 'CLASHES WITH MAIN' }))
-    ': ' + (($says | Where-Object { $_ }) -join ', ')
+    $says = @(   # one statement after the other: two empty $(if ...) beside each other in a list, and a pipe loses all that comes after them
+        if ($p.isDraft) { 'a draft' }
+        switch ($p.reviewDecision) { 'APPROVED' { 'approved' } 'CHANGES_REQUESTED' { 'CHANGES WANTED' } }
+        if ($checks | Where-Object { $_ -in 'FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED' }) { 'A CHECK FAILED' } elseif ($checks -contains 'PENDING') { 'a check still runs' } elseif ($checks.Count -lt 2) { 'a check is missing' } else { 'both checks are green' }
+        if ($p.mergeable -eq 'CONFLICTING') { 'CLASHES WITH MAIN' })
+    ': ' + ($says -join ', ')
 }
 
 $labels = { param($i) $names = @($i.labels | ForEach-Object { $_.name }); if ($names) { "  [$($names -join ', ')]" } }

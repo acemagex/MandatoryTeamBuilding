@@ -150,7 +150,7 @@ The owner's answers to the choices in [Damage and death](../coop/docs/design/dam
 - **Public,** with the licence below.
 - **One version:** both authors and all agents work on it by the same rules, and everything new comes in as a pull request.
 - **The ship builder,** a second mod by the first author, lives in the same repository, in its own folder and with its own DLL.
-- **How work gets into `main`:** "everyone works on their own branch, the other side's Claude looks it over, then it goes into main. Only main gets built for play tests." This replaces the merging without a second side of 2026-12-22 once the shared repository stands. Zips for playing come from `main` alone from now on.
+- **How work gets into `main`:** "everyone works on their own branch, the other side's Claude looks it over, then it goes into main. Only main gets built for play tests." This replaces the merging without a second side of 2026-12-22 once the shared repository stands. Zips for playing come from `main` alone from now on. Since [2026-12-30](#decisions-2026-12-30) nobody waits for the other side any more.
 - **`docs/goals.md` and `docs/lessons.md`** are part of the public repository.
 - **Licence** as in Faetouched: MIT for the code, our animations and art reserved.
 - **The new name is "Mandatory Team Building",** as it is "probably the biggest mod ever published for HSSB, and encompasses more than just basic co-op functionality". The owner: "Mandatory Team Building is perfect".
@@ -215,6 +215,23 @@ The owner's answers to the choices in [Damage and death](../coop/docs/design/dam
   - **Burnt:** "looks good". **Frozen:** "is good, but needs to totally look the body so no ragdoll" (to lock it).
   - **Broken:** "Broken body parts need to be procedural, not animated as a single state."
   - **Crushed:** no stretching or flattening, as the suit wouldn't stay pressed together. "I think crushing leaves visual indicators of the suit being actually broken, but doesn't need to squish the body in this deterministic way."
+
+## Decisions (2026-12-29)
+
+- **The three quiet moves** (floating idle, tool held ready, switching tools) are finished from the key poses that the owner has seen: "Yes, finish all three". Only switching tools goes by a film.
+- **The light on the visor** of whoever writes or pings stays as its picture shows it: the rim in the suit's color, for 1.2 seconds. The picture was calculated, so the game has to come out like it.
+- **How the dead look, seen in the game:**
+  - **Broken:** good as they are now, with joints that break where and how the blow hit.
+  - **By current:** the new cramps, with jerks to the side and joints that lock, are used.
+  - **Crushed:** the drawn cracks go. "Those don't look like cracks at all. You're gonna need a better method to make that looks convincing." Hard plates may be pushed in, procedurally: "Overlaying a texture didn't work, and just squashing the model didn't work, because that's not how it would look in reality. That is the reasoning for those decisions." So the plate's own shape breaks where the blow hit, and the body and the cloth keep theirs. The owner sees a picture beside real references before it goes into the game.
+
+## Decisions (2026-12-30)
+
+- **The three quiet moves** are right as finished: "Yes, all three".
+- **The light on the visor** stays as the game shows it, a little paler than its picture. Its strength is in the dev menu.
+- **Moves by code:** rolling, a hand on a hole and a hand on a stump go into the game as in their three films.
+- **Crushed, from scratch:** "They still just look like debris has punched into them, not like they were crushed. In the game, it is basically always going to be a full face of the plates that is crushed." So no hole and no cracks around one spot: every hard part on that side goes in over its whole face. The owner sees a picture before it goes into the game, and 0.55.0 waits for it.
+- **Nobody waits for a review:** "Because rolling back is possible, neither me nor my friend need to wait on each other for reviews, as long as changes are documented." GitHub doesn't ask for one any more. Pull requests with a full form, both checks, and zips from `main` alone stay ([how](../AGENTS.md#how-work-gets-into-main)).
 
 ## Limits
 

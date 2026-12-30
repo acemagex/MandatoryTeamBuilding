@@ -176,6 +176,7 @@ namespace ShipCoop
 
         static void Take(WoundNews news)
         {
+            sJudge.Heard(news.Number);
             if (news.By == Coop.Session.Me && !news.Old && sShown.Answered(news.Claim)) Counted++;
             if (news.Old && news.Closed && news.Victim == Coop.Session.Me) return;
             sComing.Enqueue(new Next { Came = Session.Now, Player = news.Victim, News = news });
@@ -335,6 +336,7 @@ namespace ShipCoop
                 sBook.Lives(Coop.Session.Me, sAlive.Life);
                 Say();
             }
+            else if (Coop.Session.IsHost && !sJudge.Knows(Coop.Session.Me, sAlive.Life) && !Down && !Coop.Dead.Watching) Say();   // a guest until now. Alone, nobody comes to whom it would be said, and the kiosk sells only to those who live
             if (there == null) return;
             if (there.Any(id => !sThere.Contains(id)))
             {
@@ -385,18 +387,22 @@ namespace ShipCoop
                 if (anew) Coop.Wounds.NewLife(frame.From); else if (up) Coop.Wounds.TakeBack(frame.From);
             });
             on.Receive(Messages.LimbAsk, (frame, ask) => { if (knows(frame.From) && Coop.Session.IsHost) Sells(frame.From, ask); });
-            on.Receive(Messages.LimbBack, (frame, back) => { if (back.Visit == Coop.Visit) sComing.Enqueue(new Next { Came = Session.Now, Player = back.Player, Back = back }); });
+            on.Receive(Messages.LimbBack, (frame, back) => { if (back.Visit != Coop.Visit) return; sJudge.Heard(back.Last); sComing.Enqueue(new Next { Came = Session.Now, Player = back.Player, Back = back }); });
             on.Receive(Messages.Patched, (frame, patched) => { if (knows(frame.From) && patched.Visit == Coop.Visit) Closed(frame.From, patched); });
         }
 
-        public static void Joined(int player, bool another) { sJudge.Back(player); sThere.Remove(player); if (another) { sJudge.Gone(player); sBook.Forget(player); if (Coop.Wounds != null) Coop.Wounds.NewLife(player); sSeen.Gone(player); } }
+        // This player's own number can be another one in the next session, and their wounds go with them.
+        static int sMe = -1;
+        static void Number() { if (!Coop.Numbered || Coop.Session.Me == sMe) return; if (sMe >= 0) sBook.Moves(sMe, Coop.Session.Me); sMe = Coop.Session.Me; }
+
+        public static void Joined(int player, bool another) { Number(); sJudge.Back(player); sThere.Remove(player); if (another) { sJudge.Gone(player); sBook.Forget(player); if (Coop.Wounds != null) Coop.Wounds.NewLife(player); sSeen.Gone(player); } }
 
         public static void Update()
         {
             if (Coop.Session == null || !Harm.Here) { sSwings.Clear(); sComing.Clear(); Up(); return; }
             var now = Session.Now;
             if (sVisit != Coop.Visit) Ship();
-            Lives(now);
+            Number(); Lives(now);
             if (Harm.On) { Stinger(now); Saw(now); } else sSwings.Clear();
             Coming(now); Rise();
             foreach (var number in sShown.Undo(now)) { Unanswered++; Coop.Log.LogInfo("Hit: number " + number + " doesn't count, as the host said nothing"); }

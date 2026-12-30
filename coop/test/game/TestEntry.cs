@@ -12,7 +12,12 @@ namespace ShipCoop
         bool Played => Asks("role=play");                     // somebody plays, and nothing is tested
         bool ByHand => Played || Asks("byhand=1");            // or a test starts it in the same way
 
-        public override void Protect(Harmony harmony) { if (ByHand || Asks("career=1")) CareerTest.Protect(harmony, Folder); }
+        public override void Protect(Harmony harmony)
+        {
+            if (Asks("hidden=1")) HiddenRun.Begin(harmony);
+            if (ByHand || Asks("career=1")) CareerTest.Protect(harmony, Folder);
+        }
+
         public override string Saves => CareerTest.Folder;
         public override bool Prepares => ByHand || Asks("prepare=1");
         public override void Begin(Coop coop, ManualLogSource log)

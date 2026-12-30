@@ -44,13 +44,13 @@ namespace ShipCoop
         public float HandTurn = From.HandTurn;   // degrees a second at most: the same for a hand that has to turn a lot on its way
         public float TurnedAside = From.TurnedAside;   // the head goes this far off the chest, then the chest follows
 
-        // ---- A hole in a living body. Not in F8 > Values, as nothing in the game starts it yet
+        // ---- A hole in a living body, and a limb that is off
 
-        public float HoleJerk = 6;               // degrees that the part that a stinger hits gives way, for a moment
-        public float HoleFold = 1, HoleSide = 0.8f, HoleBack = 0.5f;   // how far the body bends around a hole: 1 is as in the approved poses. And how much of that for one in the side, and in the back
-        public float HoleSpeed = 1;              // the tempo of it all: at 1 it is over after 7.7 s
-        public float HoleHand = 0.75f;           // seconds that a hand takes to a hole and back
-        public float HoleBow = 25, HoleBowFor = 2.5f;   // degrees that the head hangs down at first, only on the others, and for how many seconds. It ends sooner when the player looks around
+        public float HoleJerk = From.HoleJerk;   // degrees that the part that a stinger hits gives way, for a moment
+        public float HoleFold = From.HoleFold / 100, HoleSide = From.HoleSide / 100, HoleBack = From.HoleBack / 100;   // how far the body bends around a hole: 1 is as in the approved poses. And how much of that for one in the side, and in the back
+        public float HoleSpeed = From.HoleSpeed / 100;   // the tempo of it all: at 1 it is over after 7.7 s
+        public float HoleHand = From.HoleHand;   // seconds that a hand takes to a hole and back
+        public float HoleBow = From.HoleBow, HoleBowFor = From.HoleBowFor;   // degrees that the head hangs down at first, only on the others, and for how many seconds. It ends sooner when the player looks around
 
         // ---- A blow: the hull, a loose part, somebody's push
 

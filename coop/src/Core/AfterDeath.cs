@@ -1,26 +1,34 @@
-// What goes on with somebody for a while after they died: flames, smoke, and limbs that twitch from the current. It follows from what was seen on them last,
+// What goes on with somebody for a while after they died: flames, smoke, and limbs that cramp from the current. It follows from what was seen on them last,
 // so nothing has to be sent for it. No game code here. How it is shown: Damage\SufferingDead.cs.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ShipCoop
 {
     public sealed class AfterDeath
     {
         public const double Fresh = 1;                                // seconds: what was seen on them longer ago says nothing about how they died
-        public const float Twitching = 4;                             // seconds. A value that people can change comes with the owner's yes to it (Suffering.Twitches)
+        public static float Twitching => Dials.Deaths.Cramps;        // seconds
         const double Sparks = 1, Mist = 2;                            // seconds that current and cold are still seen
-        // Cramps. Each one takes a few limbs, and pulls each of them once or twice. A muscle pulls hard and lets go at once; one push that fades only looks like somebody who shifts their weight.
-        const double First = 0.1, Holds = 0.09, Loose = 0.07, Apart = 0.03;   // seconds until the first cramp, how long one pull lasts, until the same limb is pulled again, and how far apart the limbs of a cramp begin
-        const double Soon = 0.36, Later = 0.5, More = 0.55;           // seconds from one cramp to the next: while the sparks are seen, afterwards, and by chance on top of that
-        static readonly int[] sTwitch = { Limbs.LeftForearm, Limbs.RightForearm, Limbs.LeftShin, Limbs.RightShin, Limbs.LeftForearm, Limbs.RightForearm, Limbs.Head };   // arms more often than legs
-        static float Bent(int limb) => limb == Limbs.Head ? -22 : limb == Limbs.LeftShin || limb == Limbs.RightShin ? 65 : -105;   // degrees, as Limbs.Bends counts: the head goes back, knees and elbows bend
+        // Cramps, by turns. Tense: the current has the muscles of whole limbs, and the strongest of them wins. Their joints lock where it pulls them, and tremble there. Loose: it lets go of all of them at once, and they hang.
+        // In between single limbs jerk. A back that arches or curls, and arms that are drawn in, do most of what one sees: with forearms and shins alone everything went up and down.
+        const double First = 0.1, Apart = 0.05, Jerks = 0.09, Least = 0.25;   // seconds until the first cramp, how far apart its limbs begin, how long a single jerk lasts, and until the same limb can be pulled again after a cramp
+        static readonly int[][] sTogether = { new[] { Limbs.Chest, Limbs.Head }, new[] { Limbs.LeftArm, Limbs.LeftForearm }, new[] { Limbs.RightArm, Limbs.RightForearm }, new[] { Limbs.LeftThigh, Limbs.LeftShin }, new[] { Limbs.RightThigh, Limbs.RightShin } };
+        static readonly int[] sJerk = { Limbs.LeftForearm, Limbs.RightForearm, Limbs.LeftShin, Limbs.RightShin, Limbs.Head };
 
-        // One pull at one limb: from when until when, and how far it is bent by it.
+        // One pull at one limb: from when until when, and where to. X: degrees as Limbs.Bends counts them. Y: to the side, and more than 0 is to the right for what hangs down. Z: about the limb.
         public readonly struct Pull
         {
-            public readonly int Limb; public readonly double From, Until; public readonly float Bend;
-            public Pull(int limb, double from, float bend) { Limb = limb; From = from; Until = from + Holds; Bend = bend; }
+            public readonly int Limb; public readonly double From, Until; public readonly P3 Bend; readonly float mHard, mOwn;
+            public Pull(int limb, double from, double until, P3 bend, float hard, float own) { Limb = limb; From = from; Until = until; Bend = bend; mHard = hard; mOwn = own; }
+
+            // Where to at this moment. It trembles about 7 times a second, to each side in its own time.
+            public P3 At(double since)
+            {
+                var t = (since - From) * 2 * Math.PI; var much = Dials.Deaths.Trembles * mHard;
+                return Bend + new P3((float)Math.Sin(t * 7.1 + mOwn), (float)Math.Sin(t * 8.3 + mOwn * 2 + 1), (float)Math.Sin(t * 6.1 + mOwn * 3 + 2)) * much;
+            }
         }
 
         public readonly PlayerState Was;
@@ -32,18 +40,43 @@ namespace ShipCoop
 
         void Cramps(Random random)
         {
-            for (var t = First; t < Twitching - Apart - Holds * 2 - Loose; t += (t < Sparks ? Soon : Later) + More * random.NextDouble() * (t < Sparks ? 0.3 : 1))
+            double ends = Twitching; Func<double, double, double> any = (a, b) => a + (b - a) * random.NextDouble();
+            for (var t = First; t < ends - Least; )
             {
-                var how = (float)(1 - t / Twitching); var many = t < Sparks ? 3 : how > 0.4f ? 2 : 1; var twice = t < Sparks || random.NextDouble() < 0.5; var limbs = new List<int>();
-                while (limbs.Count < many) { var limb = sTwitch[random.Next(sTwitch.Length)]; if (!limbs.Contains(limb)) limbs.Add(limb); }
-                foreach (var limb in limbs)
+                // The first one takes everything and arches the back. Later ones are weaker, shorter and take less.
+                var how = (float)(1 - t / ends); var first = Pulls.Count == 0; var arch = first || random.NextDouble() < 0.6; var many = first ? sTogether.Length : how > 0.6f ? random.Next(3, 5) : how > 0.3f ? random.Next(2, 4) : random.Next(1, 3);
+                var stops = Math.Min(ends - Apart, t + Dials.Deaths.Tense * any(0.7, 1.3) * (first ? 1.3 : 0.4 + 0.6 * how)); var lean = (float)any(-1, 1); var turns = (float)any(-1, 1);   // to which side the trunk goes, and which half of the body is the stronger one
+                foreach (var together in sTogether.OrderBy(_ => random.Next()).Take(many)) foreach (var limb in together)
                 {
-                    var from = t + Apart * random.NextDouble(); var bend = Bent(limb) * (0.4f + 0.6f * how) * (0.8f + 0.2f * (float)random.NextDouble());
-                    Pulls.Add(new Pull(limb, from, bend)); if (twice) Pulls.Add(new Pull(limb, from + Holds + Loose, bend * 0.75f));
+                    var from = t + any(0, Apart); var hard = (0.5f + 0.5f * how) * (float)any(0.75, 1); if (limb > Limbs.Head) hard *= 1 - 0.3f * Math.Max(0, Left(limb) ? lean : -lean);
+                    Pulls.Add(new Pull(limb, from, Math.Max(from + Jerks, stops + any(0, Apart / 2)), Within(limb, Wants(limb, arch, lean, turns, any) * (hard * Dials.Deaths.Pulls / 100)), hard, (float)any(0, 6)));
                 }
+                var next = Math.Max(stops + Apart / 2, t + Jerks + Apart) + any(Least, Least * 2) * (2 - how);
+                if (random.NextDouble() < 0.6 && next < ends) foreach (var limb in sJerk.OrderBy(_ => random.Next()).Take(random.Next(1, 3)))
+                {
+                    var from = next - 0.06 - Jerks + any(-0.02, 0.02); Pulls.Add(new Pull(limb, from, from + Jerks, Within(limb, Wants(limb, limb == Limbs.Head, lean, turns, any) * ((0.4f + 0.6f * how) * Dials.Deaths.Pulls / 100)), 0, 0));
+                }
+                t = next;
             }
             Pulls.Sort((a, b) => a.From.CompareTo(b.From));
         }
+
+        // Where the muscles draw a limb, in degrees. The back and the neck go back or forward, arms are drawn in before the chest with the fists together, legs are stretched, or drawn up when the back curls.
+        static P3 Wants(int limb, bool arch, float lean, float turns, Func<double, double, double> any)
+        {
+            var inwards = Left(limb) ? 1 : -1;
+            if (limb == Limbs.Chest) return new P3(arch ? -15 : 34, 20 * lean, 25 * turns);
+            if (limb == Limbs.Head) return new P3(arch ? -24 : 26, 18 * lean + (float)any(-8, 8), 40 * (float)any(-1, 1));
+            if (limb == Limbs.LeftArm || limb == Limbs.RightArm) return new P3(arch ? -45 : -75, inwards * (float)any(5, 35), -inwards * (float)any(20, 44));
+            if (limb == Limbs.LeftForearm || limb == Limbs.RightForearm) return new P3(-118, 0, 35 * (float)any(-1, 1));
+            if (limb == Limbs.LeftThigh || limb == Limbs.RightThigh) return new P3(arch ? 18 : -65, inwards * (float)any(-14, 10), 18 * (float)any(-1, 1));
+            return new P3(arch ? 14 : 95, 0, 8 * (float)any(-1, 1));
+        }
+
+        static bool Left(int limb) => limb == Limbs.LeftArm || limb == Limbs.LeftForearm || limb == Limbs.LeftThigh || limb == Limbs.LeftShin;
+
+        // What the joint can do, and a degree less.
+        static P3 Within(int limb, P3 to) { var can = Limbs.Bends[limb]; Func<float, float, float, float> keep = (at, low, high) => Math.Max(low + 1, Math.Min(high - 1, at)); return new P3(keep(to.X, can.Low, can.High), keep(to.Y, -can.Side, can.Side), keep(to.Z, -can.Twist, can.Twist)); }
 
         // since: seconds after the death, in all of these. Whether the flames, sparks or mist are still around the body.
         public bool Shows(double since) => since < (Was.Element == Element.Fire ? Dials.Deaths.Burns : Was.Element == Element.Current ? Sparks : Was.Element == Element.Cold ? Mist : 0);

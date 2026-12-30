@@ -128,7 +128,7 @@ namespace ShipCoop
         void BuildHead(float wide)
         {
             mSheet.Clear(wide);
-            mSheet.Title(Plugin.Short.ToUpperInvariant(), "VERSION " + Plugin.Version + "   ·   F8 TO CLOSE");
+            mSheet.Title(Plugin.Name.ToUpperInvariant(), Plugin.Version + "   ·   F8 TO CLOSE");
             mSheet.Tabs(new[] { "Session", "Settings", "Chat", ValuesTab }.Where(t => t != ValuesTab || !mNoValues).ToArray(), mTab, t => MenuTab = t);
             var many = Dials.List.Tuned;
             if (many == 0) return;

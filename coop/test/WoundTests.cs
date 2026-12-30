@@ -23,6 +23,7 @@ namespace ShipCoop
             Test("a new limb closes its own wounds and no others", LimbGrown);
             Test("which limb the kiosk has next, and what it says", LimbNext);
             Test("each PC forgets the wounds of the old limb, and shows the others again", BookGrown);
+            Test("one's own wounds go along to another number", BookMoves);
             Test("a lost limb in Free Play kills by a clock", FreeClock);
             Test("who is named for bleeding to death", NamedForWounds);
             Test("who is named after a limb was sold", NamedAfterSale);
@@ -179,6 +180,14 @@ namespace ShipCoop
             Check(b.NewLimb(Back(5)).Length == 0 && b.ToShow(1, figure).Length == 0, "said twice"); Check(!b.Add(Made(2, bone: Bones.RightElbow)) && b.ToShow(1, figure).Length == 0, "a late word about the old one"); Check(b.Add(Made(6, bone: Bones.RightElbow)) && b.ToShow(1, figure).Single().News.Number == 6, "the new one comes off");
             Check(b.Add(Made(7, does: HitDoes.Deadly, bone: Bones.RightShoulder)) && b.Dies(1, 100, 7) && b.NewLimb(Back(7)).Length == 0, "nothing for the dead"); b.Lives(1, 101); Check(b.Add(Made(8, 101, bone: Bones.RightElbow)), "in the next life");
             var late = new WoundBook(); Check(late.NewLimb(Back(5)).Length == 0 && !late.Add(Made(2, bone: Bones.RightElbow)) && late.Add(Made(3, does: HitDoes.Hole, bone: Bones.Spine2)), "on a PC that didn't know of it");
+        }
+
+        // Player 1 is player 0 from now on.
+        static void BookMoves()
+        {
+            var b = new WoundBook(); var me = new object(); b.Lives(1, 100); b.Add(Made(1, bone: Bones.RightElbow)); b.Add(Made(2)); Check(b.ToShow(1, me).Length == 2, "both arms are off");
+            b.Moves(1, 1); b.Moves(3, 2); b.Moves(1, 0); Check(b.ToShow(0, me).Length == 0 && !b.Lives(0, 100), "nothing of it is new"); Check(b.Lives(1, 100) && b.ToShow(1, new object()).Length == 0, "whoever has the old number now is whole");
+            Check(string.Join(" ", b.NewLimb(new LimbBack { Player = 0, Life = 100, Limb = (byte)OpenWounds.ToolArm, Last = 2 })) == "1", "a new tool arm"); var left = b.ToShow(0, me).Single(); Check(left.News.Number == 2 && left.News.Victim == 0 && left.Again, "and the other one is still off, on the same player");
         }
 
         static void FreeClock()

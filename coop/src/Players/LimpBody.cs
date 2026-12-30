@@ -12,15 +12,13 @@ namespace ShipCoop
         public const int Layer = 20;            // the game's "Barge_Salvaged". Hands, the grapple, parts and players meet it; cutters, the game's own blasts and its crushing leave it out
         const float Strongest = 400;            // Nm. How stiff the suit is: Dials.Bodies
         const float MostSpin = 30;              // rad/s. Unity's own limit of 7 would hold back what a blast throws
+        const int Finely = 14;                  // how often the physics goes over a body's joints in each step
         const float Unstuck = 1.5f;             // m/s: how fast shapes that are in each other come apart
 
         public readonly PlayerBody Figure;
         public LimpPlan Plan { get; private set; }
         public readonly Calming Calming = new Calming();
         public Fate Fate { get; private set; } = Fate.Whole;   // what has become of it (Become). Its halves have the same one
-        public Pressed Pressed { get; private set; }           // how it was pressed flat, or null
-        public bool Flat => mAwaited || Pressed != null;       // or it will be in a moment: it takes no more holes and cuts
-        bool mAwaited; public void Awaits(Fate fate) { mAwaited |= fate.Flat > 0; }
 
         readonly BodyKit mKit;
         readonly Rigidbody[] mLimbs = new Rigidbody[Limbs.Count]; readonly ConfigurableJoint[] mJoints = new ConfigurableJoint[Limbs.Count], mTies = new ConfigurableJoint[Limbs.Count], mLocks = new ConfigurableJoint[Limbs.Count]; readonly GameObject[] mHulls = new GameObject[Limbs.Count];
@@ -43,7 +41,7 @@ namespace ShipCoop
         // Makes what isn't there yet, and takes away what the figure doesn't have any more: at the beginning, and after a cut. A limb that is still there keeps its rigid body, so that a hand or a rope keeps its hold.
         void Build()
         {
-            var was = Plan; var touched = mTouch; Plan = Pressed != null ? new LimpPlan(mKit.Body, Figure.Look.Is, Pressed) : new LimpPlan(mKit.Body, Figure.Look.Is, Figure.Look.Lump); mTouch = new Collider[Plan.Hulls.Count]; var stays = new bool[Limbs.Count];
+            var was = Plan; var touched = mTouch; Plan = new LimpPlan(mKit.Body, Figure.Look.Is, Figure.Look.Lump); mTouch = new Collider[Plan.Hulls.Count]; var stays = new bool[Limbs.Count];
             for (var i = 0; i < Limbs.Count; i++) stays[i] = was != null && Limbs.Has(Plan.Has, i) && Plan.Bone[i] == was.Bone[i];
             for (var i = 1; i < Limbs.Count; i++) if (mJoints[i] != null && !(stays[i] && stays[Limbs.Up[i]] && Limbs.Has(Plan.Joined, i))) { UnityEngine.Object.DestroyImmediate(mJoints[i]); mJoints[i] = null; }   // now and not at the end of the frame: the physics may run before that
             for (var i = 1; i < Limbs.Count; i++) if (mLocks[i] != null && !(stays[i] && stays[Limbs.Up[i]] && Limbs.Has(Plan.Joined, i))) Unlock(i);
@@ -62,7 +60,7 @@ namespace ShipCoop
         }
 
         // Frozen: a second joint beside each one keeps it as it is bent now. The first one is made standing, so its spring would pull the body straight, and its limits would work against the second one without end where the pose lies outside them.
-        void Lock() { if (Fate.Stiff) for (var i = 1; i < Limbs.Count; i++) if (Limbs.Has(Plan.Joined, i) && mLocks[i] == null) mLocks[i] = Locked(i, Limbs.Up[i]); }
+        void Lock() { if (Fate.Stiff) for (var i = 1; i < Limbs.Count; i++) if (Limbs.Has(Plan.Joined, i) && mLocks[i] == null) { mLocks[i] = Locked(i, Limbs.Up[i]); mLocks[i].projectionDistance = 0.005f; mLocks[i].projectionAngle = 1; if (mJoints[i] != null) Bends(i); } }   // closer than cloth: also a hard pull bends nothing that anybody could see
         void Unlock(int limb) { if (mLocks[limb] != null) UnityEngine.Object.DestroyImmediate(mLocks[limb]); mLocks[limb] = null; }
 
         // Such a joint keeps two limbs as they lay when it was made. So once they were put somewhere else, those of the cloth and those of the frost are made anew.
@@ -102,8 +100,6 @@ namespace ShipCoop
         void Hang()
         {
             for (var i = 0; i < Limbs.Count; i++) if (Limbs.Has(Plan.Has, i)) Carries(i).SetParent(Figure.Root.transform, true);
-            // Flat: straight on the one that is left, also those that have carried a limb until now. How each is turned towards the next doesn't matter any more.
-            if (Pressed != null) { for (var b = 0; b < Bones.All; b++) if (Plan.Limb[b] >= 0 && b != Pressed.On) Figure.Bone(b).SetParent(Carries(Pressed.Limb), true); return; }
             for (var b = 1; b < Bones.All; b++)
             {
                 var limb = Plan.Limb[b]; if (limb < 0 || b == Plan.Bone[limb]) continue;
@@ -117,14 +113,14 @@ namespace ShipCoop
             var bone = Carries(limb); mHulls[limb] = new GameObject("touch") { layer = Layer }; mHulls[limb].transform.SetParent(bone, false);
             var body = mLimbs[limb] = bone.gameObject.AddComponent<Rigidbody>();
             body.useGravity = false; body.drag = body.angularDrag = Limbs.Drag; body.maxAngularVelocity = MostSpin; body.maxDepenetrationVelocity = Unstuck;
-            body.solverIterations = 14; body.solverVelocityIterations = 4; body.interpolation = RigidbodyInterpolation.Interpolate; body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            body.solverIterations = Fate.Stiff ? Finely * 3 : Finely; body.solverVelocityIterations = 4; body.interpolation = RigidbodyInterpolation.Interpolate; body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
         }
 
         Collider Shape(LimpHull h)
         {
             if (sSuit == null) sSuit = new PhysicMaterial("ShipCoop suit") { dynamicFriction = 0.5f, staticFriction = 0.6f, bounciness = 0.05f, hideFlags = HideFlags.HideAndDontSave };
             var one = new GameObject("shape") { layer = Layer }; one.transform.SetParent(mHulls[h.Limb].transform, false); var along = BodyMeshes.V(h.To - h.From);
-            one.transform.localPosition = BodyMeshes.V(P3.Mix(h.From, h.To, 0.5f)); if (h.IsBox) { var box = one.AddComponent<BoxCollider>(); box.size = BodyMeshes.V(h.Half * 2); one.transform.localRotation = BodyMeshes.V(h.Turn); box.sharedMaterial = sSuit; return box; }
+            one.transform.localPosition = BodyMeshes.V(P3.Mix(h.From, h.To, 0.5f));
             if (along.sqrMagnitude > 1e-6f) one.transform.localRotation = Quaternion.FromToRotation(Vector3.up, along);
             var c = one.AddComponent<CapsuleCollider>(); c.radius = h.Radius; c.height = along.magnitude + h.Radius * 2; c.sharedMaterial = sSuit; return c;
         }
@@ -136,22 +132,53 @@ namespace ShipCoop
             // Its own X is the line from left to right and its Y the one to the front. So Y is to the side, and Z about the limb.
             j.axis = BodyMeshes.V(back * P3.Right); j.secondaryAxis = BodyMeshes.V(back * P3.Ahead);
             j.autoConfigureConnectedAnchor = false; j.connectedBody = mLimbs[Limbs.Up[limb]]; j.anchor = Vector3.zero; j.connectedAnchor = BodyMeshes.V(skin.SkinTurned[up].Back * (skin.SkinAt[bone] - skin.SkinAt[up]));
-            j.xMotion = j.yMotion = j.zMotion = ConfigurableJointMotion.Locked; j.rotationDriveMode = RotationDriveMode.Slerp; Bends(limb);
-            j.projectionMode = JointProjectionMode.PositionAndRotation; j.projectionDistance = 0.02f; j.projectionAngle = 5; j.enablePreprocessing = false;
+            j.rotationDriveMode = RotationDriveMode.Slerp; Bends(limb); j.projectionDistance = 0.02f; j.projectionAngle = 5; j.enablePreprocessing = false;
         }
 
         // How far a joint bends and how hard the suit pulls it back, always by what has become of it. So a broken one stays broken when somebody turns a dial.
         void Bends(int limb)
         {
-            var j = mJoints[limb]; var bend = Limbs.Has(Fate.Broken, limb) ? Limbs.Bends[limb].Broken : Limbs.Bends[limb];
+            var j = mJoints[limb]; var to = Fate.Gives(limb); var bend = !Limbs.Has(Fate.Broken, limb) ? Limbs.Bends[limb] : to.Length > 0 ? Limbs.Bends[limb].Around(to) : Limbs.Bends[limb].Broken;
             // Unity counts how far the other body has turned as seen from this one, so low and high change places.
             j.lowAngularXLimit = new SoftJointLimit { limit = -bend.High }; j.highAngularXLimit = new SoftJointLimit { limit = -bend.Low };
             j.angularYLimit = new SoftJointLimit { limit = bend.Side }; j.angularZLimit = new SoftJointLimit { limit = bend.Twist };
-            j.angularXMotion = j.angularYMotion = j.angularZMotion = Fate.Stiff ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Limited; j.slerpDrive = Spring(limb);
+            // In a frozen one the lock holds everything (Lock), and this joint nothing at all. When it still held the place, both asked for their errors to be put right, and a forearm that was pulled with 600 N gave way by 11 degrees (run 133, 2026-12-29). A body from an earlier shift may not even have come to rest: its places are kept to 2 mm (Brief), the lock takes them as they are, and this joint would close the gaps (run 50).
+            var ice = Fate.Stiff && mLocks[limb] != null; j.xMotion = j.yMotion = j.zMotion = ice ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Locked; j.projectionMode = ice ? JointProjectionMode.None : JointProjectionMode.PositionAndRotation;
+            j.angularXMotion = j.angularYMotion = j.angularZMotion = Fate.Stiff ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Limited; j.slerpDrive = Spring(limb); j.targetRotation = Aims(to);
         }
 
-        // A broken joint has lost its spring. What slows it down stays, or the limb would swing for long.
-        JointDrive Spring(int limb) { var stiff = Fate.Stiff ? 0 : Dials.Bodies.Stiff * Limbs.Bends[limb].Stiff; return new JointDrive { positionSpring = Limbs.Has(Fate.Broken, limb) ? 0 : stiff, positionDamper = stiff * Dials.Bodies.Damp / 100, maximumForce = Strongest }; }
+        // After somebody else has pulled at a joint: as the suit, or what broke it, holds it.
+        public void Rests(int limb) { var j = mJoints[limb]; if (j == null) return; j.targetRotation = Aims(Fate.Gives(limb)); j.slerpDrive = Spring(limb); }
+
+        // Where a joint is drawn to, as Limbs.Bent counts it. Unity counts the other way round.
+        public static Quaternion Aims(P3 to) { var turn = BodyMeshes.V(to); return Quaternion.AngleAxis(-turn.magnitude, turn.normalized); }
+
+        // How hard it is to turn about a joint, with all that hangs on it, in kg m². With this in its spring a head and a leg are equally quick.
+        public float Heavy(int limb)
+        {
+            var j = mJoints[limb]; var at = mLimbs[limb].position + mLimbs[limb].rotation * j.anchor;
+            return Mathf.Max(Heavy(limb, at, j.transform.TransformDirection(j.axis).normalized), Heavy(limb, at, j.transform.TransformDirection(j.secondaryAxis).normalized));
+        }
+
+        float Heavy(int limb, Vector3 at, Vector3 way)
+        {
+            var sum = 0f;
+            for (var i = limb; i < Limbs.Count; i++)
+            {
+                var on = i; while (on > limb && mJoints[on] != null) on = Limbs.Up[on]; var body = mLimbs[i]; if (on != limb || body == null) continue;
+                var axes = Quaternion.Inverse(body.rotation * body.inertiaTensorRotation) * way; var hard = body.inertiaTensor; sum += hard.x * axes.x * axes.x + hard.y * axes.y * axes.y + hard.z * axes.z * axes.z + body.mass * Vector3.Cross(way, body.worldCenterOfMass - at).sqrMagnitude;
+            }
+            return sum;
+        }
+
+        double mSnaps;                            // until when a blow drives what it broke (Snap), by Time.timeAsDouble, or 0
+
+        // A broken joint is driven to where the blow bends it, and then hangs loosely around that. Without a blow that somebody knows it has no spring at all. What slows it down stays, or the limb would swing for long.
+        JointDrive Spring(int limb)
+        {
+            float spring = 0, damper = 0, most = Strongest; var gives = Limbs.Has(Fate.Broken, limb) && Fate.Gives(limb).Length > 0; if (gives && mSnaps > 0) { Snap.Drive(Snap.Lasts - (float)(mSnaps - Time.timeAsDouble), Heavy(limb), out spring, out damper); most = float.MaxValue; }
+            var stiff = Fate.Stiff ? 0 : Dials.Bodies.Stiff * Limbs.Bends[limb].Stiff; return new JointDrive { positionSpring = Mathf.Max(spring, gives ? stiff * Dials.Deaths.BreaksHold / 100 : Limbs.Has(Fate.Broken, limb) ? 0 : stiff), positionDamper = Mathf.Max(damper, stiff * Dials.Bodies.Damp / 100), maximumForce = most };
+        }
 
         // Somebody turned a dial: what was made with the old number gets the new one. A tie is stiffer than any suit, and stays.
         void Tuned()
@@ -244,26 +271,16 @@ namespace ShipCoop
             return pieces;
         }
 
-        // What has become of it (Fate.cs), until this is said again: a body that thaws gets another one. pose: it is put into that first, where it is, or null for as it lies now. Only what changes is touched, and nothing is
-        // worked out for it afterwards. The suit of a flat one is still to be made then (BodyCuts.Flat).
+        // What has become of it (Fate.cs), until this is said again. pose: it is put into that first, where it is, or null for as it lies now. Only what changes is touched, and nothing is
+        // worked out for it afterwards.
         public void Become(Fate fate, BodyPose pose = null)
         {
-            if (Pressed != null) { fate = new Fate(fate.Coat, false, 0, Fate.Flat, Fate.Press); pose = null; }   // it never bends again and never gets thicker
-            else if (fate.Flat > 0) { Press(fate, pose); return; }
             Fate = fate; if (!fate.Stiff) for (var i = 1; i < Limbs.Count; i++) Unlock(i);
             if (pose == null) Lock();
             else { Pose(out var place, out var facing); var stands = new Joints(mKit.Body); stands.Set(pose); stands.All(out var at, out var turned); Put(b => at[b], b => turned[b], place, facing); Relock(); }
-            for (var i = 1; i < Limbs.Count; i++) if (mJoints[i] != null) Bends(i);
+            mSnaps = fate.Broken != 0 ? Time.timeAsDouble + Snap.Lasts : 0; for (var i = 1; i < Limbs.Count; i++) if (mJoints[i] != null) Bends(i);
+            foreach (var body in mLimbs) if (body != null) body.solverIterations = fate.Stiff ? Finely * 3 : Finely;   // a hard pull at a hand goes through three locks
             Pairs(true); Figure.Wears(fate.Coat); Stir();   // one that sleeps doesn't notice that its joints have changed
-        }
-
-        // All limbs become one stiff piece, with flat boxes to touch. It goes on as fast as the whole body did.
-        void Press(Fate fate, BodyPose pose)
-        {
-            var now = Pose(out var place, out var facing); var speed = Vector3.zero; var spin = Vector3.zero; var mass = 0f;
-            for (var i = 0; i < Limbs.Count; i++) if (mLimbs[i] != null) { speed += mLimbs[i].velocity * Plan.Mass[i]; spin += mLimbs[i].angularVelocity * Plan.Mass[i]; mass += Plan.Mass[i]; }
-            Pressed = new Pressed(mKit.Body, Figure.Look.Is, pose ?? now, fate); Fate = fate; Build(); Put(Pressed.Bone, Pressed.Turned, place, facing); Figure.Flat(Plan); Figure.Wears(fate.Coat);
-            var on = mLimbs[Pressed.Limb]; on.velocity = speed / mass; on.angularVelocity = spin / mass; Stir();
         }
 
         // Its bones, as the body's own space has them. Those that carry a limb first, as the others go along with them.
@@ -304,9 +321,13 @@ namespace ShipCoop
             }
         }
 
+        // The broken joints, as the blow drives them just now, or as they hang around that later.
+        void Holds() { for (var i = 1; i < Limbs.Count; i++) if (mJoints[i] != null && Limbs.Has(Fate.Broken, i)) mJoints[i].slerpDrive = Spring(i); }
+
         // Every second physics step: whether it calms down. A body at rest costs next to nothing.
         public void Look(double now, bool held)
         {
+            if (mSnaps > 0) { if (Time.timeAsDouble >= mSnaps) mSnaps = 0; Holds(); }
             if (mTuned != Dials.Number) Tuned();
             var sum = Vector3.zero; float mass = 0, fastest = 0, turns = 0;
             for (var i = 0; i < Limbs.Count; i++) if (mLimbs[i] != null) { var speed = mLimbs[i].velocity; sum += speed * Plan.Mass[i]; mass += Plan.Mass[i]; fastest = Mathf.Max(fastest, speed.magnitude); turns = Mathf.Max(turns, mLimbs[i].angularVelocity.magnitude); }
@@ -343,7 +364,7 @@ namespace ShipCoop
                 var limb = mLimbs[i]; if (limb == null) continue; var to = at[k++]; var turn = Vectors.Q(to.Turn); var place = Vectors.V(to.At) - turn * BodyMeshes.V(Plan.Middle[i]);
                 Carries(i).SetPositionAndRotation(place, turn); limb.position = place; limb.rotation = turn; limb.velocity = Vectors.V(to.Speed); limb.angularVelocity = Vectors.V(to.Spin);   // both, as in Joints
             }
-            Relock();
+            Relock(); if (mSnaps > 0) { mSnaps = 0; Holds(); }   // it lies as it should already, and one that still drifts would get a kick
             if (rests) foreach (var limb in mLimbs) if (limb != null) { limb.velocity = limb.angularVelocity = Vector3.zero; limb.Sleep(); }
         }
 

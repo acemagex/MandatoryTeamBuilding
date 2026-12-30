@@ -76,7 +76,9 @@ namespace ShipCoop
             for (var end = Time.realtimeSinceStartup + 60; coop.Own.Body == null && Time.realtimeSinceStartup < end; ) yield return null;
             say("WOUNDS: own body there " + (coop.Own.Body != null) + ", gore " + level + Passed(coop.Own.Body != null)); if (coop.Own.Body == null) yield break;
             coop.GoreLevel.Value = Gore.Full; Wounds.Told += sTold.Add; Wounds.Closed += (player, number) => sClosed.Add(number);
+            var place = Eyes.position; var looks = Eyes.rotation;   // where the run begins there is free space ahead
             yield return BodyTest.Dressed(coop, sFigures, say);
+            foreach (var a in sFigures) a.Hide(); yield return HipsTest.Run(coop, Figure(0, Eyes.position + Eyes.forward * 3, Eyes.rotation), sMe, say);   // has nothing to do with wounds: it only needs a player alone in a bay and a figure, for 18 s
             yield return Standing();
             yield return ByCause();
             yield return Own();
@@ -84,13 +86,29 @@ namespace ShipCoop
             yield return Marks();
             yield return Dead();
             yield return ByOneCall();
+            // Has nothing to do with wounds: it only needs four figures, for 40 s.
+            foreach (var a in sFigures) a.Hide(); yield return MovesTest.Ready(BeamTest.Body(), place, looks);
+            var ahead = Eyes.position + Eyes.forward * 3 + Eyes.right * 0.4f + Eyes.up * 0.6f; var faces = Quaternion.LookRotation(-Eyes.forward, Eyes.up) * Quaternion.Euler(0, 25, 0); yield return MovesTest.Run(coop, Enumerable.Range(0, 4).Select(i => Figure(i, ahead, faces)).ToArray(), ahead, Eyes.right, faces, folder, say);
             coop.GoreLevel.Value = level; foreach (var a in sFigures) UnityEngine.Object.Destroy(a.Root); sFigures.Clear();
         }
 
         static Avatar Figure(int player, Vector3 at, Quaternion view)
         {
             while (sFigures.Count <= player) sFigures.Add(new Avatar(sFigures.Count));
-            var a = sFigures[player]; sCoop.Gear.Update(sCoop.Suits.Prefab); a.Dress(sCoop.Suits, sCoop.Kit, sCoop.Moves); Pose(a, at, view, 100); return a;
+            var a = sFigures[player]; sCoop.Gear.Update(sCoop.Suits.Prefab); a.Dress(sCoop.Suits, sCoop.Kit, sCoop.Moves); a.Hide(); Pose(a, at, view, 100); return a;   // hidden first, or one that was used before keeps its hips as they were, and lies on its side
+        }
+
+        // The eyes in this place, and turned like this. BeamTest.Aim turns them the shortest way, so after a few looks around the view is rolled by chance, and "right" can be inside of the ship.
+        static IEnumerator Back(Vector3 eyes, Quaternion looks)
+        {
+            for (var end = Time.time + 0.3f; Time.time < end; ) { sMe.velocity = sMe.angularVelocity = Vector3.zero; sMe.transform.rotation = looks * Quaternion.Inverse(Eyes.rotation) * sMe.rotation; sMe.transform.position += eyes - Eyes.position; yield return null; }   // the camera follows only after this
+        }
+
+        // What of the ship stands between the splitsaw and this place, as nothing behind that is cut.
+        static string Between(Vector3 at)
+        {
+            var muzzle = OwnCutter.Muzzle(true); if (muzzle == null || OwnCutter.SawLooks(out _, out var walls) == null) return "nobody knows, as the saw isn't ready";
+            return Physics.Linecast(muzzle.Value, at, out var hit, walls, QueryTriggerInteraction.Ignore) ? hit.collider.name + ", " + hit.distance.ToString("F1") + " m from the saw" : "nothing";
         }
         static void Pose(Avatar a, Vector3 at, Quaternion view, double time)
         {
@@ -114,7 +132,7 @@ namespace ShipCoop
             yield return off(all[2], Bones.RightHip, 0.7f); said.Add("thigh off: " + Times); worst = Mathf.Max(worst, sSlowest);
             yield return hole(all[3], Bones.Head); yield return off(all[3], Bones.RightShoulder, 0.6f); said.Add("hole in the head and upper arm off: " + Times); worst = Mathf.Max(worst, sSlowest);
             var loose = sCoop.Dead.All.Count(d => d.Limb); sSay("STANDING: " + string.Join("; ", said) + ". Loose limbs " + loose + Hoped(worst) + Passed(loose == 3 && all.All(a => a.Body.Look != sCoop.Kit.Look))); Insides("of three limbs", all.Select(a => a.Body.Look).Concat(sCoop.Dead.Pieces.Select(p => p.Figure.Look)));
-            // The hand goes to the stump, with the clip for it.
+            // The hand goes to the stump.
             for (var t = 0f; t < 2.5f; t += Time.deltaTime) { foreach (var a in all) { var p = a.Root.transform; var one = new Pose { X = p.position.x, Y = p.position.y, Z = p.position.z, Qx = p.rotation.x, Qy = p.rotation.y, Qz = p.rotation.z, Qw = p.rotation.w, Time = 200 + t }; a.Move(one, one.Time, null, 0); a.Act(sCoop.Gear, Tool.None, Push.None); } yield return null; }
 
             var ends = new List<string>(); var right = true;
@@ -197,37 +215,41 @@ namespace ShipCoop
 
         // ---- What becomes of somebody by how they died (LimpBody.Become): each of them in one picture with one who only went limp
 
+        // How far the broken joints of a body are from where the blow bends them, in degrees, and how near is near enough: what is broken hangs only loosely around that.
+        internal const float Near = 30;
+        internal static float Missed(LimpBody piece, Skeleton body) { var now = new Joints(body); now.Set(piece.Pose(out _, out _)); return Enumerable.Range(1, Limbs.Count - 1).Where(i => Limbs.Has(piece.Fate.Broken, i) && piece.Joint(i) != null).Select(i => Off(Limbs.Bent(now, i), piece.Fate.Gives(i))).DefaultIfEmpty(0).Max(); }
+        // By the shortest turn from the one to the other. The plain difference of two such turns says up to a quarter more for an arm that is raised.
+        static float Off(P3 one, P3 other) => Q4.Apart(Q4.About(one.Unit, one.Length), Q4.About(other.Unit, other.Length));
+        // For each broken joint: how it is bent, how the blow bends it, about the line to the right, the one to the front and the one up, and how far apart those are.
+        internal static string Bent(LimpBody piece, Skeleton body) { var now = new Joints(body); now.Set(piece.Pose(out _, out _)); return string.Join(", ", Enumerable.Range(1, Limbs.Count - 1).Where(i => Limbs.Has(piece.Fate.Broken, i) && piece.Joint(i) != null).Select(i => { P3 is_ = Limbs.Bent(now, i), to = piece.Fate.Gives(i); string Say(P3 p) => p.X.ToString("F0") + "/" + p.Y.ToString("F0") + "/" + p.Z.ToString("F0"); return Bones.Names[Limbs.Bone[i]] + " " + Say(is_) + " for " + Say(to) + " (" + Off(is_, to).ToString("F0") + ")"; })); }
+
         static IEnumerator ByCause()
         {
             var body = sCoop.Kit.Body; Vector3 from = Eyes.position, up = Eyes.up, right = Eyes.right, way = Eyes.forward; var facing = Quaternion.LookRotation(-way, up); var place = from + way * 2.4f + up * 0.6f; sAfter.Clear(); sLongest = 0; var block = new MaterialPropertyBlock();
             var beside = place - right * 0.35f;   // the pair stands a little to the left, or the tool in the hand hides one of them
             bool Ice(Renderer r) { r.GetPropertyBlock(block); return r.sharedMaterial.HasProperty(Coats.Freezes) && Mathf.Abs(block.GetFloat(Coats.Freezes) - Coats.Frozen) < 0.001f; }   // as the game shows a part that is frozen through
-            // A knee and an elbow bent the wrong way, which only a broken joint can do; and somebody who drew arms and legs in.
-            var wrong = new Joints(body); wrong.Set(body.Standing); wrong.Turn(Bones.LeftKnee, Q4.About(P3.Right, -50)); wrong.Turn(Bones.RightElbow, Q4.About(P3.Right, 55));
+            // A knee that was hit from the front at 15 m/s; and somebody who drew arms and legs in.
+            var stands = new Joints(body); stands.Set(body.Standing); var knock = Fates.Of(HurtCause.Impact, Element.None, 15, stands.At(Bones.LeftKnee), P3.Ahead * -1, stands);
             var drawn = new Joints(body); drawn.Set(body.Standing); foreach (var (bone, turn) in new[] { (Bones.LeftShoulder, -70), (Bones.RightShoulder, -50), (Bones.LeftElbow, -70), (Bones.RightElbow, -80), (Bones.LeftHip, -50), (Bones.LeftKnee, 70) }) drawn.Turn(bone, Q4.About(P3.Right, turn));
             foreach (var (name, fate, pose) in new[]
             {
-                ("charred", new Fate(Coat.Charred), null), ("broken", new Fate(broken: 1 << Limbs.LeftShin | 1 << Limbs.RightForearm), wrong.Pose), ("frozen", new Fate(Coat.Frosted, true), drawn.Pose),
-                ("frosted", new Fate(Coat.Frosted), null), ("flat", new Fate(flat: 0.33f, press: P3.Ahead), body.Standing)
+                ("charred", new Fate(Coat.Charred), null), ("broken", knock, null), ("frozen", new Fate(Coat.Frosted, true), drawn.Pose),
+                ("frosted", new Fate(Coat.Frosted), null)
             })
             {
-                // From the side, or nobody would see how thin it is, and which way a joint bends. Each by the camera's own line to it: two that face the same way in the room are seen from two sides.
-                Quaternion View(Vector3 there) { return name != "flat" && name != "broken" ? facing : Quaternion.AngleAxis(90, up) * Quaternion.LookRotation(Vector3.ProjectOnPlane(from - there, up), up); }
+                // From the side, or nobody would see which way a joint bends. Each by the camera's own line to it: two that face the same way in the room are seen from two sides.
+                Quaternion View(Vector3 there) { return name != "broken" ? facing : Quaternion.AngleAxis(90, up) * Quaternion.LookRotation(Vector3.ProjectOnPlane(from - there, up), up); }
                 Vector3 left = beside - right * 0.55f, next = beside + right * 0.55f; DeadBody plain = Die(0, left, View(left)), one = Die(0, next, View(next)); if (plain == null || one == null) { sSay("BY CAUSE, " + name + ": no body. RESULT FAIL"); yield break; }
                 var piece = one.Pieces[0]; sCoop.Dead.Become(one, piece, fate, pose); yield return Cutting(); var frame = sSlowest;
                 for (var end = Time.time + 1.5f; Time.time < end; ) { BeamTest.Aim(sMe, from, place - up * 0.75f); yield return null; }
                 yield return Shot("fate-" + name); var lies = piece.Pose(out _, out _); var coats = piece.Figure.Root.GetComponentsInChildren<Renderer>().Where(r => r.HasPropertyBlock()).ToArray(); var covered = coats.Length; string is_; bool right_;
-                if (name == "broken") { float knee = Q4.Apart(lies.Turn[Bones.LeftKnee], pose.Turn[Bones.LeftKnee]), elbow = Q4.Apart(lies.Turn[Bones.RightElbow], pose.Turn[Bones.RightElbow]); is_ = "the knee is " + knee.ToString("F0") + " degrees from where it was put and the elbow " + elbow.ToString("F0"); right_ = knee < 25 && elbow < 25; }
+                if (name == "broken") { var off = Missed(piece, body); is_ = knock + ": each broken joint is within " + off.ToString("F0") + " degrees of where the blow bends it"; right_ = off < Near && piece.Fate.Broken != 0; }
                 else if (name == "frozen")
                 {
-                    var ice = coats.Count(Ice); var made = coats.Count(r => r.sharedMaterial.name.EndsWith(" frozen")); var off = lies.Far(pose); var spin = Enumerable.Range(0, Limbs.Count).Max(i => piece.Limb(i).angularVelocity.magnitude); sCoop.Dead.Become(one, piece, piece.Fate.Thawed()); for (var end = Time.time + 2; Time.time < end; ) yield return null;
-                    var then = piece.Pose(out _, out _).Far(pose); var still = piece.Figure.Root.GetComponentsInChildren<Renderer>().Count(r => r.HasPropertyBlock() || r.sharedMaterial != null && r.sharedMaterial.name.EndsWith(" frozen")); is_ = "after 1.5 s a joint is " + off.ToString("F1") + " degrees from where it froze, turning at most " + spin.ToString("F2") + " a second; 2 s after it has thawed " + then.ToString("F0") + ", and it wears " + piece.Fate.Coat + ". Of " + covered + " parts of the suit " + ice + " had the game's ice at " + Coats.Frozen.ToString("F2") + ", " + made + " by a material made for it, and " + still + " still have it";
-                    right_ = off < 5 && spin < 1 && then > 10 && piece.Fate.Coat == Coat.None && covered > 3 && ice == covered && made > 0 && still == 0;
-                }
-                else if (name == "flat")
-                {
-                    var by = piece.Pressed; var suit = piece.Figure.Look.Shape; var along = by == null ? new P3() : body.SkinTurned[by.On] * by.Along(by.Way); var thick = suit.At.Max(p => P3.Dot(p, along)) - suit.At.Min(p => P3.Dot(p, along)); var boxes = piece.Touch.Count(c => c is BoxCollider);
-                    is_ = "limbs " + Enumerable.Range(0, Limbs.Count).Count(i => piece.Limb(i) != null) + ", " + boxes + " boxes of " + piece.Touch.Count() + " shapes, the suit " + thick.ToString("F2") + " m thick" + (by == null ? "" : ", the shapes " + by.Thick.ToString("F2")); right_ = by != null && boxes == piece.Touch.Count() && thick > 0.05f && thick < 0.35f && piece.Figure.Look != sCoop.Kit.Look;
+                    var ice = coats.Count(Ice); var made = coats.Count(r => r.sharedMaterial.name.EndsWith(" frozen")); var off = lies.Far(pose); var spin = Enumerable.Range(0, Limbs.Count).Max(i => piece.Limb(i).angularVelocity.magnitude);
+                    var pulled = 0f; for (var n = 0; n < 50; n++) { if (n < 30) piece.Limb(Limbs.LeftForearm).AddForce(up * (n < 15 ? 600 : -600)); yield return new WaitForFixedUpdate(); pulled = Mathf.Max(pulled, piece.Pose(out _, out _).Far(pose)); }   // as hard as somebody who tears at it with 60 kg: "nothing of it goes limp"
+                    is_ = "after 1.5 s a joint is " + off.ToString("F1") + " degrees from where it froze, turning at most " + spin.ToString("F2") + " a second, and at most " + pulled.ToString("F1") + " while a forearm is pulled up and down with 600 N. Of " + covered + " parts of the suit " + ice + " had the game's ice at " + Coats.Frozen.ToString("F2") + ", " + made + " by a material made for it";
+                    right_ = off < 5 && spin < 1 && pulled < 5 && piece.Fate.Stiff && covered > 3 && ice == covered && made > 0;
                 }
                 else { is_ = covered + " parts of the suit are covered"; right_ = covered > 0 && piece.Fate.Coat == fate.Coat; }
                 sSay("BY CAUSE, " + name + ": " + is_ + Hoped(frame) + Passed(right_ && plain.Pieces[0].Figure.Look == sCoop.Kit.Look && !plain.Pieces[0].Fate.Any)); sCoop.Dead.Remove(one); sCoop.Dead.Remove(plain); yield return null;
@@ -270,7 +292,7 @@ namespace ShipCoop
         static IEnumerator Sawn()
         {
             BeamTest.Ready(); var tool = UnityEngine.Object.FindObjectOfType<CuttingToolController>(); if (tool == null) { sSay("OWN CUTTER: none there. RESULT FAIL"); yield break; }
-            sTold.Clear(); sAfter.Clear(); sLongest = 0; var facing = Quaternion.LookRotation(-Eyes.forward, Eyes.up); var from = sMe.position; var eyes = Eyes.position; var dead = Die(1, eyes + Eyes.forward * 3 + Eyes.up * 0.6f, facing); if (dead == null) { sSay("OWN CUTTER: no body. RESULT FAIL"); yield break; }
+            sTold.Clear(); sAfter.Clear(); sLongest = 0; var facing = Quaternion.LookRotation(-Eyes.forward, Eyes.up); var from = sMe.position; var eyes = Eyes.position; var looks = Eyes.rotation; var dead = Die(1, eyes + Eyes.forward * 3 + Eyes.up * 0.6f, facing); if (dead == null) { sSay("OWN CUTTER: no body. RESULT FAIL"); yield break; }
             tool.SetCutterMode(CuttingToolController.CutterMode.Scalpel); yield return Steps.Seconds(1);
             var chest = dead.Pieces[0]; for (var end = Time.time + 0.5f; Time.time < end; ) { BeamTest.Aim(sMe, eyes, chest.Limb(Limbs.Chest).worldCenterOfMass); yield return null; }
             BeamTest.Press(380); var start = Time.time; var burning = false; while (Time.time < start + 6 && dead.Holes < 2) { if (!burning && Time.time > start + 0.5f) { burning = true; Snap("dead-burning"); } BeamTest.Aim(sMe, eyes, dead.Holes == 0 ? chest.Limb(Limbs.Chest).worldCenterOfMass : chest.Limb(Limbs.LeftThigh).worldCenterOfMass); yield return null; }
@@ -292,14 +314,21 @@ namespace ShipCoop
             }
             var speeds = dead.Pieces.Max(p => Enumerable.Range(0, Limbs.Count).Max(i => p.Limb(i) == null ? 0 : p.Limb(i).velocity.magnitude));
             // Each wound is on a piece that has that bone by now, or its blood would hang in the air.
-            var lost = sTold.Where(w => { var t = sCoop.Wounds.Where(w); return t == null || !dead.Pieces.Any(p => p.Figure.Bone(w.Bone) == t && p.Plan.Limb[w.Bone] >= 0); }).Select(w => w.Is + " " + Bones.Names[w.Bone]).ToArray();
+            var lost = sTold.Where(w => { var t = sCoop.Wounds.Where(w); return t == null || !dead.Pieces.Any(p => p.Figure.Bone(w.Bone) == t && p.Plan.Limb[w.Bone] >= 0); }).Select(w => w.Is + " " + Bones.Names[w.Bone] + On(dead, w)).ToArray();
             sSay("SPLITSAW on a body: cuts " + dead.Cuts + ", pieces after each " + string.Join(" ", pieces) + (made ? " (the player's own saw did nothing, so the test swung it)" : "") + "; the longest frame " + slowest.ToString("F0") + " ms, joints open by at most " + (apart * 1000).ToString("F0") + " mm, the fastest limb at the end " + speeds.ToString("F1") + " m/s; told: " + string.Join(", ", sTold.Select(w => w.Is + " " + Bones.Names[w.Bone])) + "; of these no piece has " + (lost.Length == 0 ? "none" : string.Join(", ", lost)) +
                 Hoped(slowest) + Passed(!made && lost.Length == 0 && dead.Cuts == Dials.Bodies.Cuts.Whole && pieces[0] > 1 && pieces.Last() == pieces[2] && apart < 0.08f && speeds < 5 && sTold.Count(w => w.Is == WoundKind.Hole) == 2 && sTold.Count >= 5 && sTold.All(w => w.Dead && Fits(w))));
             Insides("of a body that was sawn three times", dead.Pieces.Select(p => p.Figure.Look));
             // The three heaviest pieces from close by, from where the strongest light comes, or they are black against the sky.
             var sun = UnityEngine.Object.FindObjectsOfType<Light>().Where(l => l.type == LightType.Directional && l.isActiveAndEnabled).OrderByDescending(l => l.intensity).FirstOrDefault(); var shines = sun == null ? Eyes.forward : sun.transform.forward; var near = 0;
             foreach (var piece in dead.Pieces.OrderByDescending(p => p.Mass).Take(3).ToArray()) { for (var end = Time.time + 0.5f; Time.time < end; ) { var m = piece.Middle(); BeamTest.Aim(sMe, m - shines * 1.2f, m); yield return null; } yield return Shot("dead-near-" + ++near); }
-            sCoop.Dead.Remove(dead); yield return Meanwhile(eyes); sMe.position = from;
+            sCoop.Dead.Remove(dead); yield return Back(eyes, looks); yield return Meanwhile(eyes); yield return Back(eyes, looks); sMe.position = from;
+        }
+
+        // Where a wound is on its bone, and how much of that bone each piece has.
+        static string On(DeadBody dead, FreshWound w)
+        {
+            if (w.Bone + 1 >= Bones.All) return ""; var body = sCoop.Kit.Body; var way = body.SkinTurned[w.Bone].Back * Wound.Axis(body, w.Bone, out var length); var share = P3.Dot(BodyMeshes.P(w.Asked ?? w.At), way) / length;
+            return " (at " + (share * 100).ToString("F0") + "% of the bone, and the pieces have " + string.Join(" and ", dead.Pieces.Select(p => p.Figure.Look.Is).Where(p => p.Has(w.Bone)).Select(p => (p.From(w.Bone) * 100).ToString("F0") + " to " + (p.To(w.Bone) * 100).ToString("F0") + "%")) + ")";
         }
 
         // One slow swing across, with a body at the end of its way. Meanwhile somebody falls in the middle of it, in two, as if this swing had killed them. It cuts the one that lay there, and leaves the other one alone: it cut that one
@@ -318,31 +347,49 @@ namespace ShipCoop
                 AtWaist(fell, fell.Pieces[0]); fell.Cuts = 0;   // what killed them isn't one of the cuts, as in Bodies.Killed
             }
             yield return Cutting(); yield return Shot("dead-meanwhile"); int cuts = fell == null ? -1 : fell.Cuts, pieces = fell == null ? 0 : fell.Pieces.Count;
-            sSay("CUT MEANWHILE: the body that lay there has " + lay.Cuts + " cut and " + lay.Pieces.Count + " pieces, the one that fell in two " + Falls + " s into a swing of " + Takes + " s has " + cuts + " more and " + pieces + " pieces" + Passed(lay.Cuts == 1 && lay.Pieces.Count > 1 && cuts == 0 && pieces == 2));
+            sSay("CUT MEANWHILE: the body that lay there has " + lay.Cuts + " cut and " + lay.Pieces.Count + " pieces, the one that fell in two " + Falls + " s into a swing of " + Takes + " s has " + cuts + " more and " + pieces + " pieces" + (lay.Cuts > 0 ? "" : ". Between the saw and the one that lay there: " + Between(lay.Pieces[0].Middle())) + Passed(lay.Cuts == 1 && lay.Pieces.Count > 1 && cuts == 0 && pieces == 2));
             sCoop.Dead.Remove(lay); if (fell != null) sCoop.Dead.Remove(fell);
         }
 
         // One shot of the player's own saw through a part of the ship and through a dead body in front of that: sparks on the body, and ends that glow for as long as the game's own cuts do. The pictures have both side by side.
+        // Where somebody's eyes are, so far before these, for a splitsaw aimed straight ahead to go through his trunk. The cut goes only 0.09 of that far to either side. When he stood 0.15 of it aside, a forearm was all
+        // that was ever in it, for as long as the idle held one there.
+        static Vector3 Before(Vector3 from, float far) => from + Eyes.forward * far + Eyes.right * (far * 0.05f) + Eyes.up * 0.6f;
+
+        // How far before the eyes he has room, or 0. The part that they look at says little: glass lies deep in its frame, and whoever is put into that is pushed out of the shot before it comes.
+        static float Room(Vector3 from, Vector3 at)
+        {
+            var solid = 0; for (var layer = 0; layer < 32; layer++) if (!Physics.GetIgnoreLayerCollision(LimpBody.Layer, layer)) solid |= 1 << layer;
+            foreach (var far in new[] { 2.3f, 2, 1.7f, 1.4f })
+            {
+                var back = Before(from, far) + Eyes.forward * 0.1f;   // the pack is behind him
+                if (Vector3.Distance(from, at) > far + 0.5f && !Physics.CheckCapsule(back + Eyes.up * 0.1f, back - Eyes.up * 1.25f, 0.45f, solid, QueryTriggerInteraction.Ignore)) return far;
+            }
+            return 0;
+        }
+
         static IEnumerator Marks()
         {
             var tool = UnityEngine.Object.FindObjectOfType<CuttingToolController>(); var saw = UnityEngine.Object.FindObjectOfType<CuttingController>(); if (tool == null || saw == null) { sSay("SPARKS: no saw. RESULT FAIL"); yield break; }
-            tool.SetCutterMode(CuttingToolController.CutterMode.Cutter); yield return Steps.Seconds(1); var stood = sMe.position; var mask = saw.RaycastLayerMask.value; StructurePart part = null; Vector3 at = Vector3.zero, from = Vector3.zero; var tried = 0;
+            tool.SetCutterMode(CuttingToolController.CutterMode.Cutter); yield return Steps.Seconds(1); var stood = sMe.position; var mask = saw.RaycastLayerMask.value; StructurePart part = null; Vector3 at = Vector3.zero, from = Vector3.zero; var tried = 0; var takes = 0; var far = 0f;
             foreach (var one in ShipCoop.Cutting.All().Select(p => p.Value).Where(p => p != null && p.CuttingTargetable != null && p.CuttingTargetable.IsCuttable).OrderBy(p => (p.transform.position - stood).sqrMagnitude).ToArray())
             {
-                var spot = BeamTest.Spot(one, mask, out at, 3); if (spot == null) continue; if (++tried > 12) break;
+                var spot = BeamTest.Spot(one, mask, out at, 3); if (spot == null) continue; if (++tried > 20) break;
                 from = spot.Value; for (var end = Time.time + 0.4f; Time.time < end; ) { BeamTest.Aim(sMe, from, at); yield return null; }
-                if (saw.AnyValidTargetables) { part = one; break; }
+                if (!saw.AnyValidTargetables) continue; takes++; far = Room(from, at); if (far > 0) { part = one; break; }
             }
-            if (part == null) { sSay("SPARKS: of " + tried + " parts in view the saw takes none. RESULT FAIL"); sMe.position = stood; yield break; }
-            Vector3 up = Eyes.up, right = Eyes.right, way = Eyes.forward; var dead = Die(1, from + way * 2.3f + right * 0.35f + up * 0.6f, Quaternion.LookRotation(-way, up)); if (dead == null) { sSay("SPARKS: no body. RESULT FAIL"); sMe.position = stood; yield break; }
-            for (var end = Time.time + 0.4f; Time.time < end; ) { BeamTest.Aim(sMe, from, at); yield return null; }
+            if (part == null) { sSay("SPARKS: of " + tried + " parts in view the saw takes " + takes + ", and somebody has room before none of them. RESULT FAIL"); sMe.position = stood; yield break; }
+            Vector3 up = Eyes.up, way = Eyes.forward, place = Before(from, far);
+            var dead = Die(1, place, Quaternion.LookRotation(-way, up)); if (dead == null) { sSay("SPARKS: no body. RESULT FAIL"); sMe.position = stood; yield break; }
+            var put = dead.Pieces[0].Middle(); for (var end = Time.time + 0.4f; Time.time < end; ) { BeamTest.Aim(sMe, from, at); yield return null; }
+            var stands = dead.Pieces[0].Middle(); Snap("marks-before"); BeamTest.Aim(sMe, from, at); yield return null;
 
             SawMarks.Sprays = 0; SawMarks.Met = SawMarks.Burnt = 0; var parts = ShipCoop.Cutting.All().Count(); var shown = false; var start = Time.time; BeamTest.Press(380);
             while (Time.time < start + 2 && (dead.Cuts == 0 || Time.time < start + 1)) { if (!shown && SawMarks.Met > 0.05f) { shown = true; Snap("marks-sparks"); } BeamTest.Aim(sMe, from, at); yield return null; if (Time.time > start + 0.3f) BeamTest.LetGo(); }
-            BeamTest.LetGo(); sSay("SPARKS on a body: " + SawMarks.Sprays + " times, on for " + SawMarks.Burnt.ToString("F2") + " s of the " + SawMarks.Met.ToString("F2") + " s in which a beam met it, wanted " + Dials.SawMarks.Sparks.Now.ToString("F0") + "%; the same shot made " + (ShipCoop.Cutting.All().Count() - parts) + " more parts of the ship" + Passed(shown && SawMarks.Burnt > 0 && SawMarks.Burnt < SawMarks.Met));
+            BeamTest.LetGo(); sSay("SPARKS on a body: " + SawMarks.Sprays + " times, on for " + SawMarks.Burnt.ToString("F2") + " s of the " + SawMarks.Met.ToString("F2") + " s in which a beam met it, wanted " + Dials.SawMarks.Sparks.Now.ToString("F0") + "%; the same shot made " + (ShipCoop.Cutting.All().Count() - parts) + " more parts of the ship. The body was put " + far.ToString("F1") + " m before the eyes; at the shot its middle was " + Vector3.Distance(stands, put).ToString("F2") + " m from there, and " + Vector3.ProjectOnPlane(stands - from, way).magnitude.ToString("F2") + " m from the line of the beam" + Passed(shown && SawMarks.Burnt > 0 && SawMarks.Burnt < SawMarks.Met));
 
             // From above, as the ends of a cut that goes across can't be seen from the same height.
-            yield return Cutting(); var ends = SawMarks.Ends.Count; var beside = ends == 0 ? 99 : SawMarks.Ends.Max(e => dead.Pieces.Min(p => Vector3.Distance(p.Middle(), e.Place))); var above = from + up * 1.2f + way * 0.8f; if (Physics.CheckSphere(above, 0.5f, mask)) above = from; var middle = at + right * 0.2f - way * 0.4f;
+            yield return Cutting(); var ends = SawMarks.Ends.Count; var beside = ends == 0 ? 99 : SawMarks.Ends.Max(e => dead.Pieces.Min(p => Vector3.Distance(p.Middle(), e.Place))); var above = from + up * 1.2f + way * (far - 1.5f); if (Physics.CheckSphere(above, 0.5f, mask)) above = from; var middle = place - up * 0.6f;
             var since = dead.Pieces.SelectMany(p => p.Figure.Look.Shape.Parts).Max(p => p.Since); var lasts = SawMarks.Lasts; var next = 0; var most = 0; int sizzles = 0, cuts = 0, told = 0; var last = 0f; var names = new[] { "marks-hot", "marks-half", "marks-cooled" }; var when = new[] { 0.8f, lasts / 2, lasts + 0.4f };
             void Aim() { Still(dead); BeamTest.Aim(sMe, above, middle); }
             while (since > 0 && next < names.Length)
@@ -350,7 +397,7 @@ namespace ShipCoop
                 Aim(); yield return null; if (SawMarks.Glowing > 0) { last = Time.time; most = Mathf.Max(most, SawMarks.Glowing); sizzles = Mathf.Max(sizzles, OurSounds.Sizzling); told = Mathf.Max(told, SawMarks.Ends.Count); cuts = Mathf.Max(cuts, SawMarks.Ends.Select(e => e.Left).Distinct().Count()); }
                 if (Time.time - since >= when[next]) { Snap(names[next]); if (next++ == 0) yield return Strengths("marks-hot", Aim, sGlows); }
             }
-            sSay("GLOW: " + most + " ends of " + dead.Pieces.Count + " pieces, for " + (last - since).ToString("F1") + " s. The game's own cuts glow for " + lasts.ToString("F1") + " s. Told of for sounds: " + ends + " ends, at most " + beside.ToString("F2") + " m from the middle of a piece, and " + SawMarks.Ends.Count + " in the end" + Passed(lasts > 0 && since > 0 && most >= 2 && ends >= 2 && beside < Farthest && SawMarks.Ends.Count == 0 && Mathf.Abs(last - since - lasts) < 0.3f));
+            sSay("GLOW: " + most + " ends of " + dead.Pieces.Count + " pieces, for " + (last - since).ToString("F1") + " s. The game's own cuts glow for " + lasts.ToString("F1") + " s. Told of for sounds: " + ends + " ends, at most " + beside.ToString("F2") + " m from the middle of a piece, and " + SawMarks.Ends.Count + " in the end" + (dead.Cuts > 0 ? "" : ". The body wasn't cut. Between the saw and it: " + Between(dead.Pieces[0].Middle())) + Passed(lasts > 0 && since > 0 && most >= 2 && ends >= 2 && beside < Farthest && SawMarks.Ends.Count == 0 && Mathf.Abs(last - since - lasts) < 0.3f));
             for (var end = Time.time + 0.5f; Time.time < end; ) { Still(dead); yield return null; }
             sSay("SIZZLE: " + sizzles + " at once for the " + told + " ends of " + cuts + " cuts, wanted one for each cut, and " + OurSounds.Sizzling + " half a second after the glow" + Passed(sizzles > 0 && sizzles <= cuts && cuts < told && OurSounds.Sizzling == 0));
             yield return null; yield return null; sCoop.Dead.Remove(dead); sMe.position = stood;

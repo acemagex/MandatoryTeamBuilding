@@ -56,7 +56,7 @@ The parts up to "Only the weightless suit" are the same, word for word, in the m
 
 ## Moments that must not move
 
-Some moments belong to the game: a blow lands 18 ticks after its warning, a hand closes at frame 42, a tool changes at frame 22.
+Some moments belong to the game: a blow lands 18 ticks after its warning, a hand closes at frame 42, a tool changes at frame 13.
 
 1. **List them first,** at step 1, with the frame, what must be true then, and who decided it.
 2. Each gets a key of its own, a held point for what touches, and a **priority frame.** On the pat-out the priority frame kept the hips' facing on that key exactly, and physics turned the frames around it.
@@ -65,6 +65,7 @@ Some moments belong to the game: a blow lands 18 ticks after its warning, a hand
 
 ## Only the weightless suit
 
+- **A move needs no film where the posture is known and something else sets the hands** (the owner, 2026-12-29). The floating idle has none: how a body without weight hangs has been measured, by NASA. Nor has the tool held ready: the tool sets the hand. **A film stays the rule for every move with a course of its own,** such as switching tools. Without a film, too, the owner sees the key poses first.
 - **Hands that touch the body** follow [their own page](design/hands-on-the-suit.md): a path on the skin, IK for the arm, the hand tied to the body part by Cascadeur's constraints before physics. `contact.py`, `fast.py`, `spin.py`, `through.py`, `arms.py` and `spine.py` are clean, or the report names what is over the limit, the last three on the whole move and not only on its contacts.
 - **A film made under gravity gives the order and the poses, never the tempo.** The owner on burning at Evilspeak's times: "The movements actually need to slow dramatically, as a consequence of space." A heavy suit starts slowly, drifts on and is hard to stop. Plan fewer beats with more room between them; don't stretch a finished clip. **The owner chose half the film's speed,** so that is the limit, by `tempo.py`: hands at most 3.0 m/s, the chest 110° and the head 90° a second. A blow from outside may be faster while it lands.
 
@@ -88,7 +89,7 @@ Some moments belong to the game: a blow lands 18 ticks after its warning, a hand
 
 The rule above is about clips. While the game runs, the mod's own code has always moved the figure too: legs that trail, a chest that leans, a hand on a grip or a stump ([what needs no clip](design/animation.md#what-needs-no-clip)). A clip can't know such places beforehand.
 
-**Since 2026-12-25 that includes how a living player reacts to a hole,** by the owner's decision ([goals](../../docs/goals.md#decisions-2026-12-25)): the jerk, the bend round the hole, the knees, the hand on it and its fingers. **The same goes for a hard impact:** how far the body folds by its speed, and how it leans away from the blow for a moment (the owner's yes, 2026-12-26). **Since 2026-12-27 also holding a stump and rolling** ([goals](../../docs/goals.md#decisions-2026-12-27)). For these four, and only these, the code may work out poses, and "Scripts never work out a pose", "No exception for fingers" and the ban on working out what Cascadeur works out don't apply.
+**Since 2026-12-25 that includes how a living player reacts to a hole,** by the owner's decision ([goals](../../docs/goals.md#decisions-2026-12-25)): the jerk, the bend round the hole, the knees, the hand on it and its fingers. **The same goes for a hard impact:** how far the body folds by its speed, and how it leans away from the blow for a moment (the owner's yes, 2026-12-26). **Since 2026-12-27 also holding a stump and rolling** ([goals](../../docs/goals.md#decisions-2026-12-27)). **Since 2026-12-29 also the cramps of whoever died from current,** after the owner had seen a film of them from the game: whole limbs lock, tremble to all sides and let go ([how](design/damage-and-death.md#17-how-the-dead-look)). For these five, and only these, the code may work out poses, and "Scripts never work out a pose", "No exception for fingers" and the ban on working out what Cascadeur works out don't apply.
 
 - **The acting still comes from Cascadeur.** The owner approved six key poses for the belly. A hit from the front has to look like them, and hits from elsewhere borrow their timing.
 - **What the owner sees first** is a video of what the code does, before any of it goes into the game. Clipping is measured on every frame, and somebody who isn't told what it is watches it before. What fails twice stops and goes to the planning session.

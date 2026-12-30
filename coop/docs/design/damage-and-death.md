@@ -34,9 +34,9 @@ The owner's answers of 2026-12-23 and 24 are worked in. [Section 14](#14-choices
 | D9 | [Broken helmet, leaking suit](#d9-broken-helmet-and-leaking-suit) | own PC | 20 to 40 s after it breaks | patch kit, then air | open helmet, chokes, limp | B8 |
 | D10 | [Explosion](#d10-explosion) | host says when, own PC hurts | when health is low | distance | thrown, charred, limbs off | B8, B10 |
 | D11 | [Reactor](#d11-reactor) | host says when, own PC hurts | at once within 10 m | distance | in pieces, or soot | B8, B10 |
-| D12 | [Decompression](#d12-decompression) | own PC | by what you hit | letting the air out first | stretched out, frosted, open helmet | B8 |
+| D12 | [Decompression](#d12-decompression) | own PC | by what you hit | letting the air out first | frozen stiff, open helmet | B8 |
 | D13 | [Impact](#d13-impact) | own PC | not by itself in one hit, but see D9 | slowing down | limp, broken joints, debris | B8, B11 |
-| D14 | [Crushed](#d14-crushed) | own PC | at once | moving away | flat | B8 |
+| D14 | [Crushed](#d14-crushed) | own PC | at once | moving away | limp, the suit broken | B8 |
 | D15 | [Furnace](#d15-furnace) | own PC | at once | thrusting away | burns up, nothing left | B8 |
 | D16 | [Processor](#d16-processor) | own PC | at once | a rope and a team-mate | taken apart, nothing left | B8, B10 |
 | D17 | [Barge](#d17-barge) | – | never | – | a body lies there | B7 |
@@ -177,7 +177,7 @@ Our own hits (D1 to D3, D20) make the event first and hurt the player after it, 
 | [`src/Damage/OwnVisor.cs`](../../src/Damage/OwnVisor.cs), [`src/Core/Visor.cs`](../../src/Core/Visor.cs) | the player's own visor: as it was after a hole, broken by an impact or by a shot through the glass |
 | [`src/Damage/Gusts.cs`](../../src/Damage/Gusts.cs), [`src/Core/Gust.cs`](../../src/Core/Gust.cs) | the air that shoots out of a hole, and its push |
 | [`src/Damage/OwnDying.cs`](../../src/Damage/OwnDying.cs), [`src/Core/Dying.cs`](../../src/Core/Dying.cs) | [how near death is](#how-near-death-is) |
-| [`src/Damage/Suffering.cs`](../../src/Damage/Suffering.cs), [`src/Core/PlayerState.cs`](../../src/Core/PlayerState.cs) | what lasts on somebody, and what the others see of it: flames, sparks, frost, a leak, the visor ([`VisorLook.cs`](../../src/Damage/VisorLook.cs)) |
+| [`src/Damage/Suffering.cs`](../../src/Damage/Suffering.cs), [`src/Core/PlayerState.cs`](../../src/Core/PlayerState.cs) | what lasts on somebody, and what the others see of it: flames, sparks, frost, a leak, the visor ([`VisorLook.cs`](../../src/Damage/VisorLook.cs)), also its light when they speak ([`RimLight.cs`](../../src/Core/RimLight.cs)) |
 | [`src/Damage/PassOn.cs`](../../src/Damage/PassOn.cs), [`src/Core/Spreading.cs`](../../src/Core/Spreading.cs) | fire and current that pass from one player to the next |
 
 A cut sends a claim for each limb that it goes through, when the beam gets there. When it reaches the trunk, that one is deadly and the last. It goes along the whole line on the shooter's screen, also with nothing behind the player. Only a figure that bends can be hit: where the suit can't be loaded, that player's cutter goes through the others.
@@ -282,7 +282,7 @@ Whoever leaves the session or ends the shift doesn't die, not even with an open 
 
 ### The next shift on the same ship
 
-**The bodies are still there,** in the same places and with the same wounds: that is the owner's answer 10. Blood, stains and debris are gone, frozen bodies have thawed, and nothing burns or smokes any more. The living are whole. Somebody can meet their own arm of the day before.
+**The bodies are still there,** in the same places and with the same wounds: that is the owner's answer 10. Blood, stains and debris are gone, frozen bodies are still frozen, and nothing burns or smokes any more. The living are whole. Somebody can meet their own arm of the day before.
 
 | How the ship goes on | What the game does | What we do |
 |---|---|---|
@@ -294,7 +294,7 @@ Whoever leaves the session or ends the shift doesn't die, not even with an open 
 **The file**
 
 - It lies beside the game's `Saves` folder, where the first author's 0.19.0 keeps the pay of unfinished shifts, too. **Never in the player's own save:** that one stays readable without the mod.
-- One for each career. It holds what `Bodies` carries: for each body and limb whose it was (the name, as player numbers change), look, spare number, cause, wounds in order with the width of each hole, how flat it is, resting pose. At most about 850 bytes for a body with all its wounds and 100 for a limb, so 10 KB at most.
+- One for each career. It holds what `Bodies` carries: for each body and limb whose it was (the name, as player numbers change), look, spare number, cause, wounds in order with the width of each hole, resting pose. At most about 850 bytes for a body with all its wounds and 100 for a limb, so 10 KB at most.
 - **It is written at the moment the ship is,** as our code already stands at that place (`TrySavePlayerProfileShip`). The game doesn't wait for that writing to end, so the last thing in our file, a checksum of the ship's file, is made only when the game's task has finished. If the two don't match at loading, as after an older save was put back, the bay is clean.
 - It is written beside the old one first and then swapped, so that a crash leaves one of the two. It goes away with its career.
 - Only the host has one. On a guest's PC the host's ship never touches the career, and neither do its bodies.
@@ -311,22 +311,21 @@ In Free Play no ship goes on, so its bay is always clean.
 |---|---|---|---|
 | **Limp** | 11 bodies with stiff joints | rig report, section 5 | bones |
 | **Acting** | a clip plays while the whole figure drifts as one piece, then limp | the clip moves the bones, the hips fly on. At the change each limb takes the speed the clip gave it | cause and time |
-| **Stiff** | frozen in the pose of that moment | a second joint beside each one, locked in that pose, until it thaws. Until then the first one has no spring and no limits: it would pull the body straight, or work against the second one without end where the pose lies outside its limits. Frost on the suit | state, pose |
-| **Broken joint** | one joint has lost its spring and bends further than a joint can: half of its whole range more to each side | no new mesh: the numbers of that joint | list of joints |
+| **Stiff** | frozen in the pose of that moment | a second joint beside each one, locked in that pose, for good. The first one has no spring and no limits: it would pull the body straight, or work against the second one without end where the pose lies outside its limits. Frost on the suit | state, pose |
+| **Broken joint** | one joint has lost its spring and bends further than a joint can, to where the blow pushed it | no new mesh: the numbers of that joint | list of joints, and three angles for each |
 | **Hole** | a tube through one limb, the trunk or the head, 5 cm\* wide. A shot through arm and chest makes two | cut on the body at rest, the same on every PC | line in the bone's space, width |
 | **Cut** | two halves along the saw's plane | cut on the pose of that moment | plane, pose, which bones go to which half |
 | **Limb off** | one limb of a living or dead figure, at any place | cut when it happens, on the body at rest, and only that limb. Holes stay in | plane in the bone's space |
 | **Torn** | limbs off at up to ten fixed places: neck, shoulders, elbows, hips, knees, waist | one to six: one after the other, as "limb off", but the ends stay cold, as no saw did it. **All ten, for shattering: made when a body freezes,** from its suit as it is then, as they have to be there at once | list of joints |
-| **Flat** | pressed to a third\* of its thickness along the line between the two things | its suit is made anew with its points pressed, once, as for a cut: under a parent that is scaled, Unity would light the flat sides like round ones. It is one rigid piece from then on. To touch, it gets flat boxes in place of the 11 shapes, as Unity's capsules stay round. It takes no more holes or cuts | direction, how flat, pose |
 | **Charred** | dark suit, smoke for 20 s\* | the suit's own materials, drawn darker and without shine, so each player keeps a little of their colour. The jets' smoke | state |
 | **Open helmet** | broken glass, dark inside | a dark hole with shards around it, drawn over the glass, as on somebody alive. The shards from `FX_ShatteredGlass_Helmet_01` fly. The helmet is one part of the suit, and there is no head in it to show | state |
 | **Gone** | furnace, processor, reactor from close by | effects and burning bits of suit, no body | cause |
 
-**Stiff, broken joints, flat, charred and frosted are one small class** ([`Fate.cs`](../../src/Core/Body/Fate.cs)): the damage code says which of them a death leaves, and the limp body only has to show it. The PC of whoever died works it out and says it with the death. It never changes, as the halves of a cut share it: a body that thaws gets another one. The limp body can show all five ([how](player-body.md#what-becomes-of-a-body-by-the-cause-of-death)), and every death asks for its own: [`BodyFates.cs`](../../src/Damage/BodyFates.cs) works it out in the moment in which the game lets this player die, from the cause, what was on them, how fast and where the last knock hit them, and the line between the two things that crushed them. Without a pose, as that PC can't make a body, only the coat goes along. **Nobody has seen it in the game yet.** Still missing: limbs torn off, and shattering.
+**Stiff, broken joints, charred and frosted are one small class** ([`Fate.cs`](../../src/Core/Body/Fate.cs)): the damage code says which of them a death leaves, and the limp body only has to show it. The PC of whoever died works it out and says it with the death. It never changes, and the halves of a cut share it. The limp body can show all four ([how](player-body.md#what-becomes-of-a-body-by-the-cause-of-death)), and every death asks for its own: [`BodyFates.cs`](../../src/Damage/BodyFates.cs) works it out in the moment in which the game lets this player die, from the cause, what was on them, and how fast and where the last knock hit them. Without a pose, as that PC can't make a body, only the coat goes along. **Nobody has seen it in the game yet.** Still missing: limbs torn off, and shattering.
 
 They can add up: a burning player who is cut leaves two charred halves that smoke. Pieces don't burn on, as the flames need a surface made for each mesh.
 
-**A hole stays as wide and a body as flat as it was made,** also after the host has turned the dial, for a joiner, and in the next shift. So both numbers travel with the wound and lie in the file: after a restart all dials are back to usual.
+**A hole stays as wide as it was made,** also after the host has turned the dial, for a joiner, and in the next shift. So its width travels with the wound and lies in the file: after a restart all dials are back to usual.
 
 Tearing costs no physics: a body has 11 parts whether they hang together or not. Only a loose limb of somebody who is still alive adds one or two. Until B10 brings the simple head, an open helmet is dark inside.
 
@@ -353,7 +352,6 @@ Each player chooses for their own PC what an open end looks like, and whether th
 | Patched stump | grey cap that goes around its end | the same | the same |
 | Hole | red tube, blood, white jet of air | dark burnt tube, only the jet of air | no hole, only the jet of air |
 | Patched hole | a grey patch over each end, on the suit | the same | nothing |
-| Flat | flat, a burst of blood | flat | flat |
 | Head in an open helmet | our simple head | the helmet is dark inside | visor stays shut and dark |
 | Shattered ice | in pieces, red inside | in pieces, white inside | in pieces, closed with frosted cloth |
 | Globules, stains, red mist | yes | no | no |
@@ -366,7 +364,7 @@ The pink suit gets light grey cloth at its ends: pink would look like flesh.
 **What never asks for the level:**
 
 - **What is cut, into how many pieces, and which bones each has.** That follows from the host's messages alone. No message carries a level, and no PC needs to know another's.
-- **The shapes to touch and their weight.** They are worked out from the bones, the plane and the flatness in the message, never from the mesh. So a hole, or a mesh that is ready later, makes no difference.
+- **The shapes to touch and their weight.** They are worked out from the bones and the plane in the message, never from the mesh. So a hole, or a mesh that is ready later, makes no difference.
 - **How a figure stands and moves,** the hand on a stump included. The shooter's PC judges its hits by the figure that it shows. At different poses two PCs would judge differently.
 - **What is counted, billed and kept in the file.**
 
@@ -428,7 +426,7 @@ The owner's answer 5: every hole is like a broken helmet. **Since 27 December 20
 | **Your visor** | The game shows cracks to anybody whose suit isn't full, and broken glass at 0. **A hole that isn't in the visor leaves it whole** (the owner, 2026-12-25). So after a hole or a lost limb we hold the glass back, with its sounds and the suit's voice about it, until the suit is as full again as it was before (`PlayerDamageFXController` picks what is shown. Of the 22 entries in the player's list, three are the glass: `SuitIntegrityHigh`, `SuitIntegrityLow` and `HelmetShatter`. For 0.3 s after a hit of ours the knocks on the helmet are out too, `ImpactDamageAudio_`, as the 25 health are an impact for the game). Whatever else takes from the suit meanwhile, an impact above all, breaks it at once. Glass that was broken before stays broken. If holding back fails, it shows: harmless. The others see on your helmet what you see: whole after a hole, cracked or open after a knock |
 | **The air** | **White air shoots out of the hole, for you as for the others,** also in Free Play and at every gore level: strong at first, weaker all the time, and gone after 15 s\* (5 s in 0.53.0, which the owner found too short). It can be set up to 120 s, but a hole in Free Play closes after 30 s\*, and a dead body blows no longer than it bleeds, 20 s\*. In a room with air there is none, and it begins on leaving. **A suit has one air for all its wounds:** another hole gets what is left, and they end together. A dead body has what its player had, and nobody fills it up again: whoever cuts an empty one much later sees no air. Where the beam came out there is a jet too, with 40%\* of the strength. "Air that leaves through a hole" in "Values" says how thick it is |
 | **The air pushes** | **Like a small thruster, the other way than it blows** (the owner, 2026-12-25). Of a hole that is away from whoever shot, 0.7 m/s²\* at first and 4.5 m/s in all. A stump gives 1.2 m/s²\*, along the limb and into the body, 7.7 m/s in all. In all it is always the push times the seconds times 3/7. **The game's own brake waits meanwhile,** as the owner wants the speed to be tunable too (2026-12-26): it slows down whoever hasn't used their thrusters for 3 s, by 1 m/s² until they do 1 m/s, and that is more than a hole pushes. So until 0.53.0 the living ended at 1 m/s, however long it blew. Now the air counts as thrusters, and those 3 s begin when it is gone. Several wounds add up, but never to more than 1.6\*, and one alone is never held back: a suit's thrust is 1.75, so as usual one can always steer against it. The values go up to 10, and from 1.75 on one can't at first, until it has got weaker. Two limits are the game's: nobody goes faster than 20 m/s, and from 8.5 m/s on a knock takes health. A dead body isn't pushed beyond 20 m/s either. It is there for exactly as long as the jets are, and a kit ends both. The living only drift, and nothing turns their view. **A fresh corpse is pushed at the wound,** so it tumbles. Only the PC that moves a body or a player pushes them |
-| **Others** | The same air at the hole. Blood in drops, first two per second, after 20 s one every two seconds\*. Hands at the neck as in D8. **The figure doesn't move from the hit itself yet:** a `hit_` clip plays only once the owner has approved it, and so far none is (`BodyClips.Approved`) |
+| **Others** | The same air at the hole. Blood in drops, first two per second, after 20 s one every two seconds\*. Hands at the neck as in D8. The figure bends round the hole, and a free hand goes there ([how](player-body.md#a-hole-alive)) |
 | **If you die of it** | Case 3, by the shooter. **Also after the kit, as long as there was no air yet.** The end of D8: hands at the neck, then limp. If a hole itself takes the last health: limp at once, the same case |
 | **Free Play** | By the crew rule, looks and the push of the air only. Once the air is gone the breath gets short there too, which costs nothing. The hole closes after 30 s\*, and its air ends with it |
 | **The game's damage kind** | `Impact_DamageTypeAsset` for the 25 health |
@@ -521,7 +519,7 @@ So no start value changes. An aim that is 10 cm off burnt through at 0.5 and 1 m
 | **You** | The game's own: sparks at the hands, blue flash, shake |
 | **Others** | Sparks over the whole figure (`FX_Electricity_01`), and it shakes (`electrical` clip) |
 | **What saves you** | Getting away. With coolant it ends after 2 to 3 s. A team-mate can pull you out |
-| **Body** | `electrical_death` for 2.5 s\*, then limp. For 4 s\* more it has cramps. **Built, without the clip:** forearms, shins or the head, three of them at once while the sparks still run, later two or one, and weaker each time. A cramp pulls a limb for 0.09 s and lets go, once or twice: for that long the joint has a strong spring towards another angle. That works inside the body, so it doesn't drift off by it. Only the PC that moves the body does it, and the others see it in the news of the body, about 12 times a second and so a little softer. The first version gave a limb one push that faded, and in run 260 it looked like somebody who shifts their weight. **Nobody sees it yet:** `Suffering.Twitches` is off until the owner has said yes to a video, which run 260 makes |
+| **Body** | `electrical_death` for 2.5 s\*, then limp. For 4 s\* more it has cramps. **Built, without the clip:** forearms, shins or the head, three of them at once while the sparks still run, later two or one, and weaker each time. A cramp pulls a limb for 0.09 s and lets go, once or twice: for that long the joint has a strong spring towards another angle. That works inside the body, so it doesn't drift off by it. Only the PC that moves the body does it, and the others see it in the news of the body, about 12 times a second and so a little softer. The first version gave a limb one push that faded, and in run 260 it looked like somebody who shifts their weight. How it goes now: [how the dead look](#17-how-the-dead-look) |
 | **From the game** | Others: `sfx_env_hazard_elec_idle` with `_stop` (30 m), `sfx_env_hazard_elec_arc` (20 m). Victim: `sfx_player_death_electricity` |
 | **Missing** | Nothing |
 
@@ -533,7 +531,7 @@ So no start value changes. An aim that is 10 cm off burnt through at 0.5 and 1 m
 | **You** | The game's own: frost on the glass, hands stiff for 12 s |
 | **Others** | Frost and mist around the figure (`FX_Cryo_01`), arms drawn in (`cryo` clip) |
 | **What saves you** | Getting away. Fire. A pull |
-| **Body** | **Stiff in the pose of that moment.** It thaws after 60 s\* and goes limp. **The PC that moves it says when,** with a `BodyCut` that cuts nothing: if each counted for itself, it would be stiff here and limp there. All of them count from when they saw it freeze, so whoever takes it over goes on from there. Built, without the shattering that follows here. Until then, a blow of 5 m/s\* or more, a blast or a cutter shatters it: all joints torn at once, and `FX_Cryo_Shatter_01` |
+| **Body** | **Stiff in the pose of that moment, for good** (the owner, 28 December 2026), also in the next shift. Built, without the shattering that follows here. A blow of 5 m/s\* or more, a blast or a cutter shatters it: all joints torn at once, and `FX_Cryo_Shatter_01` |
 | **A frozen body in tow** | is safe up to that speed. It comes apart when you hit something with it |
 | **From the game** | Others: `sfx_env_hazard_cryo_idle` with `_stop` (20 m), shattering: `sfx_hazard_vaporize_cryo_large` (20 m). Victim: `sfx_player_death_cryo` |
 | **Missing** | Nothing |
@@ -622,7 +620,7 @@ Everything else as D10.
 | **Our name for it** | An impact within 3 s\* of being pulled counts as decompression, not as impact |
 | **You** | Pulled off your feet. Holding on helps as far as the game lets it |
 | **Others** | The figure flies to the hole, arms and legs trailing, in a cloud of white frost: the air freezes as it leaves. Then the hit |
-| **Body** | **Stretched out and white.** Arms and legs stay straight towards the hole for 2 s\*, then the joints get their springs back. Frost on the whole suit, the helmet open, one to three\* joints broken. Bodies in the room are pulled along as people are: our code pushes them, in the physics step. The game pushes the player once per drawn frame, so its own pull is stronger on a fast PC |
+| **Body** | **Frozen stiff in the pose of that moment,** as after [the cold](#d6-cold): frost and a loose joint don't go together (the owner, 28 December 2026). No joint breaks. The helmet is open. Bodies in the room are pulled along as people are: our code pushes them, in the physics step. The game pushes the player once per drawn frame, so its own pull is stronger on a fast PC |
 | **Survivable** | Mostly: the hardest hit takes 46 health and a basic suit's last pip. Then D9 starts. The usual death here is "helmet broken", which is right |
 | **From the game** | `sfx_decomp_stage_1`, `_2`, `_3` as today, the rest as D13 |
 | **To try first** | Whether the air pulls a guest at all. The mod sets a guest's room to empty when the host says "hole", and an empty room doesn't pull |
@@ -645,7 +643,7 @@ Against 7.5 to 100 kg nothing happens below 10 m/s, and from there on the same. 
 | **Co-op adds** | The name of who threw you, or threw the part. Players bounce off each other as today (`Bumping.cs`), which hurts nobody |
 | **You** | The game's own, unchanged |
 | **Others** | The owner's decision: **debris and blood.** From 6 m/s\* on bits of the suit, from 10 m/s\* or 12 health\* blood, and a stain where it hit. After a blast, a throw or a push both start earlier (D10). How much goes by the speed: up to 36 bits and 45 globules at 20 m/s, and [the body bends](player-body.md#a-blow) by the same strength. It goes by speed, so Free Play has it too. If a pip is lost, the cracks of D9. The victim's PC tells the others with `Hurt`, also when nobody dies |
-| **Body** | Limp at once, one to three\* broken joints, those nearest to the hit: one from 8.5 m/s, two from 13, three from 18. The place is the one where they were touched, as their body saw it then, since they have moved on by the time the game lets them die |
+| **Body** | Limp at once, one to three\* broken joints, those nearest to the hit: one from 8.5 m/s, two from 13, three from 18. The place is the one where they were touched, as their body saw it then, since they have moved on by the time the game lets them die. **Where to a joint bends comes from the blow** (`Fates.Gives`): one right at a joint takes the joint along, so a knee that is hit from the front bends the wrong way; one further out takes the limb along. 20° past what the joint can do at 8.5 m/s, 4° more for each m/s, at most 70° |
 | **Survivable** | The hit itself always, from full health. Three hits at full speed kill. **But one at 15 m/s empties a basic suit,** and outside that is death by D9 in 28 s without help |
 | **A body as the missile** | A thrown body hits once, however many of its limbs touch somebody: after one that hurt, the others don't count for half a second (`BodyMissile.cs`). Before that each limb was a hit of its own, as the game counts each thing one touches: in a guest's log one body took 88 health at 16.4 m/s instead of 34. **Each limb weighs what it weighs,** 4 to 30 kg, on every PC, as limbs are given a speed and aren't moved by hand. So a body hurts from 10 m/s, and never with an arm alone. **Open:** whether it should hit with all of its 112 kg, as this row wanted it at first. Then it would hurt from 8.5 m/s, and an arm as much as the chest. Seen in run 132 on 27 December: one body touched the player four times and was one hit, at 14.5 m/s with its head |
 | **From the game** | Others: `sfx_dirtyAir_impact_s_body` and `_m_body`, `_s_visor` and `_m_visor`, `sfx_phys_obj_helmet_impact` (all 40 m). Victim: `sfx_player_death_impact` |
@@ -666,7 +664,7 @@ Against 7.5 to 100 kg nothing happens below 10 m/s, and from there on the same. 
 | **When** | Two different things, each over 100 kg, both moving towards you from opposite sides, both within 1 m: dead at once. Each must be fast enough: 5 m/s at 100 kg, 0.75 m/s from 750 kg. **A still wall never counts:** against one, it is an impact |
 | **You** | The game's own warning from 3 m: sound, markers on both things, hands up |
 | **Others** | See a limp body come out when the parts move apart |
-| **Body** | **Since 28 December 2026 only limp, not pressed** (the owner). What was built before, and is off by its dial: **flat** along the line between the two, a third\* as thick as before and at least 8 cm, open helmet. Built, without the helmet: its dark hole would stand out in the air above a flat one. One rigid piece that can be carried like a plate, at every gore level. Full: blood to the sides, stains on both parts |
+| **Body** | **Limp, and in its own shape** (the owner, 28 December 2026). The suit is broken [where the two things met it](#17-how-the-dead-look), and the limb that was met gives way as after a blow. Full: blood to the sides, stains on both parts |
 | **Named** | Who last had one of the two |
 | **Survivable** | No, but the warning gives time |
 | **From the game** | Victim: `sfx_player_death_crushed`. Others: `sfx_dirtyAir_impact_m_body`, `sfx_hazard_vaporize_glass_medium` |
@@ -742,7 +740,7 @@ The owner's answer 8: "You die quickly with no limb, and can't use tools if it's
 | **Network** | `Claim hit` with "limb" and the plane. The host sends `Wound` with it, and a number for the loose limb. Later `Patched` |
 | **The game's damage kind** | For the bleeding the one of suffocation, a little in every run of the system as the game does it: no jolt and no cry each time. The report says case 20 |
 | **From the game** | As D1, and `vo_player_grunt_gen_major` |
-| **Missing** | Sounds 3, 4, 5, 6, 7 and 10. A clip "holding a stump" for the figure, until then `generic_react` once |
+| **Missing** | Sounds 3, 4, 5, 6, 7 and 10 |
 
 **How long you have,** from full health:
 
@@ -774,12 +772,12 @@ With 15 s\* of air. Two stumps kill before that is gone. In 21 s one gets at mos
 - **The kiosk stays open** when an arm is lost in front of it, and also when the last hand goes.
 - **A second limb** is the same again: suit to 0, a new stump that bleeds. Further up on the same limb too. Each stump counts once.
 - **A hole in the lost limb** goes with it.
-- **Burning, live or frozen** when it happens: that goes on, and the limb takes the look along. A frozen one is stiff until it thaws.
+- **Burning, live or frozen** when it happens: that goes on, and the limb takes the look along. A frozen one stays stiff.
 - **The limb is back** with a new spare, and for everybody when the shift ends. Who wants the arm sooner buys [a new one from the kiosk](replacement-limb.md), for $100,000\*.
 
 **What you see.** A jolt, a cry, a red flash, and the game's bars for suit and air running down. The arms one sees of oneself are the game's: one mesh on the same bones. They are cut with the same plane, so the stump is there whenever the game shows that arm. A lost leg is missing when you look down. **The limb is gone from your own view at every gore level.** With Reduced your stump is plain and dark, with Off it is closed with cloth.
 
-**What the others see.** The beam, the glowing edge, the limb drifting off at 0.5 m/s\* and turning. A white jet of air for 15 s\*, which pushes them away from it ([D3](#d3-stinger-anywhere-else)). With gore on Full blood in beats, about one per second\*, each weaker than the last. The figure holds the stump with its other hand, at every level. After the kit a grey cap, and it works on with one arm.
+**What the others see.** The beam, the glowing edge, the limb drifting off at 0.5 m/s\* and turning. A white jet of air for 15 s\*, which pushes them away from it ([D3](#d3-stinger-anywhere-else)). With gore on Full blood in beats, about one per second\*, each weaker than the last. The figure holds the stump with its other hand, at every level ([how](player-body.md#a-stump-held-by-the-code-alone)). After the kit a grey cap, and it works on with one arm.
 
 **The loose limb**
 
@@ -868,11 +866,11 @@ It costs nobody anything and makes no notice. The body carries on collecting:
 | Stinger, the same | another hole, at most 6\* with those from its lifetime |
 | Fire within 0.3 m\* for 2 s\* | burns for 5 s\*, charred. It sets nothing alight |
 | Live part | twitches while it is near |
-| Coolant for 3 s\* | stiff, thaws 60 s\* after leaving |
+| Coolant for 3 s\* | stiff for good |
 | Blast | pushed limb by limb. Within half\* the radius of one of 50\* or more: limbs off |
 | Decompression | pulled like a person |
 | Blow while stiff | shatters |
-| Two heavy things from both sides | flat, by the rule for people |
+| Two heavy things from both sides | nothing yet |
 | Furnace, processor | gone |
 | More than 55 m out for 30 s | gone |
 
@@ -882,7 +880,6 @@ After a limit is reached, hits leave sparks and a dark spot.
 
 - **Blows** come from the physics engine by themselves, so none is missed.
 - **Kill boxes and crushing** are checked in every physics step, but only for bodies that move and are within 10 m\* of a machine or touch something heavy.
-- **It also ends the thaw.** A frozen body carries the moment from which its 60 s\* count, so whoever takes it over counts on from there.
 - **Fire, current, cold** are checked five times a second\*, only for bodies that move or have a hazard within 5 m\*.
 - A body at rest in a quiet place costs nothing.
 
@@ -893,8 +890,8 @@ The host can switch a crew rule or turn a dial while somebody bleeds, dies or li
 - **A rule that is switched off counts for new hits only.** With "Friendly fire" or "Cutters kill in Free Play" off, an open wound goes on to its end: bleeding, kit, name and bill, and in Free Play the 15 s. Otherwise somebody there would be left without an arm for good, as kits do nothing.
 - **A clock keeps when it began,** and compares that with the dial. It never keeps an end that was worked out before. If the 15 s become 5 while somebody is at 8, they die at once.
 - **What a hole costs** is taken when it is made. A change counts for the next one. How fast a stump bleeds changes at once.
-- **How long a figure acts or stays stretched** is read when the host's `Killed` comes in, not when the death is shown. The host's messages come in order, so all PCs read the same.
-- **A body's stiffness is worked out from the state of each joint,** never just written: broken none, stretched by the air none yet, moved by another PC off, frozen none until it thaws, as a second joint holds it. Otherwise turning it mends every broken neck.
+- **How long a figure acts** is read when the host's `Killed` comes in, not when the death is shown. The host's messages come in order, so all PCs read the same.
+- **A body's stiffness is worked out from the state of each joint,** never just written: broken none, moved by another PC off, frozen none, as a second joint holds it. Otherwise turning it mends every broken neck.
 - **Who had a part last, and who cut it,** is remembered for as long as the dial can go (60 s), not only for the 10 s\* that count now.
 
 ### Held, grappled and tethered
@@ -987,7 +984,7 @@ By the rig's times it takes about 0.1 s until a hole shows, and 0.2 to 0.4 s unt
 > **State:** N6a has built `Claim hit` (`HitClaim` in the code), `Wound`, `Patched` and `Hurt`, and one more: `Alive`, by which each PC says which life its player is in and since when. The host can't judge without it. [What each carries](../network-messages.md).
 > - **`Wound` also tells of a deadly hit,** and every PC shows that death at once, with the cut or hole in it. `Killed` still comes from the victim's own PC, for the bill. Only that PC can take the death back, by the number of the hit in `Alive`.
 > - **`Hurt` has its place and direction as seen from the player's eyes,** like `Killed`, and not by a bone: a player whose own body is switched off has no bones to name. It also says how fast they move. So far it goes out for what costs health.
-> - **The states** go in `Pose` since B8a, as `Motion` isn't built ([`PlayerState.cs`](../../src/Core/PlayerState.cs)). [`Suffering.cs`](../../src/Damage/Suffering.cs) shows them. What is on the visor is worked out from the suit itself and lies a millimetre above its glass ([`VisorGlass.cs`](../../src/Core/Body/VisorGlass.cs)): cracks, a black hole with shards around it until B10 brings a head, and the mist as tiny drops. Nothing gets out at the collar while a wound is open, as the air shoots out there. **A cough shows nothing until there is a clip or a sound for it. Choking, beating at flames and being pulled by air come in with every position, but no figure acts them out yet:** those moves wait for the owner's yes, and `Suffering.Acted` has the ones that have it. The same goes for the dead who twitch from current (`Suffering.Twitches`). Fire and current pass on by touch ([`Spreading.cs`](../../src/Core/Spreading.cs)). Still missing: a burning guest that lights ship parts. **The rest of `Killed`** comes with N6b, which first needs it.
+> - **The states** go in `Pose` since B8a, as `Motion` isn't built ([`PlayerState.cs`](../../src/Core/PlayerState.cs)). [`Suffering.cs`](../../src/Damage/Suffering.cs) shows them. What is on the visor is worked out from the suit itself and lies a millimetre above its glass ([`VisorGlass.cs`](../../src/Core/Body/VisorGlass.cs)): cracks, a black hole with shards around it until B10 brings a head, and the mist as tiny drops. Nothing gets out at the collar while a wound is open, as the air shoots out there. **A cough shows nothing until there is a clip or a sound for it. Choking, beating at flames and being pulled by air come in with every position, but no figure acts them out yet:** those moves wait for the owner's yes, and `Suffering.Acted` has the ones that have it. Fire and current pass on by touch ([`Spreading.cs`](../../src/Core/Spreading.cs)). Still missing: a burning guest that lights ship parts. **The rest of `Killed`** comes with N6b, which first needs it.
 > - **By whom, for blasts and cuts,** is the second part of N6a.
 
 Sizes are for planning. The planning session gives the protocol number.
@@ -999,9 +996,9 @@ Sizes are for planning. The planning session gives the protocol number.
 | **`Hurt`** | certain | victim's PC to all, over the host | whom, by, cause, bone, point, direction, strength, seed, when. For every blast, every knock from 3 m/s on and every push by another player, deadly or not | 28 |
 | **`Wound`** | certain | host to all, and to a joiner with the mark "old" | whom, by, number, **hole or limb,** cause, bone, line, **how wide,** open or patched, seed, when. For a limb: the plane instead of line and width, and the loose limb's number, place, speed and turn | 32, limb 75 |
 | **`Patched`** | certain | victim's PC to all, over the host | whom, number of the life, and **the number of the last wound it closes.** A wound that was made while the kit was taken isn't closed by it, on no PC. With `Stops` it was a med kit: the stumps bleed no more, and nothing is closed | 11 |
-| **`Killed`** | certain | victim's PC or host, to all | whom, by, cause, with, number of the life, bone, direction, strength, pose, speed, turn, seed, when, body number. A cut: the plane, and for each of the 53 bones which half it goes to. Torn: list of joints. **A hole in the head: how wide. Crushed: how flat,** as a share of its thickness | 90 to 111 |
-| **`Body change`** | certain, in order | the PC that moves it to the host, as a proposal without a number. Host to all, with one | body and piece, or a loose limb. What (also "thawed"), by, line, plane or joints, seed, when. A hole: how wide. Crushed: how flat. For a cut also the pose | 26 to 90 |
-| **`Bodies`** | certain | host to a joiner, and to all when the same ship goes on | for each body and each loose limb: whose, look, spare number, cause, changes in order with their widths, how flat, from when its thaw counts, resting poses | up to about 850 for a body, 100 for a limb |
+| **`Killed`** | certain | victim's PC or host, to all | whom, by, cause, with, number of the life, bone, direction, strength, pose, speed, turn, seed, when, body number. A cut: the plane, and for each of the 53 bones which half it goes to. Torn: list of joints. **A hole in the head: how wide** | 90 to 111 |
+| **`Body change`** | certain, in order | the PC that moves it to the host, as a proposal without a number. Host to all, with one | body and piece, or a loose limb. What, by, line, plane or joints, seed, when. A hole: how wide. For a cut also the pose | 26 to 90 |
+| **`Bodies`** | certain | host to a joiner, and to all when the same ship goes on | for each body and each loose limb: whose, look, spare number, cause, changes in order with their widths, resting poses | up to about 850 for a body, 100 for a limb |
 | **`Blast`** | certain | host to all | as in 0.19.0 (that already has the element and how far it reaches), and: by whom, what kind (so a guest can tell a reactor from a tank), seed | + 6 |
 | **A cut in the ship** | as today | cutter to all | as today, and by whom | + 1 |
 
@@ -1015,7 +1012,7 @@ Sizes are for planning. The planning session gives the protocol number.
 - **For D1 and D2 the host makes `Killed`.** For everything else the victim's PC does, and the host passes it on with a body number. A player who dies because a `Killed` told them to doesn't send another one.
 - **The bone's space is what makes a cut land where the shooter aimed,** even if host and shooter show an arm a little differently. A splitsaw's two beams lie on one line, so the shooter's PC adds the muzzle and sends the finished plane.
 - **At the time it says.** The shooter sees their own hits at once, and the host acts at once. Everyone else, the victim too, when their timeline gets there. So everybody sees the beam and what it does together.
-- **Refuse what can't be:** a bone that the figure doesn't have, a limb that is already gone, "limb" with a bone of the trunk or the head, more than 16 bodies in a list (the 12 that the host can allow, and those that may not go), a hole or a flat body beyond the limits of its dial, a player or body that doesn't exist, a tool the sender doesn't have (except for a blast, about oneself), a plane more than 1 m from its bone, numbers that aren't numbers, more than 8 changes per second\* for one body.
+- **Refuse what can't be:** a bone that the figure doesn't have, a limb that is already gone, "limb" with a bone of the trunk or the head, more than 16 bodies in a list (the 12 that the host can allow, and those that may not go), a hole beyond the limits of its dial, a player or body that doesn't exist, a tool the sender doesn't have (except for a blast, about oneself), a plane more than 1 m from its bone, numbers that aren't numbers, more than 8 changes per second\* for one body.
 - The movement of bodies is in the netcode design: 55 bytes per body, nothing at rest.
 
 ## 9. The bill
@@ -1205,8 +1202,8 @@ Every step can be played by itself. R12, B1 and N1 to N5 come before all of it, 
 | **N6b and B7** | Bodies. Limp, handed over, held, eight at most, the view on the head, pushed by blasts and air, short death in Free Play | list of bodies: the ninth, one that is held, all held, pieces, one who leaves. Turned down to 4 while four are dead, and one old body is held: none that somebody looks out of goes. A joiner's list there and back. No body leaves its joints in 60 s of simulation | die by impact next to the stand-in. The body lies in the same place on both PCs after 10 s, within 5 cm. Both drag it. Eight deaths, then a ninth. A joiner sees them. The short death in Free Play: nothing kills there before B9, so the test puts a splitsaw's event in by hand |
 | **B7b** | Bodies in the next shift on the same ship, and their file | the file there and back. Broken, half written, of another ship, another career, or with a checksum that doesn't match: a clean bay. The ninth body across two shifts | two bodies, end the shift, go on: both PCs show them where they were, within 5 cm. Quit to the menu and load again: the same. A new guest joins and sees them. The game's save is, byte for byte, what it is without them |
 | **B8a** | What the others see on the living: fire, shock, frost, cracks, leak, choking, cough. Fire and current pass from one player to the next | each state bit switches its effect on and off, whatever the order | each hazard once, pictures from the stand-in's side: `Suffering` 260, and J 46 |
-| **B8b** | Acting and then limp: D4 to D9, D19 | the moment of going limp: no limb faster than the clip moved it. A thaw is said once, also when the body changes hands meanwhile | each death once, pictures at 0, 1, 3 and 6 s |
-| **B8c** | D10 to D18 without torn limbs: flat, gone, broken joints, charred, shut down | flat: never thinner than allowed, no point left behind, and the shape to touch as thin as the look. As flat as it was made after the dial is turned, for a joiner and from the file. A broken joint stays broken when the stiffness is turned. Names of D12 at 2.9 and 3.1 s | each death once. A demolition charge 3 m from a wall: debris, and the report says explosion. A body thrown into furnace and processor. Before it all: the guest's log counts 0 followed parts damaged by an impact |
+| **B8b** | Acting and then limp: D4 to D9, D19 | the moment of going limp: no limb faster than the clip moved it. | each death once, pictures at 0, 1, 3 and 6 s |
+| **B8c** | D10 to D18 without torn limbs: gone, broken joints, charred, shut down | A broken joint stays broken when the stiffness is turned. Names of D12 at 2.9 and 3.1 s | each death once. A demolition charge 3 m from a wall: debris, and the report says explosion. A body thrown into furnace and processor. Before it all: the guest's log counts 0 followed parts damaged by an impact |
 | **B9** | Gore setting. Holes, patches, D2 and D3. The stinger's old damage goes, and the splitsaw's leak | the same line gives the same hole, point by point, in three poses. One, two and three holes: 30, 20 and 10 s, the fourth kills. In pressure no end. Kit without air, air without kit, air before the kit, kit and then air: only the last one lives. The name after the kit and before the air. After a kit none are open. Friendly fire switched off with a hole open: it goes on to its end. A hole of 8 cm stays 8 for a joiner and from the file, with the dial back at 5. **At all three gore levels:** the same pose and the same shapes to touch, with a hole and without | the stand-in's stinger in arm, chest and head. The hole in one's own leg. No broken glass in the own view. With 4 pips and with 10: the air is 0 within a second and stays there, also after buying air. In pressure it stays as it was. The kiosk closes the hole, then air: the player lives. All three gore levels, pictures. From Full to Off with a hole open: its tube shows cloth at once, no red is left. A new hole then isn't made |
 | **B10a** | Cut in two, D1. The splitsaw's old damage goes for trunk, head, shoulder and hip | a sweep across each of the 11 shapes: through, graze, miss, behind a wall. Upper arm at 7 and 9 cm from the shoulder, thigh at 9 and 11 from the hip: deadly, and not. Halves share no bone. Every bone is in one half. **At all three gore levels** the same number of pieces, with the same bones, shapes and weight. With the cutter made to fail: the same again | waist, shoulder, lengthways. Cut again. Cut while the stand-in holds one end. **One PC on Full, the other on Off:** both show two halves, in the same places within 5 cm, also in the next shift. The one on Off takes the smaller half and throws it, and the other sees it fly. Then the other way round. The dead player's view on Off rides on the half with the head, and the other half drifts away. No frame over 25 ms, on Off either |
 | **B10b** | Limb off, D20, with the new cutting for it. The rest of the splitsaw's old damage goes | hand, forearm, upper arm, foot, shin, thigh: a limb each. Arm and then chest in one sweep: dead, once. Both legs: two limbs. One, two and three limbs: 21, 12.5 and 8 s outside, 25, 12.5 and 8 in a room. Kit without air, air without kit, both. A second limb after a patch. `Wound` twice, late, or from an earlier life: nothing. Which hand presses, for each pair of arms. `Patched` and a new `Wound` that cross each other: the new one stays open on both sides. A blast takes a limb with friendly fire off. The Free Play rule switched off in the 15 s: the short death comes all the same. The three examples of who is named. The ninth loose limb, one that is held, the owner dies in this life and in the next one. A joiner gets open and patched stumps. The figure's pose with a stump is the same at all three gore levels | the stand-in's saw takes the right arm, once with the cutter and once with the scanner in hand: no tool can be drawn by any key, firing included. The right hand's key grabs nothing. The left hand holds on, opens a door, buys the kit and then air, and the player lives. The left arm, a leg: tools work. In Free Play the short death after 15 s, also after a second limb. Stump and own leg in the own view, pictures at all three gore levels: the limb is gone at each. **One PC on Full, the other on Off:** the arm is gone on both, the one on Off picks it up, and the other sees it in their hand. From Full to Off: stump and loose limb show cloth at once. The stand-in holds the limb while its owner dies. The next life and the next shift have both arms |
@@ -1251,7 +1248,6 @@ Added to 8 on the same day: a patch kit and air, both within the short time, sav
 | How often does anybody reach a kit in 21 s, and in 45? | the two numbers that decide whether a wound is a chance or only a slow death. To be played, not measured |
 | Do limp bodies stay where they are while the Hab is open, and after a ship is loaded from its file? Does one start inside a wall? | [the next shift](#the-next-shift-on-the-same-ship) |
 | `FX_Fire_01` and `FX_Electricity_01` on our body | open since the rig's runs |
-| Does a body under a scaled parent look right when flat, and do its flat boxes fit what one sees? | D14. The way out is a squashed copy of the mesh |
 | How long is a player exposed before they catch fire? | the code suggests twice the setting |
 | Does the suit go to 0 with the game's own damage while we hold the broken glass back, does the air stay at 0 until a kit, and does one kit put it right? | D3, D20. By the code yes. There are [two ways out](#how-the-air-is-made-to-go) |
 | How do 88 sleeping bodies of eight shattered players weigh on a frame? | the limit of 100 pieces |
@@ -1268,3 +1264,18 @@ Added to 8 on the same day: a patch kit and air, both within the short time, sav
 - **Gore Off broke the physics, and nobody but the owner saw it.** As first written, a body stayed whole on that PC. But halves and limbs are things one holds, so a player on Off could have seen a team-mate carry nothing. Two reviewers and the dev menu's check had gone past it. The same mistake stood in [section 10](#10-when-something-fails), for a PC where cutting fails. Both are mended.
 - **Found on the way:** the upgrades `SuitDurability` change nothing in the game's settings, and `SuitResynth` only a sound. Neither gives pips back.
 - **Nothing here was seen in the game.** Numbers marked as inferred come from two facts put together.
+
+## 17. How the dead look
+
+The owner saw pictures and films of the dead on 28 December 2026, and [decided how they shall look](../../../docs/goals.md). Where this says something else than [section 6](#6-the-cases), this counts.
+
+| | How it is | What is still to do |
+|---|---|---|
+| **Burnt** | Charred and limp, also beside a reactor, whose blast throws them. "A reactor leaves nothing within" is a rule of the host and 0, so nobody vanishes | Nothing. Torn limbs at 5 to 10 m from a reactor are a step of their own |
+| **Frozen** | Every joint is locked, for good. Frost never comes without that: whoever dies of lost pressure is as stiff | Nothing |
+| **By current** | Cramps for 4 s, by turns. **Tense:** the joints of whole limbs lock together for about 0.6 s, the first time all of them: the back arches or curls, arms are drawn in before the chest, one side is stronger than the other, and all of it trembles in every direction. **Loose:** everything lets go at once. In between single limbs jerk. Four rules of the host: how long, how long one holds, how much it trembles, how far it bends | Nothing: the owner said yes to a film of it on 2026-12-29, as [the rule for animations](../animation-pipeline.md#what-the-mods-code-works-out) asks |
+| **Broken** | Worked out from the blow: the one to three joints nearest to it give way to where it pushed them, further with more speed. The physics drives them there hard for 0.2 s, lets go little by little until 0.6 s, and from then on they hang loosely around that. No pose is set anywhere, so no two of them look the same. Three rules of the host: how far for each m/s, how far at most, how strongly it holds | A yes from the owner to pictures of real deaths. A bone that breaks between two joints isn't in it |
+| **Crushed** | Limp, in their own shape: nothing is pressed or stretched. **Where each of the two things met them the suit is broken** (`Crush`): up to three plates crack into two or three pieces that stand off unevenly, with a pale bare edge where the paint came off, small pieces near by sit crooked, and the cloth is torn open in one or two places, with dark lining behind it. A helmet that was met is burst. Air shoots out at both places for 6 s, weaker and weaker. It shows at every level of the gore setting, whatever the suit was like before; only the blood goes by that setting. Two rules of the host: how long the tears are, and how long the air lasts | A yes from the owner to pictures of real deaths. Torn hoses aren't in it |
+
+- **What the owner judges comes from a real death in the game, or the picture says that a test has posed it.** Two of these pictures were posed: the broken body in one fixed pose, and a frosted one without its lock.
+- The message about a death changes with it (`Fallen`): no flatness any more, where to each broken joint is bent, and where the suit is broken. [The messages](../network-messages.md) have the number.

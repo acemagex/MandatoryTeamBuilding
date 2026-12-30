@@ -12,7 +12,7 @@ namespace ShipCoop
 {
     static class Leftover
     {
-        public const string OpenFile = "ShipCoop-open.txt", Mark = "put back: ", Title = "ShipCoop: a test build is still in your game";
+        public const string OpenFile = "ShipCoop-open.txt", Mark = "put back: ", Title = "Mandatory Team Building: a test build is still in your game";
         const uint Warning = 0x30, InFront = 0x10000 | 0x40000;   // of the game's window too
 
         // The command that puts the player's own build back, or null: no test's build was left here. bepInEx is the folder of that name in the game.
@@ -28,7 +28,7 @@ namespace ShipCoop
         }
 
         public static string Words(string command) =>
-            "The game wasn't started, and your careers were not touched.\n\nA test build of ShipCoop is still in the game. The PC went off while it was being tested, or the window that puts your own build back was closed." +
+            "The game wasn't started, and your careers were not touched.\n\nA test build of Mandatory Team Building is still in the game. The PC went off while it was being tested, or the window that puts your own build back was closed." +
             "\n\nTo put your own build back, run this in PowerShell, and then start the game as usual:\n\n" + command + "\n\nCtrl+C copies this text. If the window of the test is still open, just wait until it says that everything is back.";
 
         // Doesn't come back. Not Application.Quit: the game would still load its first scene, and the careers with it.
