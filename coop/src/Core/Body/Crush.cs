@@ -30,7 +30,7 @@ namespace ShipCoop
         public override string ToString() => Bones.Names[Bone];
     }
 
-    public static class Crush
+    public static partial class Crush
     {
         public const int Most = 2;          // places: one for each of the two things
         const float Under = 0.012f, Lip = 0.03f, Curls = 0.014f;   // metres: how deep the lining lies, how much of the cloth beside a tear curls up, and how far
@@ -120,7 +120,7 @@ namespace ShipCoop
 
         // ---- The suit while it is worked on
 
-        sealed class Work
+        sealed partial class Work
         {
             readonly BodyShape mSuit; int mPieces; readonly bool[] mChanged; readonly List<int>[] mTri; readonly List<int> mTorn = new List<int>(), mEdge = new List<int>();
             readonly List<P3> mAt, mOut; readonly List<float> mSide, mUv, mWeight; readonly List<int> mBone, mUnder; readonly List<bool> mMay = new List<bool>(), mSoft, mCut;   // mCut: on the line of a crack
@@ -259,17 +259,20 @@ namespace ShipCoop
                 Side(rim, Rim, true);
             }
 
+            // The points of a hard piece that a triangle still has: those that went over to another piece stay behind in the list.
+            HashSet<int> Its(int piece) { var its = new HashSet<int>(); for (var p = 0; p < mTri.Length; p++) if (IsHard(p)) foreach (var i in mTri[p]) if (Piece[i] == piece) its.Add(i); return its; }
+
             // One hard piece becomes two. Returns the new one, or -1 when the line goes past it.
             public int Split(int piece, Func<P3, float> line)
             {
-                float low = 0, high = 0; for (var i = 0; i < mAt.Count; i++) if (Piece[i] == piece) { var f = line(mAt[i]); low = Math.Min(low, f); high = Math.Max(high, f); } if (low > -0.015f || high < 0.015f) return -1;
-                var fresh = mPieces++; var cuts = new Dictionary<(int, int), int>(); var other = new Dictionary<int, int>(); int Its(int i) { if (!other.TryGetValue(i, out var n)) other[i] = n = Copy(i, fresh); return n; }
+                float low = 0, high = 0; foreach (var i in Its(piece)) { var f = line(mAt[i]); low = Math.Min(low, f); high = Math.Max(high, f); } if (low > -0.015f || high < 0.015f) return -1;
+                var fresh = mPieces++; var cuts = new Dictionary<(int, int), int>(); var other = new Dictionary<int, int>(); int Other(int i) { if (!other.TryGetValue(i, out var n)) other[i] = n = Copy(i, fresh); return n; }
                 for (var p = 0; p < mTri.Length; p++)
                 {
                     if (!IsHard(p) || !mTri[p].Any(i => Piece[i] == piece)) continue;
                     Finer(p, (a, b) => { if (Piece[a] != piece || (mAt[a] - mAt[b]).Length < 0.02f) return false; float x = line(mAt[a]), y = line(mAt[b]); return x * y <= 0 || Math.Min(Math.Abs(x), Math.Abs(y)) < 0.02f; });
                     List<int> its = new List<int>(), rest = new List<int>(), stays = new List<int>(), goes = new List<int>(); for (var t = 0; t < mTri[p].Count; t += 3) Put(Piece[mTri[p][t]] == piece ? its : rest, mTri[p], t);
-                    Part(its, i => line(mAt[i]), cuts, stays, goes); rest.AddRange(stays); rest.AddRange(goes.Select(Its)); mTri[p] = rest; mChanged[p] = true;
+                    Part(its, i => line(mAt[i]), cuts, stays, goes); rest.AddRange(stays); rest.AddRange(goes.Select(Other)); mTri[p] = rest; mChanged[p] = true;
                 }
                 return fresh;
             }
