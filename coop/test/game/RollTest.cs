@@ -32,10 +32,11 @@ namespace ShipCoop
             var facing = Quaternion.LookRotation(-look, up); var side = camera.transform.right * (Apart / 2);
             // Not the numbers of this player or the stand-in: a figure with those would be taken for them.
             var all = new[] { new One { Name = "left, empty hands", Push = Push.RollLeft, Tool = Tool.None, At = from + look * Ahead - side }, new One { Name = "right, with a tool", Push = Push.RollRight, Tool = Tool.Cutter, At = from + look * Ahead + side } };
-            for (var i = 0; i < all.Length; i++) { all[i].Figure = new Avatar(2 + i); all[i].Figure.Dress(coop.Suits, coop.Kit, coop.Moves); }
+            for (var i = 0; i < all.Length; i++) all[i].Figure = new Avatar(2 + i);
             try
             {
-                if (all.Any(o => o.Figure.Body == null)) { say("ROLL: a figure has no body. RESULT FAIL"); yield break; }
+                yield return hold(10, () => { foreach (var o in all) o.Figure.Dress(coop.Suits, coop.Kit, coop.Moves); return all.All(o => o.Figure.Body != null); });   // nobody in this run wears those two paints, so they are made now
+                if (all.Any(o => o.Figure.Body == null)) { say("ROLL: a figure has no body after 10 s. RESULT FAIL"); yield break; }
                 var time = -Before; var clock = 20000.0; var shots = 0;
                 yield return hold(Before + Held + After, () =>
                 {
