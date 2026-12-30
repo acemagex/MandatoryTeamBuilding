@@ -83,7 +83,7 @@ namespace ShipCoop
 
         static IEnumerator Hole()
         {
-            const int Bone = Bones.Spine1; Stands(); var kit = sCoop.Kit.Body; Vector3 on = Them.Bone(Bone).position, from = on + Ahead(Them, Bone) * 0.5f; Wound.Seen(Them.Motion, Bone, BodyMeshes.P(from), BodyMeshes.P(on - from), out var start, out var along);
+            const int Bone = Bones.Spine1; Stands(); var kit = sCoop.Kit.Body; Vector3 on = Them.Bone(Bone).position, from = on + Ahead(Them, Bone) * 0.5f; Wound.Seen(Them.Motion, Bone, BodyMeshes.P(from), BodyMeshes.P((on - from).normalized), out var start, out var along);
             var at = Them.Enters(Bone, start, along); var straight = Them.Motion.Joints.Turned(Bones.Spine3); if (!Claims("a hole in the belly", HitDoes.Hole, HitTool.Stinger, Bone, start, along, 60001)) yield break; var began = Time.time;
             yield return For(2, () => Them.Hurts.Flinch.On); var reacts = Them.Hurts.Flinch.On ? Time.time - began : -1; yield return For(0.3f); Shot("hole-1"); yield return For(3, There); var came = There() ? Time.time - began : -1; yield return For(0.4f); Shot("hole-2");
             float worst = 0, off = 0, deep = 0, bent = 0; var frames = 0; yield return For(1.2f, () => { if (Palm(Bone, at, out var o, out var d)) { frames++; off = Mathf.Max(off, o); if (Mathf.Abs(d) > Mathf.Abs(worst)) worst = d; } bent = Mathf.Max(bent, Q4.Apart(straight, Them.Motion.Joints.Turned(Bones.Spine3))); return false; }); deep = worst; Shot("hole-3");
