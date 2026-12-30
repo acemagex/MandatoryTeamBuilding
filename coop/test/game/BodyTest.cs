@@ -336,11 +336,12 @@ namespace ShipCoop
             yield return For(1, gone => Step(a, sStage + view * Vector3.forward * gone, view, Tool.None, Push.Forward)); seen.Add(now("thrusting")); var thrusts = clips.Playing != null && clips.Playing.StartsWith("thrust_") && !clips.Playing.StartsWith("thrust_back"); yield return Shot("clip-thrust");
             yield return For(1.5f, gone => Step(a, sStage, view));
 
-            // The tool changes in the middle of the move for it: at frame 22 of 30 a second.
+            // The tool changes in the middle of the move for it: at frame 13 of 30 a second.
             yield return For(2, gone => Step(a, sStage, view, Tool.Cutter)); var before = a.Holding; var changed = -1f;
             yield return For(2, gone => { Step(a, sStage, view, Tool.Grapple); if (changed < 0 && a.Holding == Tool.Grapple) changed = gone; }); seen.Add(now("holding a grapple")); yield return Shot("clip-grapple");
+            yield return For(0.45f, gone => Step(a, sStage, view, Tool.Cutter)); yield return Shot("clip-switch"); yield return For(0.8f, gone => Step(a, sStage, view, Tool.Cutter)); yield return Shot("clip-switch-up"); yield return For(2, gone => Step(a, sStage, view, Tool.Grapple));
             // In use, it has to be the right one at once.
-            Step(a, sStage, view, Tool.Cutter, Push.None, null, Beam.Air); var atOnce = a.Holding == Tool.Cutter; yield return For(1.5f, gone => Step(a, sStage, view, Tool.Cutter));
+            Step(a, sStage, view, Tool.Cutter, Push.None, null, Beam.Air); var atOnce = a.Holding == Tool.Cutter && clips.Over != BodyClips.SwitchTool; yield return For(1.5f, gone => Step(a, sStage, view, Tool.Cutter));
 
             // Braking looks like the push against the way one goes.
             var at = sStage; var speed = 4f; var brakes = "";
@@ -350,7 +351,7 @@ namespace ShipCoop
 
             yield return For(1, gone => Step(a, sStage, view)); var hit = clips.Struck(Bones.Spine2); yield return For(0.3f, gone => Step(a, sStage, view)); seen.Add(now("hit in the belly")); Look(sStage + new Vector3(-2, -0.4f, -2.8f), sStage + new Vector3(0, -0.7f, 0)); yield return Shot("clip-hit");
             sSay("CLIPS: " + string.Join("; ", seen) + ". The tool was " + before + " and changed after " + changed.ToString("F2") + " s" + (atOnce ? "" : ", BUT NOT AT ONCE when it was used") +
-                Passed(drifts && thrusts && hit && atOnce && before == Tool.Cutter && changed > 0.5f && changed < 1 && brakes != null && brakes.StartsWith("thrust_back")));
+                Passed(drifts && thrusts && hit && atOnce && before == Tool.Cutter && changed > 0.35f && changed < 0.6f && brakes != null && brakes.StartsWith("thrust_back")));
 
             // What lasts, one after the other.
             foreach (var (lasts, move) in new[] { (BodyState.Choking, "choke"), (BodyState.Burning, "burn"), (BodyState.Bracing, "brace") })

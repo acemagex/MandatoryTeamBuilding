@@ -25,7 +25,7 @@ A trained worker in a heavy, pressurised suit.
 | Floating idle | "Calmer pose" | At rest the body is almost upright, and the hands are well clear of the belly (12 to 16 cm) |
 | Thrusting forward | "Heavier" | Whatever pushes the body: a start of about 1.2 s, and a stop that swings well past, back again, and settles over 2.7 s |
 | Patting out a fire | "More panic" | In danger the moves are fast and hard, and head, chest and legs jerk along |
-| Switching tools | "Keep" | Work with the hands is quick and tidy, and the eyes follow it. 1.5 s is right |
+| Switching tools | "Keep" | Work with the hands is quick and tidy, and the eyes follow it. 1.5 s is right. **Since 29 December 2026 it takes 2.5 s:** the tool is there sooner, after 0.43 s, and the hand settles slowly |
 
 ## The files
 
@@ -102,17 +102,19 @@ Planned on 2026-12-24 from what is decided: [the goals](../../../docs/goals.md),
 
 | Move | Clips | Plays when | Length | Body | Round |
 |---|---|---|---|---|---|
-| Floating idle | `drift` | nothing else does | loop, 4 s | whole | done, waits for the owner |
+| Floating idle | `drift` | nothing else does | loop, 10 s | whole | from Cascadeur, in |
 | Thrusting forward | `thrust_start`, `_hold`, `_stop` | the forward jets fire | 1.4 s, loop 2 s, 3.3 s | whole | from Cascadeur, in |
-| Switching tools | `switch_tool` | another tool is chosen; it changes at frame 22 | 1.5 s | upper | **final** |
+| Switching tools | `switch_tool` | another tool is chosen; it changes at frame 13, at the hip, and the hand comes up from frame 24 on | 2.5 s | upper | from Cascadeur, in |
 | Patting out a fire | `fire_pat_out` | burning ends. Follows the game's burning clip; hands land at frames 18, 28, 37, 55, 61, 67, 73, 79, 86 | 4.5 s | whole | done, waits for the owner |
 | Thrusting back | `thrust_back_start`, `_hold`, `_stop` | those jets fire | as forward | whole | from Cascadeur, in |
-| A tool held ready | `tool_ready` | a tool is in the hand. Begins and ends where `switch_tool` does | loop, 4 s | upper | 1: made, waits for the owner |
+| A tool held ready | `tool_ready` | a tool is in the hand. Begins and ends where `switch_tool` does | loop, 8 s | upper | from Cascadeur, in |
 | Thrusting left, right | `thrust_left_…`, `thrust_right_…` | those jets fire | as forward | whole | from Cascadeur, in |
 | Thrusting up, down | `thrust_up_…`, `thrust_down_…` | those jets fire | as forward | whole | from Cascadeur, in |
 | Bracing on a wall | `brace_start`, `brace_hold` | a hand holds something that doesn't move | 3.8 s, loop 4 s | whole; code puts the hands on the spot | from Cascadeur, in |
 | Pushing off | `push_off` | that hand lets go with a push. It begins as `brace_hold` does, and the hands leave at frame 20 | 4.9 s, back in the idle | whole; code keeps the hands on the wall until they leave | from Cascadeur, in |
 | Rolling left, right | `roll_left_…`, `roll_right_…` | the roll jets fire | 0.8 s, loop 2 s, 1.6 s | whole. Chest and head go ahead, arms and legs come after; the turning itself is code | 4: made, waits for the owner |
+
+**The three quiet moves, 29 December 2026:** `drift`, `tool_ready` and `switch_tool`, finished from the key poses that the owner has seen ("Yes, finish all three"). The idle hangs with the thighs further forward than before, by 36° and 27°, so there is more to fade between it and the other moves. In `switch_tool` the thumb opens by 41° in one frame when the hand lets go of the tool, at the hip.
 
 **The new moves from Cascadeur, 28 December 2026:** all six thrusts, both moves for a fire, `burn` (A) and `burn_b` (B), `choke`, `air_pull`, and `brace` with `push_off` are in. **The owner hasn't seen `choke_stop` yet,** and judges it in the game. **Clipping that is known:** in `burn` the right upper arm goes into the helmet's lower edge at each pat on the shoulder, as deep as in the video that the owner saw. In `choke_stop` the helmet's rim goes about 5 cm into the chest plate during the long breath. What of these a body shows in the game says `Suffering.Acted`. Run 133 plays each of them once (`MOVES`).
 

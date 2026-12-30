@@ -435,6 +435,7 @@ namespace ShipCoop
         public string Showing { get; private set; }   // "stinger", "saw" or null
 
         public void Flash(CutFlash flash) { mFlash = flash; mFlashed = Time.time; }
+        public bool Swings => mFlash != null && Time.time - mFlashed < mFlash.Seconds;   // the splitsaw cuts right now
 
         public void Hide()
         {

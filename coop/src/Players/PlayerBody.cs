@@ -219,14 +219,14 @@ namespace ShipCoop
         // It wasn't shown for a while: neither how it moved nor what struck it goes on.
         public void Anew() { Motion.Reset(); Thud.End(); }
 
-        // Works out this frame's pose and puts it on the bones. The tool to show is Clips.Shown: it changes in the middle of a move.
-        public void Step(BodyInput now, Push push, Tool tool)
+        // Works out this frame's pose and puts it on the bones. The tool to show is Clips.Shown: it changes in the middle of a move. uses: they work with it in this frame.
+        public void Step(BodyInput now, Push push, Tool tool, bool uses)
         {
             var feel = BodyFeel.Now; Clips.Is = Is | mStumps.Is; if (Motion.Jumps(now)) Thud.End();
-            Clips.Step(feel, Mathf.Min(now.Seconds, 1), Motion.Against(push, now.View), tool);   // the first time after a while can be any length
+            Clips.Step(feel, Mathf.Min(now.Seconds, 1), Motion.Against(push, now.View), tool, uses || now.RightHand.On);   // the first time after a while can be any length
             Thud.Step(feel, Mathf.Min(now.Seconds, 1), now.Used, now.View, Clips.Pose); now.Nods = Thud.Nods; now.Stop = Thud.Stop;
             mMay = Mathf.MoveTowards(mMay, mSlides ? 1 : 0, now.Seconds / Gives); now.Slides = Thud.Slides * mMay;
-            now.ClipHands = Clips.Hands; now.ClipHead = Clips.Head; now.ClipLegs = Mathf.Max(Clips.Legs, Thud.Legs); now.Stump = mStumps.For(Clips.Lasts);
+            now.ClipHands = Clips.Hands; now.LeftFree = Clips.LeftFree; now.ClipHead = Clips.Head; now.ClipLegs = Mathf.Max(Clips.Legs, Thud.Legs); now.Stump = mStumps.For(Clips.Lasts);
             if ((Is & BodyState.Pulled) == 0) now.Pull = new P3();   // one thing says that it is over, not two
             if (Lost(Bones.RightHand)) { now.RightHand = new Grip(); now.Tool = false; }
             if (Lost(Bones.LeftHand)) now.LeftHand = new Grip();
