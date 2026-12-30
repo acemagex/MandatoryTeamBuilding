@@ -203,7 +203,7 @@ Each PC works out every body from what is sent today: the view, the thrusters, t
 3. **Legs:** two damped springs that come after changes of speed and turns. In front of a wall each leg is drawn up as far as its boot needs to fit between hips and wall, and no further, whatever the clip does with it. Only somebody who thrusts ahead with the hips closer than 0.7 m to a floor still has the toes in it, by up to 20 cm: tilted forwards and with stretched toes the leg doesn't fit there. While a clip plays that already lets the legs trail, code only does the wall.
 4. **Spine and head:** 60% of the turn in the spine, the rest in the neck. The head looks exactly where the player does.
 5. **Leaning:** for a grip further away than an arm's 55 cm, the spine bends, then the chest turns that shoulder forward, then the whole body moves by up to 25 cm. With both hands on something the chest goes between the two. It turns less for what is behind, or right above or below: there either way round is as good, and it would swing from one to the other. In the last 20° before shoulder, hips and grip lie in one line, bending brings the shoulder hardly any nearer, so the spine stops short of that and the body moves by the last centimetre (`Enough`). Without that, chest and arm jerked by up to 33° in 1/30 s when a pull of air swung the body to a hold or away. One hand gets about 1.0 m away from the eyes; the game lets a player hold what is 1.25 m away, so there the hand stays a little short. Not on the own body, where the eyes can't move.
-6. **Hands:** on the tool, on the held part or [on the held player](#a-hand-on-another-player), eased in over a quarter of a second. From one grip to the next a hand moves at 3 m/s at most and turns by at most 400° a second: 0.15 s for what is near, 0.4 s for 80 cm. It starts and ends gently. To a stump and back it takes 1.05 s, as long as the clip needs to bring the two together. A clip that keeps the hands has both of them until it ends, so while the tool changes the left one lets go of a part, too. A hand with nothing to do goes to [an open stump](#the-hand-on-a-stump).
+6. **Hands:** on the tool, on the held part or [on the held player](#a-hand-on-another-player), eased in over a quarter of a second. From one grip to the next a hand moves at 3 m/s at most and turns by at most 400° a second: 0.15 s for what is near, 0.4 s for 80 cm. It starts and ends gently. To a stump and back it takes 1.05 s, as long as the clip needs to bring the two together. A clip that keeps the hands has both of them until it ends. Only while the tool changes the left one goes on holding what it holds. A hand with nothing to do goes to [an open stump](#the-hand-on-a-stump).
 
 ### The own body (B3)
 
@@ -267,20 +267,23 @@ Tests: `build.ps1 -Test become`. Run 133 has a picture of each, `bodies-wound-fa
 - **The file can say more,** in a tail behind the frames that older readers skip: whether it moves only the upper body, whether it keeps hands, head or legs to itself, whether it is a change, and events by frame.
 
   ```
-  python tools\glb2clip.py switch_tool.glb switch_tool.clip --upper --hands --event swap=22
+  python tools\glb2clip.py switch_tool.glb switch_tool.clip --upper --hands --event swap=13 --event up=24
   python tools\glb2clip.py thrust_back_hold.glb thrust_back_hold.clip --legs
   python tools\glb2clip.py hit_belly.glb hit_belly.clip --added
   ```
 
 - **`--head` gives the clip the whole body:** no trailing legs, no turn in the spine. A glove that pats a burning leg must find it where the clip has it.
 - **`--legs`** is for clips in which the legs trail already: all thrusts and rolls, `air_pull`, `brace`, `push_off` and the leg's stump.
-- **Clips made without that tail work too, as most of today's are:** `BodyClips.Known` knows by its name what each of the 26 moves keeps, and the events of `switch_tool`, `fire_pat_out` (slaps at 18, 28, 37, 55, 61, 67, 73, 79 and 86). It can go when the files say it themselves.
+- **Clips made without that tail work too, as most of today's are:** `BodyClips.Known` knows by its name what each of the 26 moves keeps, and the events of `fire_pat_out` (slaps at 18, 28, 37, 55, 61, 67, 73, 79 and 86). It can go when the files say it themselves.
 - **The tool in the hand is `Clips.Shown`,** not the one just chosen: it changes at the event `swap`.
+- **Changing the tool again:** until the event `up` the hand is on its way down or still at the hip. Another key then only brings the newest tool, after the swap at once. From `up` on the move begins again.
+- **Whoever uses the tool has it in front of them.** In the game a new tool works from the frame in which its key is pressed. So the stinger, the grapple or a cut of the splitsaw ends the move, and so does taking hold of something with that hand. The tool then changes at once, and the hand is there after a fade.
+- **The left hand holds on while the tool changes** (`LeftFree`), to a part, a player or a wound. With nothing to hold it moves as the clip has it.
 - **Today's 53 clips are placeholders:** the owner wants all moves made again with Cascadeur's own tools. **An approved one takes the place of its file in `assets/clips/`,** under the same name, and nothing else has to change: the build puts every file there into the mod, and a test reads each. A new name also needs a line in `reference/assets.csv`, and something in `ClipPlayer.cs` that plays it. Playing, fading and all offline tests depend on no clip's length or frames. What does, and has to be looked at with the new ones:
 
   | Where | What | With the new clips |
   |---|---|---|
-  | `BodyClips.Known` | The events by frame of `switch_tool` (22), `fire_pat_out`, and what each move keeps, by name. Only for files that don't say it themselves | Write both into the files with `glb2clip.py`, then delete `Known`. **Until then a new clip without its events silently gets the old frames** |
+  | `BodyClips.Known` | The events by frame of `fire_pat_out` (and of a `switch_tool` that names none: 22), and what each move keeps, by name. Only for files that don't say it themselves | Write both into the files with `glb2clip.py`, then delete `Known`. **Until then a new clip without its events silently gets the old frames** |
   | `body.stumpEase`, `body.pullEase` in `Dials.Body.cs` | 1.05 s and 1.4 s: as long as `stump_*_start` and `air_pull_start` take | The second has the new length, the first waits for the new stumps |
   | `Trunk.Leg` | 16.5 cm from the thigh's middle to a glove that pats it, as the clips have it | Measure again |
   | The numbers [below](#the-real-clips-on-the-real-suit) | Fastest turns, and which blow comes when | Run the trial again, one command |
@@ -683,7 +686,7 @@ Each line needs the ones above it. The first four are B1, and with any of them f
 | 8 | **The own body: does it tremble or lag against the camera?** | Not at 30 and not at 144 frames a second. By the code it should be safe: the game moves its camera before any `LateUpdate` runs |
 | 9 | The own body at 0, 45, 65 and 85° down, aiming, and its shadow | Nothing in the way at work, no open edges, one shadow and not two |
 | 10 | The own body when leaving a ship, dying (also from the pause menu), loading, losing the session in a ship, grappling a player, and alone. Whether `forceRenderingOff` really hides the game's body has never been tried | The game's body is back each time, with nobody in two bodies |
-| 11 | The first real clips: `drift`, a thrust, `switch_tool`, `tool_ready`, braking, a blow | They fade in; the tool changes at frame 22; braking looks like the thrust against the way one goes; the legs trail once, not twice; a blow shows over any of them |
+| 11 | The first real clips: `drift`, a thrust, `switch_tool`, `tool_ready`, braking, a blow | They fade in; the tool changes at frame 13; braking looks like the thrust against the way one goes; the legs trail once, not twice; a blow shows over any of them |
 | 12 | A hole, a cut and torn limbs on a standing figure, and a hole in the own chest, with the time of each frame | No frame more than 4 ms longer; no moment without a skin |
 | 13 | With B10b: an arm at the elbow, one in the middle of the upper arm, a leg at the shin, on a figure and on oneself; then a kit; then the next life | The loose limb goes on from where it was; the own stump follows each of the game's movements for that arm, also after changing tools; grey caps after the kit that go around the ends, and a patch on both ends of each hole; whole again in the next life. With the clips for it, the other hand lies on the stump, its forearm not through the belly, and lets go at the kit. Look at the loose upper arm from the armpit's side too: that is where it was open longest |
 | 14 | The owner plays with it for ten minutes, with the dev menu if it is there by then | The owner likes the feel |

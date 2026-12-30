@@ -52,6 +52,7 @@ namespace ShipCoop
         public P3 Wall;                 // which way that is, in the world: against the wall's normal. Nothing: just where the hips point down
         public bool Exact;              // the own body: the eyes stay exactly where the game has them, so no leaning
         public float ClipHands, ClipHead, ClipLegs;   // 0 to 1: how far the clip that plays keeps to itself the hands; the head, and with it spine and legs; the legs alone
+        public float LeftFree;          // how much of ClipHands doesn't count for a left hand that has something to hold
         public Stump Stump;             // what a hand is led to, unless that hand has something else to do
         public Press RightPress, LeftPress;   // and the same for a hole. A stump goes first
         public float Bows;              // degrees that the head hangs down on top of where the player looks: not with Exact
@@ -442,7 +443,7 @@ namespace ShipCoop
             Face(feel, head);
             Place = now.Eyes - Turned * Joints.Eyes; mMoved = new P3(); Near(now, seconds);
 
-            mHolds[0].Free = mHolds[1].Free = 1 - Between(now.ClipHands);
+            mHolds[0].Free = 1 - Between(now.ClipHands); mHolds[1].Free = 1 - Between(now.ClipHands - now.LeftFree);
             for (var i = 0; i < 2; i++) Follows(feel, seconds, i, Wants(feel, now, i == 0));
             Follows(feel, seconds, 2, Seen(now.RightFoot)); Follows(feel, seconds, 3, Seen(now.LeftFoot));
             if (!now.Exact)

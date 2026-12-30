@@ -419,6 +419,8 @@ namespace ShipCoop
             for (var i = 0; i < 60; i++) { var now = Looks(new P3(), Q4.None); now.Tool = true; now.RightHand = new Grip { On = true, At = new P3(0.2f, -0.45f, 0.35f) }; m.Step(feel, now, clip); } Close(m.At(Bones.RightHand), new P3(0.2f, -0.45f, 0.35f), 0.003, "the grip comes before the tool");
             var none = new BodyMotion(Person()); for (var i = 0; i < 60; i++) { var now = Looks(new P3(), Q4.None); none.Step(feel, now, clip); now.ClipHands = 1; now.LeftHand = now.RightHand = new Grip { On = true, At = new P3(0, -0.45f, 0.9f) }; m.Step(feel, now, clip); }
             foreach (var hand in new[] { Bones.LeftHand, Bones.RightHand }) Close(m.At(hand), none.At(hand), 0.01, "the clip has the hands, and nothing leans");
+            for (var i = 0; i < 60; i++) { var now = Looks(new P3(), Q4.None); now.ClipHands = now.LeftFree = 1; now.LeftHand = now.RightHand = new Grip { On = true, At = new P3(0, -0.45f, 0.35f) }; m.Step(feel, now, clip); }
+            Close(m.At(Bones.LeftHand), new P3(0, -0.45f, 0.35f), 0.005, "while the tool changes the left hand holds on"); Check((m.At(Bones.RightHand) - new P3(0, -0.45f, 0.35f)).Length > 0.1f, "and only that one");
             m.Reset(); Check(!m.Known, "forgotten"); m.Step(feel, Looks(new P3(1, 0, 0), Looking(70)), clip); Near(Q4.Apart(m.Turned, Looking(70)), 0, 0.1, "and begun again");
         }
 

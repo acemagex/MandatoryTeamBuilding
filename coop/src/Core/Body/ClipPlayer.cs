@@ -26,10 +26,10 @@ namespace ShipCoop
         public float At => Last == null ? 0 : Last.At;
         public bool Done { get { var v = Last; return v == null || (!v.Move.Loops && v.At >= v.Move.Seconds); } }
 
-        // How far the clips that play keep this to themselves, 0 to 1.
-        public float Keeps(ClipKeeps what)
+        // How far the clips that play keep this to themselves, 0 to 1. but: a move that isn't counted, or null.
+        public float Keeps(ClipKeeps what, IBodyMove but = null)
         {
-            var much = 0f; foreach (var v in mVoices) much += ((v.Move.Keeps & what) != 0 ? 1 - much : -much) * Eased(v.Much);
+            var much = 0f; foreach (var v in mVoices) much += ((v.Move.Keeps & what) != 0 && v.Move != but ? 1 - much : -much) * Eased(v.Much);
             return much;
         }
 
@@ -196,7 +196,7 @@ namespace ShipCoop
         static readonly string[] sParts = { "_start", "_hold", "_stop" };
         const string OtherFire = "burn_b";   // the second of the two moves for a fire
         public const string Drift = "drift", SwitchTool = "switch_tool", ToolReady = "tool_ready", PatOut = "fire_pat_out", PushOff = "push_off";
-        public const string Swap = "swap", Hit = "hit", LetGo = "let_go";   // events: the tool changes in the hand; a glove hits the suit; the hands leave the wall
+        public const string Swap = "swap", Up = "up", Hit = "hit", LetGo = "let_go";   // events: the tool changes in the hand; the hand comes up with it; a glove hits the suit; the hands leave the wall
 
         public readonly BodyPose Pose = new BodyPose();
         public readonly List<string> Happened = new List<string>();   // in the last step
@@ -205,6 +205,7 @@ namespace ShipCoop
         public BodyState Lasts { get; private set; }                  // the one of these whose move plays
         public Tool Shown { get; private set; }                       // the tool to show in the hand: it changes in the middle of the move for it
         public float Hands { get; private set; }                      // how far the clips keep these to themselves
+        public float LeftFree { get; private set; }                   // how much of that is only for changing the tool: a left hand that holds something goes on holding it
         public float Head { get; private set; }
         public float Legs { get; private set; }
 
@@ -284,10 +285,11 @@ namespace ShipCoop
         public string Added => mHits.Now?.Name;         // and on top of both
         public void EndAct() { mBody.End(); if (Over != SwitchTool) mOver.End(); }
 
-        public void Step(BodyFeel feel, float seconds, Push push, Tool tool)
+        // busy: the tool is in use, or the right hand holds something else. Then nobody sees a move for changing it.
+        public void Step(BodyFeel feel, float seconds, Push push, Tool tool, bool busy = false)
         {
             Happened.Clear();
-            Switch(feel, tool);
+            Switch(feel, tool, busy);
 
             // One thing that lasts plays, on the whole body or on the upper one. Under the second the thrusters still have the legs.
             var lasting = First(sLasting, (int)Is); var pushed = First(sPushes, (int)push);
@@ -304,6 +306,7 @@ namespace ShipCoop
             ShipCoop.Legs.Hang(feel, mRest);
             Pose.Copy(mRest); mBody.Layer.Put(Pose); mOver.Layer.Put(Pose);
             var over = mOver.Layer; var body = mBody.Layer; Hands = over.Keeps(ClipKeeps.Hands) + body.Keeps(ClipKeeps.Hands) * (1 - over.Hides);   // arms that something else has now
+            LeftFree = over.Keeps(ClipKeeps.Hands) - over.Keeps(ClipKeeps.Hands, mStore[SwitchTool]);
             if (mHits.Now != null)
             {
                 mCalm.Set(Pose); mHits.Put(Pose, 1 - (1 - feel.BusyArms) * Hands); mStruck.Set(Pose);
@@ -315,15 +318,16 @@ namespace ShipCoop
 
         Rule First(Rule[] rules, int now) { foreach (var r in rules) if ((now & r.When) != 0 && (Second || r.Move != OtherFire) && mStore[r.Hold] != null) return r; return null; }
 
-        void Switch(BodyFeel feel, Tool tool)
+        void Switch(BodyFeel feel, Tool tool, bool busy)
         {
             if ((Is & BodyState.NoToolArm) != 0) { mKnown = true; mTool = Tool.None; if (Over == SwitchTool) mOver.End(); return; }
             if (!mKnown) { mKnown = true; mTool = Shown = tool; return; }
+            if (busy) { mTool = tool; if (Over == SwitchTool) mOver.End(); return; }   // Step shows the tool then
             if (tool == mTool) return;
             mTool = tool;
             var move = mStore[SwitchTool]; if (move == null) { Shown = tool; return; }
-            // Before the swap the hand is still on its way: it will come back with the newer tool.
-            if (Over == SwitchTool && mOver.Layer.At < When(move, Swap)) return;
+            // Until the hand comes up it stays down, and comes with the newest tool. Beginning again would pull it up and down within a moment.
+            if (Over == SwitchTool && mOver.Layer.At < Math.Max(When(move, Swap), When(move, Up))) { if (mOver.Layer.At >= When(move, Swap)) Shown = tool; return; }
             mOver.Act(move, feel.FadeFast);
         }
 
