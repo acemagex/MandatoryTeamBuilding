@@ -46,6 +46,7 @@ namespace ShipCoop
         public bool Used;               // the body pushes, brakes, rolls, turns level or pulls itself along
         public bool Busy;               // it aims a tool or holds a part
         public bool Tool;               // the right hand holds a tool that points where the player looks
+        public float ToolOut;           // degrees that its arm goes out with the trunk, about the line that the tool points along: Rolls has it
         public P3 Pull;                 // which way air pulls the body, in the world: 1 long, or less for a part of the turn. 0: it doesn't
         public Grip RightHand, LeftHand, RightFoot, LeftFoot;
         public float Room;              // metres from the hips straight to the wall that lies below them, towards the feet; 0 means not looked at
@@ -57,7 +58,8 @@ namespace ShipCoop
         public Press RightPress, LeftPress;   // and the same for a hole. A stump goes first
         public float Bows;              // degrees that the head hangs down on top of where the player looks: not with Exact
         public P3 Nods;                 // and how far it goes on after a blow, as Thud gives it: not with Exact either
-        public float Slides;            // metres that the pack has gone down along the back, as Thud gives it
+        public float Slides;            // metres that the pack has gone down along the back, as Thud and Rolls give it. When the head leans back against the chest it goes down by itself
+        public float Stuck;             // 0 to 1: how far the pack can't, as something goes through it and the back alike
         public Stop Stop;               // no arm or leg goes through this
         public Soon Soon;               // and they are out of the way when this comes
         public Behind Behind;           // the pack stays out of this, however slowly he came there: not with Exact
@@ -172,7 +174,7 @@ namespace ShipCoop
         static float Clamp(float v, float low, float high) { return v < low ? low : v > high ? high : v; }
 
         // Back to nothing without swinging past it, worked out exactly, so the length of a frame makes no difference.
-        static void Spring(ref float at, ref float speed, float pull, float seconds)
+        internal static void Spring(ref float at, ref float speed, float pull, float seconds)
         {
             var left = (float)Math.Exp(-pull * seconds); var push = (speed + pull * at) * seconds;
             at = (at + push) * left; speed = (speed - pull * push) * left;
@@ -363,7 +365,7 @@ namespace ShipCoop
 
         // What a hand or foot goes with once it is there: with the world, or with this body itself.
         enum Goes { World, Chest, Hips }
-        struct Goal { public bool On; public int Number; public P3 At; public bool Turned; public Q4 Turn; public Goes Goes; public P3 Elbow; public float Ease; public Q4[] Fingers; public bool Shuts; public Q4? Wrist; }   // seen from the body
+        struct Goal { public bool On; public int Number; public P3 At; public bool Turned; public Q4 Turn; public Goes Goes; public P3 Elbow; public float Ease; public Q4[] Fingers; public bool Shuts; public Q4? Wrist; public P3 Lifts; }   // seen from the body. Lifts: so far away from the place it is on its way there and back, so that the fingers don't go through what they are round
 
         public BodyMotion(Skeleton body)
         {
@@ -425,12 +427,12 @@ namespace ShipCoop
         public void Step(BodyFeel feel, BodyInput now, BodyPose clip)
         {
             var seconds = Math.Max(0, Math.Min(0.25f, now.Seconds));
-            if (!mKnown || Jumps(now))
+            var anew = !mKnown || Jumps(now); if (anew)
             {
                 mKnown = true; mTool = now.Tool ? 1 : 0; Hips.Reset(now.View); mLegs.Reset();
                 foreach (var h in mHolds) h.Much = h.Wide = h.Over = 0; mWall = mWallBefore = mComing = null; mTurns = false; mKept = new P3(); mBehind = new Behind(); mRests = new P3(); mRested = now.Eyes;
             }
-            mEyes = now.Eyes; Slid = Joints.Body.SkinTurned[Bones.Spine3].Back * P3.Up * -now.Slides;
+            mEyes = now.Eyes; Room(now, seconds);
 
             Hips.Step(feel, seconds, now.View, now.Used, now.Busy, now.Pull * (1 - Between(now.ClipHead)));   // a clip that has the head has it where the hips are, so they stay under the view
             Joints.Set(clip);
@@ -463,7 +465,7 @@ namespace ShipCoop
 
             mTool = Toward(mTool, now.Tool ? 1 : 0, seconds / Math.Max(0.01f, feel.GripEase));
             var tool = mTool * mTool * (3 - 2 * mTool) * mHolds[0].Free * (1 - mHolds[0].Eased);
-            if (tool > 0) Put(Bones.RightShoulder, Joints.At(Bones.RightShoulder) + view * ToolHand, view * ToolElbow, tool, 1, view * ToolTurn, ref mToolRound); else mToolRound = new Turning();
+            var held = view * Q4.About(P3.Ahead, now.ToolOut); if (tool > 0) Put(Bones.RightShoulder, Joints.At(Bones.RightShoulder) + held * ToolHand, held * ToolElbow, tool, 1, held * ToolTurn, ref mToolRound); else mToolRound = new Turning();
             // A hand that holds the other arm comes after it.
             var last = Onto(now.RightPress) ? 0 : Onto(now.LeftPress) ? 1 : -1;
             for (var i = 0; i <= mHolds.Length; i++)
@@ -473,13 +475,14 @@ namespace ShipCoop
                 var bend = h.Hand ? h.Points.Length > 0 ? Joints.Turned(Bones.Pelvis) * h.Points : Joints.Turned(Bones.Spine3) * new P3(h.Right ? 0.45f : -0.45f, -1, -0.3f) : Joints.Turned(Bones.Pelvis) * new P3(h.Right ? 0.2f : -0.2f, 0.2f, 1);
                 if (h.Led > 0) bend = P3.Mix(bend.Unit, h.Elbow.Unit, h.Led);
                 if (h.Closed > 0) bend = Swings(h, h.At - mMoved * (1 - h.Led), bend, seconds); else h.Side = Joints.Turned(Bones.Spine3).Back * bend;   // kept, as from here it goes on to the first place that the hand lies on
-                var ways = Ways(h, i == mHolds.Length, seconds); if (ways) Before(h);
+                var ways = Ways(h, i == mHolds.Length && !(last == 0 ? now.RightPress : now.LeftPress).Open, seconds); if (ways) Before(h);   // beyond a stump there is no arm to go round
                 Put(h.First, h.At - mMoved * (1 - h.Led), bend, h.Eased, h.Wrist != null ? 0 : h.Stands, h.Turn, ref h.Round);   // what is on the body itself has moved along
                 if (ways) Around(h); if (h.Hand) Bends(h);
                 if (h.Hand && h.Closed > 0) for (var k = 0; k < Bones.Fingers; k++) { var joint = h.First + 3 + k; Joints.Pose.Turn[joint] = Q4.Mix(Joints.Pose.Turn[joint], Q4.Mix(Q4.None, h.Fingers[k], h.Shut), h.Eased * h.Closed); }
             }
             Stops(now, seconds, tool);
             for (var i = 0; i < mArms.Length; i++) { var first = i < 3 ? Bones.RightShoulder : Bones.LeftShoulder; P3 elbow = Joints.At(first + 1), wrist = Joints.At(first + 2); mArms[i] = i % 3 == 0 ? elbow : i % 3 == 1 ? wrist : wrist + (wrist - elbow).Unit * 0.1f; }
+            mNeeds = now.Exact ? 0 : Lowest * Math.Max(0, Math.Min(1, (LeansBack() - Leans) / (LeansFar - Leans))); if (anew) { mRoom = mNeeds; mRoomSpeed = 0; Room(now, 0); }   // who comes into view like that has it there already
         }
 
         // After a blow, a free arm or a leg that would go on through what struck the body stays on this side of it: it swings back about its shoulder or its hip, and no elbow snaps. One that was in there already comes out little by little.
@@ -523,10 +526,22 @@ namespace ShipCoop
             var kept = Place - free; if (kept.Length < mKept.Length) kept = mKept + (kept - mKept).AtMost(Returns * seconds); mKept = kept = kept.AtMost(Math.Max(Farthest, struck)); Place = free + kept;
         }
 
-        // The pack's outline in the resting suit, in metres. It is stiff and goes with the chest, and only a hard blow makes it slide.
+        // The pack's outline in the resting suit, in metres. It is stiff and goes with the chest, and slides down where the helmet would be in it.
         internal static readonly P3[] Pack = { new P3(0.19f, 0.97f, -0.32f), new P3(-0.19f, 0.97f, -0.32f), new P3(0.2f, 1.05f, -0.4f), new P3(-0.2f, 1.05f, -0.4f), new P3(0.18f, 1.13f, -0.41f), new P3(-0.18f, 1.13f, -0.41f), new P3(0.18f, 1.5f, -0.41f), new P3(-0.18f, 1.5f, -0.41f), new P3(0.21f, 1.62f, -0.385f), new P3(-0.21f, 1.62f, -0.385f), new P3(0.18f, 1.665f, -0.335f), new P3(-0.18f, 1.665f, -0.335f) };
         public P3 Slid { get; private set; }   // how far it is from there right now, in the chest's axes
         internal P3 Corner(P3 of) => Joints.On(Bones.Spine3, of + Slid);
+        // Somebody who flies ahead leans that way with the chest and still looks there, so the back of the helmet comes down onto the pack. It gives way by how far the head leans back, whatever the reason: a thrust, a look up, a fire. The farthest of this, a blow and a roll counts.
+        // Leans, LeansFar: degrees from which on it does, and at which it is all the way down, by so many metres (Lowest), as the bench has it (packs). The floating idle leans by up to 21, a thrust ahead by 35. Eases: 1/s. It comes and goes like the clips do, or it would twitch at each tap of a key. The pose is only known at a frame's end, so it is one frame behind.
+        const float Leans = 21.5f, LeansFar = 36, Lowest = 0.06f, Eases = 8; float mRoom, mRoomSpeed, mNeeds;
+        void Room(BodyInput now, float seconds)
+        {
+            mRoom -= mNeeds; Hips.Spring(ref mRoom, ref mRoomSpeed, Eases, seconds); mRoom += mNeeds; if (mNeeds == 0 && Math.Abs(mRoom) < 1e-5f) mRoom = mRoomSpeed = 0;
+            Slid = Joints.Body.SkinTurned[Bones.Spine3].Back * P3.Up * (-Math.Max(now.Slides, mRoom) * (1 - now.Stuck));
+        }
+        float LeansBack()
+        {
+            var stood = Joints.Body.SkinTurned; var up = (Joints.Turned(Bones.Spine3) * stood[Bones.Spine3].Back).Back * (Joints.Turned(Bones.Head) * stood[Bones.Head].Back * P3.Up); return (float)Math.Atan2(-up.Z, up.Y) * Q4.Degrees;
+        }
         const float Returns = 1.5f, Farthest = 0.35f, Thrown = 0.5f; P3 mKept;   // m/s; metres, and as many where he flew into it: folded over and leaning, he reaches further behind him; and how far it was kept away from the eyes in the last frame
 
         void Keeps(Wall wall, P3 eyes, bool own, float seconds)
@@ -613,14 +628,14 @@ namespace ShipCoop
         // What the hand goes to has moved since Follows looked. So the way there has another length, too.
         void Again(BodyFeel feel, Hold h, Goal goal)
         {
-            if (h.Fresh) { h.Leaned = h.Came - goal.At; if (h.Turned != null) h.Turns = (h.Turned.Value * goal.Turn.Back).Unit; h.Takes = Math.Max(h.Takes, Takes(feel, h.Leaned, h.Turns)); }
+            if (h.Fresh) { h.Leaned = h.Came - Nears(h, goal); if (h.Turned != null) h.Turns = (h.Turned.Value * goal.Turn.Back).Unit; h.Takes = Math.Max(h.Takes, Takes(feel, h.Leaned, h.Turns)); }
             h.Off = h.Leaned * h.Left; h.Aside = h.Turns.Part(h.Left); Stays(h, goal);
         }
 
         static float Takes(BodyFeel feel, P3 way, Q4 turns) { return 1.5f * Math.Max(way.Length / Math.Max(0.1f, feel.HandSpeed), turns.Angle / Math.Max(1, feel.HandTurn)); }   // in the middle it is half as fast again as on average
 
         // For a hole: the elbow goes round the line from the shoulder to the hand no faster than this. When it should point along that line, which way round it is could change at once.
-        const float Swing = 280;
+        const float Swing = 280, LiftsOff = 0.4f;   // and how far from a stump the hand keeps on its way there and back, in metres, four times over: halfway it is 10 cm
         P3 Swings(Hold h, P3 goal, P3 bend, float seconds)
         {
             var turned = Joints.Turned(Bones.Spine3); var line = (goal - Joints.At(h.First)).Unit; P3 to = bend.Across(line), was = (turned * h.Side).Across(line);
@@ -705,7 +720,7 @@ namespace ShipCoop
             if (now.Stump.Bone > 0 && now.Stump.Right == right) { var goal = Lay(now.Stump); goal.Ease = feel.StumpEase; return goal; }
             var press = right ? now.RightPress : now.LeftPress; if (press == null) return Seen(grip);
             // Goes.Chest on a thigh, too: the place was looked for without leaning, so the hand gets there.
-            var turned = Joints.Turned(press.Bone); return new Goal { On = !press.Lets, Number = -1000 - press.Number, At = Joints.At(press.Bone) + turned * press.At, Turned = !press.Loose, Turn = turned * press.Turn, Goes = Goes.Chest, Elbow = Joints.Turned(Bones.Spine3) * press.Elbow, Ease = feel.HoleHand, Fingers = press.Fingers, Wrist = press.Wrist };
+            var turned = Joints.Turned(press.Bone); return new Goal { On = !press.Lets, Number = -1000 - press.Number, At = Joints.At(press.Bone) + turned * (press.At + press.Up), Turned = !press.Loose, Turn = turned * press.Turn, Goes = Goes.Chest, Elbow = Joints.Turned(Bones.Spine3) * (press.Elbow + press.Out), Ease = feel.HoleHand * press.Takes, Fingers = press.Eased ?? press.Fingers, Wrist = press.Wrist, Lifts = press.Open ? turned * press.Turn * P3.Up * LiftsOff : new P3() };
         }
 
         // The palm lies flat on the stump, the fingers point away from the elbow's spot. From the pose as the clip has it, as no clip can know where a limb was cut.
@@ -735,7 +750,7 @@ namespace ShipCoop
                 if (h.Much <= 0) { h.Gone = 1; h.Way = h.Leaned = h.Bent = new P3(); h.Closed = 0; h.Shut = goal.Shuts ? 0 : 1; h.Began = goal.Wrist ?? Q4.None; h.Round = new Turning(); h.Stands = stands; h.Led = led; h.Slow = led > 0; }
                 else if (!h.On || h.Number != goal.Number)
                 {
-                    h.Fresh = true; h.Bent = h.Goes == Goes.World ? new P3() : Joints.Turned(Bones.Spine3).Back * h.Elbow; h.Slow = led > 0 || h.Goes != Goes.World; h.Gone = 0; h.Came = h.At; h.Way = h.At - goal.At; h.Began = h.Bends; h.Turned = goal.Turned && goal.Wrist == null && h.Stands > 0 ? h.Turn : (Q4?)null; h.Turns = h.Turned != null ? (h.Turn * goal.Turn.Back).Unit : Q4.None;
+                    h.Fresh = true; h.Bent = h.Goes == Goes.World ? new P3() : Joints.Turned(Bones.Spine3).Back * h.Elbow; h.Slow = led > 0 || h.Goes != Goes.World; h.Gone = 0; h.Came = h.At; h.Way = h.At - Nears(h, goal); h.Began = h.Bends; h.Turned = goal.Turned && goal.Wrist == null && h.Stands > 0 ? h.Turn : (Q4?)null; h.Turns = h.Turned != null ? (h.Turn * goal.Turn.Back).Unit : Q4.None;
                     h.Takes = Math.Max(h.Slow ? h.Ease * (goal.Wrist != null ? 1.35f : 1) : Math.Max(0.01f, feel.HandFollow), Takes(feel, h.Way, h.Turns));   // to a stump and back it goes with the clip, which brings the two together. From one hole to another the whole arm turns round, so that takes longer
                 }
                 h.Gone = Toward(h.Gone, 1, seconds / h.Takes); h.Off = h.Way * h.Left; h.Aside = h.Turns.Part(h.Left);
@@ -752,9 +767,12 @@ namespace ShipCoop
             h.Much = Toward(h.Much, goal.On ? 1 : 0, seconds / Math.Max(0.01f, h.Goes != Goes.World ? h.Ease : feel.GripEase));
         }
 
+        // Where the hand would be now if it came from nowhere else. The way from another place is counted from here, or it would jump by all that it lifts.
+        static P3 Nears(Hold h, Goal goal) { return goal.At + goal.Lifts * (1 - h.Eased); }
+
         void Stays(Hold h, Goal goal)
         {
-            h.At = goal.At + h.Off; if (goal.Turned && goal.Wrist != null) h.Lies = goal.Turn; else if (goal.Turned) h.Turn = h.Aside * goal.Turn; if (goal.Goes == Goes.World) return;
+            h.At = Nears(h, goal) + h.Off; if (goal.Turned && goal.Wrist != null) h.Lies = goal.Turn; else if (goal.Turned) h.Turn = h.Aside * goal.Turn; if (goal.Goes == Goes.World) return;
             h.Elbow = goal.Elbow; if (h.Bent.Length > 0.01f && h.Left > 0) h.Elbow = P3.Mix(goal.Elbow.Unit, (Joints.Turned(Bones.Spine3) * h.Bent).Unit, h.Left);
         }
 

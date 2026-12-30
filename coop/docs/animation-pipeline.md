@@ -56,7 +56,7 @@ The parts up to "Only the weightless suit" are the same, word for word, in the m
 
 ## Moments that must not move
 
-Some moments belong to the game: a blow lands 18 ticks after its warning, a hand closes at frame 42, a tool changes at frame 22.
+Some moments belong to the game: a blow lands 18 ticks after its warning, a hand closes at frame 42, a tool changes at frame 13.
 
 1. **List them first,** at step 1, with the frame, what must be true then, and who decided it.
 2. Each gets a key of its own, a held point for what touches, and a **priority frame.** On the pat-out the priority frame kept the hips' facing on that key exactly, and physics turned the frames around it.

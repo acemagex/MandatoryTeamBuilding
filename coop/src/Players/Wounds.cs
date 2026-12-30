@@ -65,7 +65,7 @@ namespace ShipCoop
             var mine = Me(player) ? Doing.MyBody() : null; var life = body.Life;
             var at = Enters(body, bone, start, along); body.Pierce(number, bone, at, along);
             if (!again) Tell(() => new FreshWound { Is = WoundKind.Hole, Player = player, Number = number, Own = Me(player), Body = body, Bone = bone, On = body.Bone(bone), At = BodyMeshes.V(at), Asked = BodyMeshes.V(body.Look.Is.Within(bone, at)), Out = -BodyMeshes.V(along.Unit), Speed = mine == null ? Vector3.zero : mine.velocity });
-            if (!again) body.Clips.Reacts(bone);
+            if (!again) body.Flinches(bone, at, along);
             if (Ends.Holes(Ends.Level)) Cuts.Hole(() => body.Life == life ? body : null, bone, start, along, HoleSize, number);
             mCoop.Dead.Note(mCoop.Dead.Scars(player), new Scar { Wound = number, Cut = new BodyCut { Is = CutKind.Hole, Bone = (byte)bone, At = at, Way = along.Unit } });
         }
@@ -78,7 +78,7 @@ namespace ShipCoop
             var game = Me(player) ? UnityEngine.Object.FindObjectOfType<GrabController>() : null; var mine = game == null ? null : Doing.MyBody(); var me = mine == null ? null : mine.GetComponentsInChildren<Collider>(true);
             var since = sawn && !again ? SawMarks.Hot() : ShapePart.Cold; if (game != null) Arms.Off(game, player, bone, normal, away, number, since);
             var body = mCoop.FigureOf(player); if (body == null) return; var life = body.Life; var scar = new Scar { Wound = number, Cut = new BodyCut { Is = CutKind.Limb, Bone = (byte)bone, Way = normal, Away = away } };
-            body.Lose(bone, at, normal, number);   // now: the limb does nothing any more. The rest can take half a second
+            body.Lose(bone, at, normal, number, again);   // now: the limb does nothing any more. The rest can take half a second
             if (again) { Cuts.Off(() => body.Life == life ? body : null, bone, normal, away, number, look => { }); mCoop.Dead.Note(mCoop.Dead.Scars(player), scar); return; }
             Tell(() => new FreshWound { Is = WoundKind.Limb, Player = player, Number = number, Own = Me(player), Body = body, Bone = bone, On = body.Bone(bone), At = BodyMeshes.V(at), Out = BodyMeshes.V(normal.Unit), Speed = speed });
             Cuts.Off(() => body.Life == life ? body : null, bone, normal, away, number, look => { if (look != null) mCoop.Dead.Loose(player, body, look, body.Bone(bone).rotation * BodyMeshes.V(normal), speed, me, number); }, since);
@@ -142,7 +142,7 @@ namespace ShipCoop
         {
             try
             {
-                var body = mCoop.FigureOf(player); if (body != null) body.Heal();
+                var body = mCoop.FigureOf(player); if (body != null) { body.Heal(); body.Hurts.End(); }
                 if (Me(player)) Arms.End();
                 mCoop.Dead.NewLife(player); mWithOld[player].Clear(); Close(player, int.MaxValue);
             }

@@ -13,6 +13,7 @@ namespace ShipCoop
             Test("the harder the blow, the further it bends and the longer it takes, and a slow touch does nothing", ThudHarder);
             Test("the whole body leans away from the blow, the harder the further, and the eyes and the head stay", ThudAway);
             Test("the pack slides down at a hard blow in front, so far as the fold needs it, and goes back with the body", ThudPack);
+            Test("the pack makes room wherever the head leans back, slowly, and not for the floating idle", PackRoom);
             Test("who is pushed into the hull behind him has pack, arms and legs out of it, also while he leans that way", ThudThrown);
             Test("a push bends it at once, and less than the hull does", ThudPush);
             Test("after it, everything is as the clip has it", ThudEnds);
@@ -120,6 +121,25 @@ namespace ShipCoop
             Check(most1 < 0.01f, "it moves by " + (most1 * 100).ToString("F1") + " cm in one frame");
             // Down along the back, and with the chest: straight away from the neck.
             var down = new Thumped().Hit(P3.Ahead, 20).For(0.4f); var way = down.Motion.Joints.Turned(Bones.Spine3) * down.Motion.Slid.Unit; var neck = (down.Motion.Joints.At(Bones.Neck1) - down.Motion.Joints.At(Bones.Spine3)).Unit; Check(P3.Dot(way, neck) < -0.8f, "it goes " + way + ", and the neck is towards " + neck);
+        }
+
+        static void PackRoom()
+        {
+            // Somebody whose chest leans ahead so far, and who looks straight on. How far the pack is down after that time, and the most in one frame.
+            BodyPose Leaning(float by) { var pose = Hanging(); foreach (var b in new[] { Bones.Spine1, Bones.Spine2, Bones.Spine3 }) pose.Turn[b] = (Q4.About(P3.Right, by / 3) * pose.Turn[b]).Unit; return pose; }
+            float Down(BodyMotion body, float by, float seconds, ref float fastest, float frame = 1 / 60f, float stuck = 0, bool exact = false, float slides = 0)
+            {
+                for (var i = (int)Math.Round(seconds / frame); i > 0; i--) { var was = body.Slid.Length; body.Step(new BodyFeel(), new BodyInput { Seconds = frame, Eyes = Thumped.Eyes, View = Q4.None, Stuck = stuck, Exact = exact, Slides = slides }, Leaning(by)); fastest = Math.Max(fastest, Math.Abs(body.Slid.Length - was) * frame * 60); }
+                return body.Slid.Length;
+            }
+            float leaps = 0, any = 0; var idle = new BodyMotion(Person()); Check(Down(idle, 0, 1, ref leaps) == 0 && Down(idle, 21.3f, 2, ref leaps) == 0, "it goes down for the floating idle");
+            var ahead = Down(idle, 35, 2, ref leaps); Check(ahead > 0.054f && ahead < 0.06f, "in a thrust ahead it is " + ahead + " m down"); var back = Down(idle, 20, 2, ref leaps); Check(back == 0, "it stays " + back + " m down"); Check(leaps > 0.001f && leaps < 0.0035f, "it moves by " + leaps + " m in a frame");
+            var taps = 0f; for (var i = 0; i < 6; i++) { Down(idle, 22, 0.1f, ref any); taps = Math.Max(taps, Down(idle, 20, 0.3f, ref any)); } Check(taps < 0.001f, "it twitches by " + taps + " m at each tap");
+            // So far it has to go down on the real suit until the helmet is free, but for the last one (the bench's scene packs).
+            foreach (var (by, least) in new[] { (29f, 0.028f), (31, 0.037f), (35, 0.05f), (36, 0.058f), (60, 0.0599f) }) { var down = Down(new BodyMotion(Person()), by, 2, ref any); Check(down > least && down < 0.0601f, "leaning back by " + by + " degrees it is " + down + " m down"); }
+            Near(Down(new BodyMotion(Person()), 36, 0.02f, ref any), 0.06, 1e-3, "who comes into view like that has it down at once");
+            float slow = Down(Rested(), 36, 0.2f, ref any, 1 / 30f), quick = Down(Rested(), 36, 0.2f, ref any, 1 / 150f); BodyMotion Rested() { var body = new BodyMotion(Person()); Down(body, 0, 0.1f, ref any); return body; } Near(slow, quick, 0.008, "at 30 and at 150 frames a second");
+            Check(Down(new BodyMotion(Person()), 36, 1, ref any, stuck: 1) == 0, "one with a hole in it goes down"); Check(Down(new BodyMotion(Person()), 36, 1, ref any, exact: true) == 0, "nobody sees the own helmet"); Near(Down(new BodyMotion(Person()), 36, 1, ref any, slides: 0.035f), 0.06, 1e-3, "with a roll on top, the farther one counts"); Near(Down(new BodyMotion(Person()), 0, 1, ref any, slides: 0.035f), 0.035, 1e-4, "and a roll alone");
         }
 
         static void ThudThrown()

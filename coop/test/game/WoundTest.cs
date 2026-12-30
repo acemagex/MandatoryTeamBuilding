@@ -119,7 +119,7 @@ namespace ShipCoop
             yield return off(all[2], Bones.RightHip, 0.7f); said.Add("thigh off: " + Times); worst = Mathf.Max(worst, sSlowest);
             yield return hole(all[3], Bones.Head); yield return off(all[3], Bones.RightShoulder, 0.6f); said.Add("hole in the head and upper arm off: " + Times); worst = Mathf.Max(worst, sSlowest);
             var loose = sCoop.Dead.All.Count(d => d.Limb); sSay("STANDING: " + string.Join("; ", said) + ". Loose limbs " + loose + Hoped(worst) + Passed(loose == 3 && all.All(a => a.Body.Look != sCoop.Kit.Look))); Insides("of three limbs", all.Select(a => a.Body.Look).Concat(sCoop.Dead.Pieces.Select(p => p.Figure.Look)));
-            // The hand goes to the stump, with the clip for it.
+            // The hand goes to the stump.
             for (var t = 0f; t < 2.5f; t += Time.deltaTime) { foreach (var a in all) { var p = a.Root.transform; var one = new Pose { X = p.position.x, Y = p.position.y, Z = p.position.z, Qx = p.rotation.x, Qy = p.rotation.y, Qz = p.rotation.z, Qw = p.rotation.w, Time = 200 + t }; a.Move(one, one.Time, null, 0); a.Act(sCoop.Gear, Tool.None, Push.None); } yield return null; }
 
             var ends = new List<string>(); var right = true;

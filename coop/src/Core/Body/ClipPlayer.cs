@@ -184,15 +184,13 @@ namespace ShipCoop
             new Rule(BodyState.Choking, "choke"), new Rule(BodyState.Burning, OtherFire), new Rule(BodyState.Burning, "burn"),
             new Rule(BodyState.Pulled, "air_pull"), new Rule(BodyState.Bracing, "brace")   // somebody who holds on while air pulls shows the pull: the owner, 2026-12-24. The hands stay on the wall, as neither clip needs them
         };
-        // Braking isn't here: BodyMotion.Against says which push it looks like.
+        // Braking isn't here: BodyMotion.Against says which push it looks like. Nor is rolling: the code works that out (Rolls.cs).
         static readonly Rule[] sPushes =
         {
             new Rule(Push.Forward, "thrust"), new Rule(Push.Back, "thrust_back"), new Rule(Push.Up, "thrust_up"), new Rule(Push.Down, "thrust_down"),
-            new Rule(Push.Left, "thrust_left"), new Rule(Push.Right, "thrust_right"), new Rule(Push.RollLeft, "roll_left"), new Rule(Push.RollRight, "roll_right")
+            new Rule(Push.Left, "thrust_left"), new Rule(Push.Right, "thrust_right")
         };
         static readonly string[] sHits = { "hit_belly", "hit_leg_left", "hit_leg_right", "hit_arm_left", "hit_arm_right", null };   // by Bones.Limb. None for the head
-        // Those of them that the owner has said yes to: only these play when somebody is hit. A name goes in here with that yes, as in { "hit_belly" }.
-        public static readonly HashSet<string> Approved = new HashSet<string>();
         static readonly string[] sParts = { "_start", "_hold", "_stop" };
         const string OtherFire = "burn_b";   // the second of the two moves for a fire
         public const string Drift = "drift", SwitchTool = "switch_tool", ToolReady = "tool_ready", PatOut = "fire_pat_out", PushOff = "push_off";
@@ -247,13 +245,13 @@ namespace ShipCoop
             if (name == ToolReady || begins("stump_arm_")) return ClipKeeps.UpperBody;      // the other hand is led to the stump, so it isn't kept
             if (name == PatOut || begins("burn_") || begins("choke_")) return ClipKeeps.Hands | ClipKeeps.Head;   // the hands have to meet the legs, or the collar
             if (begins("hit_")) return ClipKeeps.Added;
-            return name == PushOff || begins("thrust_") || begins("roll_") || begins("air_pull_") || begins("brace_") || begins("stump_leg_") ? ClipKeeps.Legs : ClipKeeps.Nothing;
+            return name == PushOff || begins("thrust_") || begins("air_pull_") || begins("brace_") || begins("stump_leg_") ? ClipKeeps.Legs : ClipKeeps.Nothing;
         }
 
         // Clips that nothing plays by itself: a name that no rule here knows, or a beginning or end without the loop between them.
         public static List<string> Unused(ClipStore store)
         {
-            var known = new HashSet<string> { Drift, SwitchTool, ToolReady, PatOut, PushOff };
+            var known = new HashSet<string> { Drift, SwitchTool, ToolReady, PatOut, PushOff, Flinch.Poses };
             foreach (var h in sHits) if (h != null) known.Add(h);
             foreach (var rules in new[] { sLasting, sPushes }) foreach (var r in rules) if (store[r.Hold] != null) foreach (var part in sParts) known.Add(r.Move + part);
             var left = new List<string>(); foreach (var name in store.Names) if (!known.Contains(name)) left.Add(name);
@@ -275,9 +273,6 @@ namespace ShipCoop
 
         // Something has hit that bone. False when no clip shows it.
         public bool Struck(int bone) { return bone >= 0 && bone < Bones.All && Act(mStore[sHits[Bones.Limb(bone)]]); }
-
-        // A player was hit there. False when the owner hasn't approved a clip for it yet: then nothing moves.
-        public bool Reacts(int bone) { return bone >= 0 && bone < Bones.All && Approved.Contains(sHits[Bones.Limb(bone)]) && Struck(bone); }
 
         public bool Acts => mBody.Acts;
         public string Playing => mBody.Now;             // on the whole body, for logs and tests
