@@ -209,7 +209,7 @@ namespace ShipCoop
                 Check(new Reacting { Tool = true }.Hit(blow).Hands[0] == null, "a tool in the right hand: " + Bones.Names[blow.Bone]); Check(new Reacting().Hit(blow, right: false).Hands[0] == null && new Reacting().Hit(blow, left: false).Hands[1] == null, "that arm is gone: " + Bones.Names[blow.Bone]); Check(new Reacting().Hit(blow, false, false).Hands.All(p => p == null), "both are");
             }
             // A hand that gets something else to do lets go, and a stump goes first.
-            var tool = new Reacting().Hit(InTrunk(1.12f, 60)); tool.For(2); tool.Tool = true; tool.For(1.5f); Close(tool.Motion.Joints.At(Bones.RightHand) - tool.Motion.Joints.At(Bones.RightShoulder), tool.Motion.ToolHand, 0.01, "the tool goes on pointing where he looks");
+            var tool = new Reacting().Hit(InTrunk(1.12f, 60)); tool.For(2); tool.Tool = true; tool.For(1.5f); Close(tool.Motion.Joints.At(Bones.RightHand) - tool.Motion.Joints.At(Bones.RightShoulder), BodyMotion.ToolHand, 0.01, "the tool goes on pointing where he looks");
         }
 
         static void HolePalm()

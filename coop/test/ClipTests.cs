@@ -48,6 +48,14 @@ namespace ShipCoop
             foreach (var name in new[] { "burn_hold", "burn_b_hold" }) Check(own[name].Events.Any(e => e.Name == BodyClips.Hit), name + " says when a hand hits the suit");
             Check(own[BodyClips.PushOff].Events.Count(e => e.Name == BodyClips.LetGo) == 1, "pushing off says when the hands leave the wall");
             Check(string.Join(" ", own[BodyClips.SwitchTool].Events.Select(e => e.Name)) == "swap up", "changing the tool says when that is, and when the hand comes up");
+            // The code takes the right arm over where the move for changing the tool ends. It once held the tool 6 cm lower and 7 cm further back, and there it slid to after every change.
+            // With the suit's own arm, elbow and wrist from the joint before them in the resting pose: the arm of these tests' stand-in has the same length but another shape, and is 5 cm off.
+            P3 upper = new P3(0.3153f, -0.0161f, -0.0753f), fore = new P3(0.2070f, 0.0225f, 0.0780f);
+            foreach (var (name, when) in new[] { (BodyClips.SwitchTool, 0f), (BodyClips.SwitchTool, own[BodyClips.SwitchTool].Seconds), (BodyClips.ToolReady, 0f) })
+            {
+                var pose = new BodyPose(); own[name].At(when, pose); var j = new Joints(Person()); j.Set(pose); var elbow = j.Turned(Bones.RightShoulder) * upper;
+                Close(elbow + j.Turned(Bones.RightElbow) * fore, BodyMotion.ToolHand, 0.01, name + " has the hand with a tool where the code holds it, after " + when + " s"); Close(elbow, BodyMotion.ToolElbow, 0.02, "and the elbow");
+            }
             foreach (var name in own.Names)
             {
                 var clip = own[name]; Check(clip.Seconds > 0.1f && clip.Seconds < 20, name + " takes " + clip.Seconds + " s"); var pose = new BodyPose(); clip.At(clip.Seconds / 2, pose);
