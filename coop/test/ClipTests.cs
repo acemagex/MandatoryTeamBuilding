@@ -25,6 +25,7 @@ namespace ShipCoop
             Test("the tool changes in the middle of the move for it", ClipSwaps);
             Test("a hand that is still down only takes the newest tool", ClipSwapsAgain);
             Test("whoever uses the tool has it in front of them", ClipSwapEnds);
+            Test("a hand that has put its tool away doesn't come up empty", ClipPutsAway);
             Test("a move once, over what the thrusters do", ClipActs);
             Test("what lasts is held until it ends, and goes before a push", ClipLasts);
             Test("a stump is held by the upper body, and a lost tool arm switches nothing", ClipStumps);
@@ -212,6 +213,14 @@ namespace ShipCoop
             Play(clips, 0.5f, Push.None, Tool.Cutter, null, true); Near(clips.Hands, 0, 1e-4, "and code has the hand on it"); Near(clips.LeftFree, 0, 1e-4, "nothing to leave out"); Play(clips, 1, Push.None, Tool.Cutter); Check(clips.Over == "tool_ready", "it doesn't come back afterwards");
             Play(clips, 1 / 60f, Push.None, Tool.None, null, true); Check(clips.Shown == Tool.None && clips.Over == null, "a hand that takes hold of something puts nothing away first: " + clips.Over); Play(clips, 1, Push.None, Tool.None); Check(clips.Over == null, "nor later");
             clips.Is = BodyState.Choking; clips = Chosen(MakeMove("drift", 4, true), MakeMove("choke_hold", 4, true, ClipKeeps.Hands | ClipKeeps.Head)); clips.Is = BodyState.Choking; Play(clips, 1, Push.None); Near(clips.Hands, 1, 1e-4, "both hands at the neck"); Near(clips.LeftFree, 0, 1e-4, "also the left one");
+        }
+
+        static void ClipPutsAway()
+        {
+            var clips = Chosen(MakeMove("drift", 4, true), MakeMove("tool_ready", 4, true, ClipKeeps.UpperBody), MakeMove("switch_tool", 2.5f, false, ClipKeeps.UpperBody | ClipKeeps.Hands, new ClipEvent { Seconds = 0.43f, Name = "swap" }, new ClipEvent { Seconds = 0.8f, Name = "up" })); Play(clips, 0.5f, Push.None, Tool.Grapple); Play(clips, 0.3f, Push.None, Tool.None); Check(clips.Shown == Tool.Grapple && clips.Over == "switch_tool", "the hand takes it away");
+            Play(clips, 0.2f, Push.None, Tool.None); Check(clips.Shown == Tool.None && clips.Over == null, "and there it ends: " + clips.Over); Play(clips, 0.5f, Push.None, Tool.None); Near(clips.Hands, 0, 1e-4, "the hands are free");
+            Play(clips, 1, Push.None, Tool.Cutter); Check(clips.Shown == Tool.Cutter && clips.Over == "switch_tool", "on the way up with another"); Play(clips, 0.3f, Push.None, Tool.None); Check(clips.Shown == Tool.Cutter, "that one goes down, too"); Play(clips, 0.2f, Push.None, Tool.None); Check(clips.Shown == Tool.None && clips.Over == null, "and is gone");
+            Play(clips, 3, Push.None, Tool.Grapple); Play(clips, 0.2f, Push.None, Tool.None); Play(clips, 0.3f, Push.None, Tool.Cutter); Check(clips.Shown == Tool.Cutter && clips.Over == "switch_tool", "whoever wants another one before that gets it");
         }
 
         static void ClipActs()

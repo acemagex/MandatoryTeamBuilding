@@ -332,7 +332,7 @@ namespace ShipCoop
             a.Hide(); yield return null; var clips = a.Body.Clips; var view = Quaternion.Euler(0, 180, 0); var seen = new List<string>();
             Func<string, string> now = what => what + ": " + (clips.Playing ?? "nothing") + (clips.Over == null ? "" : " + " + clips.Over) + (clips.Added == null ? "" : " + " + clips.Added);
             Look(sStage + new Vector3(-2, -0.4f, -2.8f), sStage + new Vector3(0, -0.7f, 0));
-            yield return For(1, gone => Step(a, sStage, view)); seen.Add(now("still")); var drifts = clips.Playing == "drift"; yield return Shot("clip-drift");
+            yield return For(1.5f, gone => Step(a, sStage, view)); seen.Add(now("still")); var drifts = clips.Playing == "drift" && clips.Over == null; yield return Shot("clip-drift");
             yield return For(1, gone => Step(a, sStage + view * Vector3.forward * gone, view, Tool.None, Push.Forward)); seen.Add(now("thrusting")); var thrusts = clips.Playing != null && clips.Playing.StartsWith("thrust_") && !clips.Playing.StartsWith("thrust_back"); yield return Shot("clip-thrust");
             yield return For(1.5f, gone => Step(a, sStage, view));
 
