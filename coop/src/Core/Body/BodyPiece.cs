@@ -17,13 +17,17 @@ namespace ShipCoop
         readonly float[] mFrom = new float[Bones.All], mTo = new float[Bones.All];
         // For a bone that is parted from the one it hangs on: where, as that one sees it, and as it sees it itself.
         readonly P3[] mBelow = new P3[Bones.All], mAbove = new P3[Bones.All];
+        // For a bone of an arm or a leg that went with the other half of a cut in two: the shorter end of it, which is here all the same.
+        readonly End[] mEnds = new End[Bones.All];
+        // On: the bone that its skin goes along with now. From, To: how much of the lost one it is. At, Turned: where that one stood at the moment of the cut, as On sees it.
+        sealed class End { public int On; public float From, To; public P3 At; public Q4 Turned; }
 
         // A whole body.
         public BodyPiece(Skeleton body) { mBody = body; for (var i = 0; i < Bones.All; i++) { mHas[i] = true; mTo[i] = 1; } }
 
         BodyPiece(BodyPiece from)
         {
-            mBody = from.mBody; Array.Copy(from.mHas, mHas, Bones.All); Array.Copy(from.mFrom, mFrom, Bones.All); Array.Copy(from.mTo, mTo, Bones.All); Array.Copy(from.mBelow, mBelow, Bones.All); Array.Copy(from.mAbove, mAbove, Bones.All);
+            mBody = from.mBody; Array.Copy(from.mHas, mHas, Bones.All); Array.Copy(from.mFrom, mFrom, Bones.All); Array.Copy(from.mTo, mTo, Bones.All); Array.Copy(from.mBelow, mBelow, Bones.All); Array.Copy(from.mAbove, mAbove, Bones.All); Array.Copy(from.mEnds, mEnds, Bones.All);
         }
 
         public bool Has(int bone) { return mHas[bone]; }
@@ -39,6 +43,15 @@ namespace ShipCoop
             if (bone < 0 || bone >= Bones.All || !mHas[bone]) return 0;
             if (mFrom[bone] > 0 || mTo[bone] < 1) { var share = Share(bone, at, out var length); if (share < mFrom[bone] - Thin / length || share > mTo[bone] + Thin / length) return 0; }
             return bone > 0 && mHas[Bones.Up[bone]] ? 2 : 1;
+        }
+
+        // Whether a wound that was made before is on such a shorter end: this piece has its skin, but not its bone, and Holds says no. on: the bone that it goes along with here. from, turned: where the lost bone
+        // is, as that one sees it. Only for what is there already: whoever aims at that skin hits the bone that it goes along with.
+        public bool Keeps(int bone, P3 at, out int on, out P3 from, out Q4 turned)
+        {
+            on = -1; from = new P3(); turned = Q4.None; var end = bone < 0 || bone >= Bones.All ? null : mEnds[bone]; if (end == null) return false;
+            var share = Share(bone, at, out var length); if (share < end.From - Thin / length || share > end.To + Thin / length) return false;
+            on = end.On; from = end.At; turned = end.Turned; return true;
         }
 
         // Which of these has that place, or -1. Of two that have it, the one that the limb hangs on, and else the first.
@@ -83,7 +96,7 @@ namespace ShipCoop
             if ((!mHas[bone + 1] && share > mTo[bone] - Thin / length) || (!mHas[Bones.Up[bone]] && share < mFrom[bone] + Thin / length)) return null;
             BodyPiece off = new BodyPiece(this), rest = new BodyPiece(this); var goes = Wound.Goes(bone);
             for (var i = 0; i < Bones.All; i++) { off.mHas[i] &= goes[i] >= 0; rest.mHas[i] &= goes[i] <= 0; if (goes[i] > 0 && Bones.Up[i] == bone) rest.mBelow[i] = at; }
-            off.mFrom[bone] = rest.mTo[bone] = share; off.mAbove[bone] = at;
+            off.mFrom[bone] = rest.mTo[bone] = share; off.mAbove[bone] = at; off.Trim(); rest.Trim();
             return new[] { off, rest };
         }
 
@@ -109,8 +122,27 @@ namespace ShipCoop
                 if (part == 1 && Long(up)) above.mTo[up] = Math.Max(mFrom[up], above.Share(up, above.mBelow[i], out _));
                 if (part == 0 && Long(i)) below.mFrom[i] = Math.Min(mTo[i], below.Share(i, below.mAbove[i], out _));
             }
+            for (var i = 1; i < Bones.All; i++) if (Long(i)) Shorter(i, one, other, at, turned, normal, away);
             return new[] { one, other };
         }
+
+        // What the plane leaves of a limb's skin on a half that doesn't have its bone. Of the bone itself, or of the end that an earlier cut has left here. Who takes over the skin is decided as in the suit (Wound.Kin).
+        void Shorter(int bone, BodyPiece one, BodyPiece other, P3[] at, Q4[] turned, P3 normal, float away)
+        {
+            var was = mEnds[bone]; if (!mHas[bone] && was == null) return; one.mEnds[bone] = other.mEnds[bone] = null;
+            P3 joint = was == null ? at[bone] : at[was.On] + turned[was.On] * was.At; var stands = was == null ? turned[bone] : turned[was.On] * was.Turned; var way = stands * Way(bone, out var length);
+            float from = was == null ? mFrom[bone] : was.From, to = was == null ? mTo[bone] : was.To, a = P3.Dot(joint + way * (from * length), normal) - away, b = P3.Dot(joint + way * (to * length), normal) - away;
+            var cut = a > 0 == b > 0 ? to : from + (to - from) * a / (a - b);
+            foreach (var half in new[] { one, other })
+            {
+                bool begins = a > 0 == (half == one), ends = b > 0 == (half == one); if (half.mHas[bone] || !(begins || ends)) continue;
+                float low = begins ? from : cut, high = ends ? to : cut; var on = was != null && half.mHas[was.On] ? was.On : new Wound.Kin(half.mHas, at).Heir(was == null ? bone : was.On, joint + way * ((low + high) / 2 * length));
+                if (on >= 0) half.mEnds[bone] = new End { On = on, From = low, To = high, At = turned[on].Back * (joint - at[on]), Turned = turned[on].Back * stands };   // none: that skin is left out
+            }
+        }
+
+        // After any other cut: such an end stays with the bone that it goes along with, and with that part of it.
+        void Trim() { for (var i = 0; i < Bones.All; i++) if (mEnds[i] != null && Holds(mEnds[i].On, mEnds[i].At) == 0) mEnds[i] = null; }
 
         public List<BodyPiece> Torn(IEnumerable<int> joints)
         {
@@ -120,7 +152,7 @@ namespace ShipCoop
                 var k = Array.IndexOf(Wound.Tears, joint) < 0 ? -1 : pieces.FindIndex(p => p.mHas[joint] && p.mHas[Bones.Up[joint]]); if (k < 0) continue;
                 BodyPiece off = new BodyPiece(pieces[k]), rest = new BodyPiece(pieces[k]); var hangs = new bool[Bones.All];
                 for (var i = 0; i < Bones.All; i++) { hangs[i] = i == joint || (i > 0 && hangs[Bones.Up[i]]); off.mHas[i] &= hangs[i]; rest.mHas[i] &= !hangs[i]; }
-                rest.mBelow[joint] = mBody.From[joint]; off.mAbove[joint] = new P3();
+                rest.mBelow[joint] = mBody.From[joint]; off.mAbove[joint] = new P3(); off.Trim(); rest.Trim();
                 pieces[k] = rest; pieces.Add(off);
             }
             return pieces.Count > 1 ? pieces : null;

@@ -407,16 +407,17 @@ namespace ShipCoop
             foreach (var piece in dead.Pieces) { var holds = piece.Figure.Look.Is.Holds(bone, at); if (holds > most) { most = holds; best = piece; } }
         }
 
-        // For a wound (Wounds.Where): that bone, in whichever piece has it. All are asked: an arm that came off before its player died has the cut as well, but the stump is what the wound is on. body: the figure that it was made in, of a dead one or a living one.
-        public Transform Where(PlayerBody body, int player, bool lives, int bone, P3 at)
+        // For a wound (Wounds.Where): that bone, in whichever piece has it, and only when none has, the piece with the shorter end of a limb that was cut in two. All are asked: an arm that came off before its player died has the cut as well, but the stump is what the wound is on. body: the figure that it was made in, of a dead one or a living one.
+        public WoundPlace? Where(PlayerBody body, int player, bool lives, int bone, P3 at)
         {
-            LimpBody best = null; var most = 0;
+            LimpBody best = null; var most = 0; WoundPlace? end = null;
             foreach (var dead in mAll)
             {
                 var its = lives && dead.Limb && !dead.Old && dead.Player == player; if (!its) foreach (var piece in dead.Pieces) its |= piece.Figure == body; if (!its) continue;
                 Best(dead, bone, at, ref best, ref most);
+                if (best == null && end == null) foreach (var piece in dead.Pieces) if (piece.Figure.Look.Is.Keeps(bone, at, out var on, out var from, out var turned)) { end = new WoundPlace(piece.Figure, on, from, turned); break; }
             }
-            return best == null ? null : best.Figure.Bone(bone);
+            return best == null ? end : new WoundPlace(best.Figure, bone);
         }
 
         // bone, start, along: as Wound.Seen gives them. With gore off there is none. pushes: the beam pushes it too, on this PC.

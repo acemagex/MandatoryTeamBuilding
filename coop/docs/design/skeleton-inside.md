@@ -34,6 +34,18 @@ A proposal of 2026-12-25, for the version after 0.53.0. The owner: "I'd like the
 | Graphics memory | 2 MB | 8 MB, once for all bodies |
 | Organs | none | about a dozen of the 717 shapes. In a frame they add only the points along their edges. Not timed apart from the rest |
 
+**The time goes by how long the cut is, and since 30 December 2026 no longer by nearly the square of that.** In run 133 the inside came 875 to 1152 ms after a cut along both thighs, where a cut straight across the hips takes 200 to 280. Two faults were in `Section.cs`. The table of sides that are divided already had keys that nearly all fell into the same few places. And a cut lengthwise has up to 18 ends that don't hang together, but only the last 8 were kept for the other half, so that one was worked out anew.
+
+| Both halves, on the real suit, in the game's own Mono without the game | Before | Now |
+|---|---|---|
+| The waist | 145 ms | 109 ms |
+| Level by the hips, knees drawn up | 336 ms | 197 ms |
+| Along both thighs | 640 ms | 310 ms |
+| Slanted by 70° through the pelvis | 902 ms | 435 ms |
+| Lengthwise | 1977 ms | 430 ms |
+
+In the game it takes about one and a half times as long, beside everything else.
+
 **So that a cut through the trunk doesn't show late,** the pieces show at once with a plain end, as today, and its inside follows when it is ready: see [How it gets into the mod](#how-it-gets-into-the-mod). A thread for each end (trunk, left arm, right arm) would be the other way. The game's own numbers decide whether that is needed too.
 
 So the owner's worry about organs holds for organs as objects that move and fall out. It doesn't for painted ones.

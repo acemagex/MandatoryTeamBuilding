@@ -1,9 +1,9 @@
 // White air shoots out of a hole in a suit, for the one who has it as well as for everybody who sees them, at every gore level, and pushes them the other way. Core\Gust.cs says how strong.
 // One line for each open wound in each frame, and it ends by itself:
 //
-//   Gusts.Keep(wound, suit, place, way, moving, air, alive, own, from, on);
+//   Gusts.Keep(wound, suit, place, way, moving, air, alive, own, from, there);
 //
-// wound: its number on this PC. suit: the same for all wounds of one suit. way: out of the body. moving: how fast that place on the body goes. from, on: the wound as Wounds.Told gave it, and the bone that has it now.
+// wound: its number on this PC. suit: the same for all wounds of one suit. way: out of the body. moving: how fast that place on the body goes. from, there: the wound as Wounds.Told gave it, and where Wounds.Where says that it is now.
 //
 // The push: this PC pushes its own player, who only drifts and is never turned, and the dead whom it moves for the others. A body is pushed at the wound, so that one tumbles.
 using System;
@@ -40,7 +40,7 @@ namespace ShipCoop
 
         public static void Patch(PatchSet patches) { sCanDrift = patches.Has(typeof(Its)); }
 
-        public static void Keep(uint wound, int suit, Vector3 place, Vector3 way, Vector3 moving, bool air, bool alive, bool own, FreshWound from, Transform on)
+        public static void Keep(uint wound, int suit, Vector3 place, Vector3 way, Vector3 moving, bool air, bool alive, bool own, FreshWound from, WoundPlace there)
         {
             if (sFuse.Blown) return;
             try
@@ -53,8 +53,8 @@ namespace ShipCoop
                 else if (!air && one.Of.Frame != Time.frameCount) { one.Of.Frame = Time.frameCount; one.Of.Air.Step(Time.deltaTime, Dials.Wounds.AirLasts); }
                 one.In.Step(one.Of.Air, air); one.Out.Step(one.Of.Air, air || one.Behind == null, Gust.Behind); if (one.In.Now <= 0) return;
                 if (Time.deltaTime > 0) OurSounds.KeepHiss(wound, place, own && alive, one.In.Now);
-                Blow(one.In, place, way, moving, own && alive); if (one.Behind != null) Blow(one.Out, on.TransformPoint(one.Behind.Value), -way, moving, own && alive);
-                Pushes(from, on, place, Gust.Push(BodyMeshes.P(way), from.Is != WoundKind.Hole, one.Of.Air.Now), alive, own);
+                Blow(one.In, place, way, moving, own && alive); if (one.Behind != null) Blow(one.Out, there.Point(one.Behind.Value), -way, moving, own && alive);
+                Pushes(there, place, Gust.Push(BodyMeshes.P(way), from.Is != WoundKind.Hole, one.Of.Air.Now), alive, own);
             }
             catch (Exception e) { if (sFuse.Blow()) Coop.Log.LogWarning("Harm: no air comes out of the suits, until the next ship: " + e); }
         }
@@ -81,14 +81,14 @@ namespace ShipCoop
         static P3 sOwn; static float sStrongest; static int sTold;
         public static float Pushed;      // for tests: m/s that this player got from it so far
 
-        static void Pushes(FreshWound from, Transform on, Vector3 place, P3 push, bool alive, bool own)
+        static void Pushes(WoundPlace there, Vector3 place, P3 push, bool alive, bool own)
         {
             if (sTold != Time.frameCount) { sTold = Time.frameCount; sOwn = new P3(); sStrongest = 0; sShoves.Clear(); }   // of an earlier frame, which nobody took
             if (alive) { if (own) { sOwn += push; sStrongest = Mathf.Max(sStrongest, push.Length); } return; }
             foreach (var dead in Coop.Dead.All) foreach (var piece in dead.Pieces)
             {
-                if (piece.Figure.Bone(from.Bone) != on) continue;
-                var limb = piece.Plan.Limb[from.Bone]; if (limb >= 0 && piece.Limb(limb) != null && (Coop.Dead.Moves == null || Coop.Dead.Moves(piece))) sShoves.Add(new Shove { Piece = piece, Limb = limb, At = place, Push = push });
+                if (piece.Figure != there.Body) continue;
+                var limb = piece.Plan.Limb[there.Bone]; if (limb >= 0 && piece.Limb(limb) != null && (Coop.Dead.Moves == null || Coop.Dead.Moves(piece))) sShoves.Add(new Shove { Piece = piece, Limb = limb, At = place, Push = push });
                 return;
             }
         }

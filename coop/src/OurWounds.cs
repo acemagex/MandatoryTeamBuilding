@@ -54,28 +54,27 @@ namespace ShipCoop
             for (var i = mAll.Open.Count - 1; i >= 0; i--)
             {
                 var wound = (Seen)mAll.Open[i];
-                var on = mCoop.Wounds.Where(wound.From);
-                if (on == null) { if ((wound.Lost += Time.deltaTime) > Unseen) mAll.Remove(wound); continue; }
+                if (!(mCoop.Wounds.Where(wound.From) is WoundPlace there)) { if ((wound.Lost += Time.deltaTime) > Unseen) mAll.Remove(wound); continue; }
                 wound.Lost = 0;
-                if (Shows(on)) Bleed(wound, on); else { wound.On = null; wound.Began |= Bleeding.Comes(wound, false); }   // it goes on when they are back, without the first gush: that was long ago
+                if (Shows(there.On)) Bleed(wound, there); else { wound.On = null; wound.Began |= Bleeding.Comes(wound, false); }   // it goes on when they are back, without the first gush: that was long ago
             }
         }
 
         // The body looks different in the same frame in which the hole or the piece is there. A hole that was made before takes nothing away, so it isn't the piece that a cut waits for.
         static bool Changed(Seen wound) { var now = wound.From.Body.Look; return wound.Is == Spill.Hole ? now != wound.Was : now == null || now.Is != wound.Was.Is; }
 
-        void Bleed(Seen wound, Transform on)
+        void Bleed(Seen wound, WoundPlace there)
         {
             // It is on something else than the player it was made in: their body, or the limb that came off them.
-            var alive = mCoop.FigureOf(wound.Player); wound.Dead |= alive == null || alive.Bone(wound.Bone) != on;
-            var place = on.TransformPoint(wound.From.At); var way = on.TransformDirection(wound.From.Out);
+            var alive = mCoop.FigureOf(wound.Player); wound.Dead |= alive == null || alive != there.Body; var on = there.On;
+            var place = there.Point(wound.From.At); var way = there.Way(wound.From.Out);
             // How fast that place on the body goes is only seen from the second frame on, and without it the blood would stay behind.
             if (wound.On == null) { wound.On = on; wound.Last = place; return; }
             if (wound.On != on) wound.On = on;   // on another piece from now on, which isn't a move: it goes on as fast as before
             else if (Time.deltaTime > 0) { var moving = (place - wound.Last) / Time.deltaTime; if (moving.sqrMagnitude < TooFast * TooFast) wound.Moving = moving; }
             wound.Last = place;
             if ((wound.AskAir -= Time.deltaTime) < 0) { wound.Air = AirAt.Is(place); wound.AskAir = AskAgain; }
-            Gusts.Keep(wound.Here, Bleeding.Suit(wound), place, way, wound.Moving, wound.Air, !wound.Dead, wound.From.Own, wound.From, on);   // the air that shoots out, its hiss and its push. In every frame, also while the game stands still: it forgets a wound that it doesn't hear of
+            Gusts.Keep(wound.Here, Bleeding.Suit(wound), place, way, wound.Moving, wound.Air, !wound.Dead, wound.From.Own, wound.From, there);   // the air that shoots out, its hiss and its push. In every frame, also while the game stands still: it forgets a wound that it doesn't hear of
             if (!wound.Began)
             {
                 if (!Bleeding.Comes(wound, on != wound.From.On || Changed(wound) || !mCoop.Wounds.Cuts.Busy)) return;   // not busy: some cuts make no piece, and with gore off there are no holes
