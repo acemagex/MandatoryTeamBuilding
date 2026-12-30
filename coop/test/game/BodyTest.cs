@@ -359,11 +359,11 @@ namespace ShipCoop
             var room = new ToolRoom(sCoop.Kit.Girth);
             foreach (var tool in new[] { Tool.Cutter, Tool.Charge, Tool.Grapple })
             {
-                Action<float> looks = gone => { Step(a, sStage, view, tool); room.Keep(a, view, gone); }; room.Starts();
+                Action<float> looks = gone => { Step(a, sStage, view, tool); room.Keep(a, view, tool, gone); }; room.Starts();
                 Look(sStage + new Vector3(-2, -0.4f, -2.8f), sStage + new Vector3(0, -0.7f, 0)); yield return For(0.45f, looks); yield return Shot("clip-switch-" + tool);
                 Look(sStage + new Vector3(-0.3f, -0.8f, -2.4f), sStage + new Vector3(-0.2f, -0.8f, 0)); yield return Shot("clip-switch-" + tool + "-front"); yield return For(0.8f, gone => looks(gone + 0.45f)); yield return Shot("clip-switch-" + tool + "-up"); yield return For(2.2f, gone => looks(gone + 1.25f));
             }
-            yield return room.Say(sSay);
+            yield return room.Say(sFolder, sSay);
             // The thumb lets go within one frame, and the tool passes the leg: only a row of pictures shows that. Then back to the grapple.
             yield return Film("switch-film", 0.3f, 0.6f, 2, () => Step(a, sStage, view, Tool.Cutter), ("right", new Vector3(-2.2f, -0.6f, 0)), ("behind", new Vector3(0, -0.6f, 2.2f))); yield return For(2.5f, gone => Step(a, sStage, view, Tool.Grapple));
             // In use, it has to be the right one at once.
