@@ -154,11 +154,11 @@ namespace ShipCoop
         // The moment in which somebody was crushed: bits of the suit, and of the visor if that was met, more of them the harder it was. Blood, which goes to all sides between the two things, only as the gore level has it.
         static void Bursts(OnDead one)
         {
-            var dead = one.Of; var seed = (uint)dead.Number * 7919 + 5; var glass = false; one.Air = new SuitAir(); one.Jets = new Gust[dead.Crushed.Length];
+            var dead = one.Of; var seed = (uint)dead.Number * 7919 + 5; var glass = false; one.Air = new SuitAir(); one.Jets = new Gust[Math.Min(2, dead.Crushed.Length)]; var much = 0.4f + 0.6f * dead.Hard;   // the first two places are the two sides: air, cloth and blood come out there, once each
             for (var i = 0; i < dead.Crushed.Length; i++)
             {
-                one.Jets[i] = new Gust(); if (!Stands(dead, dead.Crushed[i], out var place, out var way, out var moving)) continue; var air = AirAt.Is(place);
-                OurBlood.Make(Spill.Shreds, place, way, dead.Hard, air, seed + 10 + (uint)i, moving, dead.Player); if (i == 0) OurBlood.Make(Spill.Crushed, place, way, 1, air, seed + 2, moving);
+                if (i < one.Jets.Length) one.Jets[i] = new Gust(); if (!Stands(dead, dead.Crushed[i], out var place, out var way, out var moving)) continue; var air = AirAt.Is(place);
+                if (i < one.Jets.Length) OurBlood.Make(Spill.Shreds, place, way, much, air, seed + (uint)i, moving, dead.Player); if (i == 0) OurBlood.Make(Spill.Crushed, place, way, much, air, seed + 2, moving);
                 if (glass || dead.Watched || !Crush.Glass(Coop.Kit.Body, dead.Crushed[i])) continue; glass = true;
                 var on = Coop.Dead.With(dead, dead.Crushed[i].Bone, dead.Crushed[i].At).Figure.Bone(Bones.Head); OurBlood.Make(Spill.Glass, on.TransformPoint(Visor), on.forward, dead.Hard, air, seed + 3, moving, dead.Player);
             }
@@ -171,7 +171,7 @@ namespace ShipCoop
             for (var i = 0; i < one.Jets.Length; i++)
             {
                 if (!Stands(one.Of, one.Of.Crushed[i], out var place, out var way, out var moving)) continue;
-                var jet = one.Jets[i]; jet.Step(one.Air, AirAt.Is(place), Gust.Behind); if (jet.Now <= 0) continue; Gusts.Escapes(jet, place, way, moving); OurSounds.KeepHiss(0xC0000000 + (uint)(one.Of.Number * Crush.Most + i), place, false, jet.Now);
+                var jet = one.Jets[i]; jet.Step(one.Air, AirAt.Is(place), Gust.Behind); if (jet.Now <= 0) continue; Gusts.Escapes(jet, place, way, moving); OurSounds.KeepHiss(0xC0000000 + (uint)one.Of.Number * 2 + (uint)i, place, false, jet.Now);
             }
         }
 
