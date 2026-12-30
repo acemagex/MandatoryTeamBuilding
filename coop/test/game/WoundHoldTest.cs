@@ -12,8 +12,10 @@ namespace ShipCoop
     static class WoundHoldTest
     {
         const float Far = 2.4f, Lower = 0.45f;   // metres: to the stand-in, and how much higher than this player's its eyes are, so that all of it is in the picture
-        const float Near = 0.27f;                // metres from the middle of the palm to the wound: the worst of the films with a tool in the other hand
+        const float Near = 0.27f;                // metres from the middle of the palm to the wound: the worst of the films with a tool in the other hand. Only for the stump
+        const float InFront = 0.2f;              // and to the hole in the belly: 15 cm in the film. A hand on the hip is 30 cm away
         const float Pressed = 0.03f;             // metres that the palm may be in the suit or off it
+        const float Folded = 15;                 // degrees that the chest comes forward over the hips at least: 30 in the films. For a hole in the back it goes back by as many
 
         static Coop sCoop; static string sFolder; static Action<string> sSay; static Rigidbody sMe; static int sOther; static Vector3 sFrom, sLook; static Camera sCamera; static Light sLight;
         static Transform Eyes => LynxCameraController.MainCameraTransform;
@@ -76,6 +78,8 @@ namespace ShipCoop
             off = deep = 0; var press = Them?.Hurts.Flinch.Hand(false); if (press == null || press.Lets) return false; var j = Them.Motion.Joints; var hand = j.Turned(Bones.LeftHand);
             var palm = j.At(Bones.LeftHand) + hand * new P3(-0.085f, -0.036f, 0); off = (palm - j.At(bone) - j.Turned(bone) * at).Length; deep = sCoop.Kit.Girth.Depth(j, Girth.Of(press.Bone), palm); return true;
         }
+        // How far the chest is folded forward over the hips, in degrees. Below 0 they arch. How far the chest itself has turned says little: the hips swing forward under it.
+        static float Folds() { var j = Them.Motion.Joints; var up = j.Turned(Bones.Pelvis).Back * (j.Turned(Bones.Spine3) * P3.Up); return Mathf.Atan2(up.Z, up.Y) * Mathf.Rad2Deg; }
         static string Cm(float metres) => (metres * 100).ToString("F1") + " cm";
 
         // Until the hand lies still: it has come when it is as near to its place as it gets.
@@ -83,13 +87,15 @@ namespace ShipCoop
 
         static IEnumerator Hole()
         {
-            const int Bone = Bones.Spine1; Stands(); var kit = sCoop.Kit.Body; Vector3 on = Them.Bone(Bone).position, from = on + Ahead(Them, Bone) * 0.5f; Wound.Seen(Them.Motion, Bone, BodyMeshes.P(from), BodyMeshes.P((on - from).normalized), out var start, out var along);
-            var at = Them.Enters(Bone, start, along); var straight = Them.Motion.Joints.Turned(Bones.Spine3); if (!Claims("a hole in the belly", HitDoes.Hole, HitTool.Stinger, Bone, start, along, 60001)) yield break; var began = Time.time;
+            const int Bone = Bones.Spine1; Stands(); var along = -(sCoop.Kit.Body.SkinTurned[Bone].Back * P3.Ahead);
+            // From the spot on the suit, as a real shot does it. From the joint, which is inside, the pack on their back is nearer than the belly, and they got the hole there (SuitAim.Enters).
+            if (!sCoop.Kit.Girth.Surface(Bone, along * -0.2f, out var spot, out _)) { Check("a hole in the belly", false, "the map of the suit has no belly"); yield break; } var start = HitRules.Before(spot, along);
+            var at = Them.Enters(Bone, start, along); var inside = -P3.Dot(at, along); var straight = Folds(); if (!Claims("a hole in the belly", HitDoes.Hole, HitTool.Stinger, Bone, start, along, 60001)) yield break; var began = Time.time;
             yield return For(2, () => Them.Hurts.Flinch.On); var reacts = Them.Hurts.Flinch.On ? Time.time - began : -1; yield return For(0.3f); Shot("hole-1"); yield return For(3, There); var came = There() ? Time.time - began : -1; yield return For(0.4f); Shot("hole-2");
-            float worst = 0, off = 0, deep = 0, bent = 0; var frames = 0; yield return For(1.2f, () => { if (Palm(Bone, at, out var o, out var d)) { frames++; off = Mathf.Max(off, o); if (Mathf.Abs(d) > Mathf.Abs(worst)) worst = d; } bent = Mathf.Max(bent, Q4.Apart(straight, Them.Motion.Joints.Turned(Bones.Spine3))); return false; }); deep = worst; Shot("hole-3");
+            float worst = 0, off = 0, deep = 0, bent = -180; var frames = 0; yield return For(1.2f, () => { if (Palm(Bone, at, out var o, out var d)) { frames++; off = Mathf.Max(off, o); if (Mathf.Abs(d) > Mathf.Abs(worst)) worst = d; } bent = Mathf.Max(bent, Folds() - straight); return false; }); deep = worst; Shot("hole-3");
             yield return For(8, () => Them.Hurts.Flinch.Hand(false) == null); Shot("hole-4"); yield return For(5, () => !Them.Hurts.Flinch.On); var over = Time.time - began;
-            Check("a hole in the belly", reacts >= 0 && came > 0 && came < 2.5f && frames > 10 && off < Near && Mathf.Abs(deep) < Pressed && bent > 15 && !Them.Hurts.Flinch.On && over < 10,
-                "bends after " + reacts.ToString("F2") + " s, by " + bent.ToString("F0") + " degrees; the left hand is there after " + came.ToString("F2") + " s, at most " + Cm(off) + " from the hole and " + Cm(deep) + " in the suit, in " + frames + " frames; all over after " + over.ToString("F1") + " s");
+            Check("a hole in the belly", reacts >= 0 && came > 0 && came < 2.5f && frames > 10 && off < InFront && Mathf.Abs(deep) < Pressed && inside > 0.1f && bent > Folded && !Them.Hurts.Flinch.On && over < 10,
+                "it is " + Cm(inside) + " ahead of the joint; reacts after " + reacts.ToString("F2") + " s, and folds " + bent.ToString("F0") + " degrees forward over the hips; the left hand is there after " + came.ToString("F2") + " s, at most " + Cm(off) + " from the hole and " + Cm(deep) + " in the suit, in " + frames + " frames; all over after " + over.ToString("F1") + " s");
             HazardTest.Order(sCoop, 16, Vector3.zero, 0); yield return For(0.5f);
         }
 

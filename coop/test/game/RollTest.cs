@@ -14,14 +14,14 @@ namespace ShipCoop
         const float Held = 4, After = 4, Before = 1.5f;   // seconds that the key is held, that follow, and that they only float at first
         const float Faster = 17, Slower = 2;              // degrees a second more in each second with the key, and which share of its speed the roll loses in a second without it: the game's own, as run 133 has measured it
         const float Ahead = 3.5f, Apart = 1.3f;           // metres: from this player's eyes, where PastTest.Room has looked for free space, and from head to head. Their feet swing outward
-        const float Lean = 8, Reach = 0.1f, Pressed = 0.05f, Straight = 2;   // degrees that the shoulders are ahead of the head at least; metres that the free arm floats out at least, and that a forearm or a palm may be in the suit; degrees that the hips may be off at the end
+        const float Lean = 8, Rises = 0.1f, Pressed = 0.05f, Straight = 2;   // degrees that the shoulders are ahead of the head at least; metres that the free hand floats up beside the chest at least, 19 cm in the film, and that a forearm or a palm may be in the suit; degrees that the hips may be off at the end
         static readonly float[] sShots = { 0.5f, 1, 2, 3.5f, 4.4f, 5.2f, 7 };   // as in the film
         static readonly int[] sIn = { Bones.Pelvis, Bones.LeftHip, Bones.RightHip };
 
         sealed class One
         {
             public string Name; public Avatar Figure; public Push Push; public Tool Tool; public Vector3 At; public float Rolled, Spins;
-            public float Leans, Calm, Deep, Rests, Out;   // Calm, Deep: how far a forearm or a palm was in the suit before the roll and in it. Rests: where the free hand hangs before it, to the side
+            public float Leans, Calm, Deep, Rests, Up;   // Calm, Deep: how far a forearm or a palm was in the suit before the roll and in it. Rests: how high the free hand hangs before it, against the chest. Up: and in it
             public readonly Stopwatch Floats = new Stopwatch(), Rolls = new Stopwatch(); public int Floated, Rolling;
         }
 
@@ -46,8 +46,8 @@ namespace ShipCoop
                 foreach (var o in all)
                 {
                     if (o.Figure.Body == null) { say("ROLL " + o.Name + ": the body went wrong, the log says how. RESULT FAIL"); continue; }
-                    Hips.Split(o.Figure.Body.Motion.Hips.Away, out _, out _, out var off); off = Mathf.Abs(off); var free = o.Tool != Tool.None || o.Out - o.Rests > Reach;
-                    say("ROLL " + o.Name + ": turned by " + o.Rolled.ToString("F0") + " degrees. The shoulders are ahead of the head by up to " + o.Leans.ToString("F0") + " degrees" + (o.Tool == Tool.None ? ", the arm on that side floats out by " + Cm(o.Out - o.Rests) : "") + "; a forearm or a palm is at most " + Cm(o.Deep) + " in the suit, and before it " + Cm(o.Calm)
+                    Hips.Split(o.Figure.Body.Motion.Hips.Away, out _, out _, out var off); off = Mathf.Abs(off); var free = o.Tool != Tool.None || o.Up - o.Rests > Rises;
+                    say("ROLL " + o.Name + ": turned by " + o.Rolled.ToString("F0") + " degrees. The shoulders are ahead of the head by up to " + o.Leans.ToString("F0") + " degrees" + (o.Tool == Tool.None ? ", the hand on that side floats up by " + Cm(o.Up - o.Rests) : "") + "; a forearm or a palm is at most " + Cm(o.Deep) + " in the suit, and before it " + Cm(o.Calm)
                         + "; at the end the hips are " + off.ToString("F1") + " degrees off. A frame of it takes " + Ms(o.Rolls, o.Rolling) + " ms, and " + Ms(o.Floats, o.Floated) + " without a roll. RESULT " + (o.Leans > Lean && free && o.Deep < Pressed && off < Straight && o.Rolling > 60 ? "PASS" : "FAIL"));
                 }
             }
@@ -63,9 +63,9 @@ namespace ShipCoop
             o.Spins = held ? o.Spins + right * Faster * Time.deltaTime : o.Spins / (1 + Slower * Time.deltaTime); o.Rolled += o.Spins * Time.deltaTime; var view = facing * Quaternion.AngleAxis(-o.Rolled, Vector3.forward);
             var watch = held ? o.Rolls : o.Floats; if (held) o.Rolling++; else o.Floated++; a.Root.SetActive(true); a.Root.transform.SetPositionAndRotation(o.At, view);
             watch.Start(); a.Move(new Pose { X = o.At.x, Y = o.At.y, Z = o.At.z, Qx = view.x, Qy = view.y, Qz = view.z, Qw = view.w, Tool = o.Tool, Push = push, Time = clock }, clock, null, 0); watch.Stop(); a.Act(coop.Gear, o.Tool, push);
-            if (a.Body == null) return; var j = a.Body.Motion.Joints; var chest = j.Turned(Bones.Spine3); var hand = -(chest.Back * (j.At(Bones.LeftHand) - j.At(Bones.Spine3))).X; var deep = Deep(coop.Kit.Girth, j);
-            if (time < 0) { if (time < -0.3f) return; o.Rests = hand; o.Calm = Mathf.Max(o.Calm, deep); return; }   // the tool has come up by then
-            o.Deep = Mathf.Max(o.Deep, deep); if (time < 2) o.Leans = Mathf.Max(o.Leans, right * -(j.Turned(Bones.Head).Back * chest).AngleAbout(P3.Ahead)); if (held) o.Out = Mathf.Max(o.Out, hand);
+            if (a.Body == null) return; var j = a.Body.Motion.Joints; var chest = j.Turned(Bones.Spine3); var hand = (chest.Back * (j.At(Bones.LeftHand) - j.At(Bones.Spine3))).Y; var deep = Deep(coop.Kit.Girth, j);
+            if (time < 0) { if (time < -0.3f) return; o.Rests = o.Up = hand; o.Calm = Mathf.Max(o.Calm, deep); return; }   // the tool has come up by then
+            o.Deep = Mathf.Max(o.Deep, deep); if (time < 2) o.Leans = Mathf.Max(o.Leans, right * -(j.Turned(Bones.Head).Back * chest).AngleAbout(P3.Ahead)); if (held) o.Up = Mathf.Max(o.Up, hand);
         }
 
         // Straight outwards by the suit's map: the forearms in their sleeves and the palms, in the trunk and the thighs.
