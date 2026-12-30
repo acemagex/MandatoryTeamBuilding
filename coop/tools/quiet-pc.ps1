@@ -2,7 +2,12 @@
 # tools\test-tools.ps1 ask here. The rules are in
 # docs\running-the-game.md. What reads the modpack's slot list takes text, so tools\test-tools.ps1 can try it with made-up lists.
 #
-# The list (headless-test.js slots) has lines like these:
+# A PC that several projects share can have a list of who uses it. Where it is, this clone's own git settings say, for all its worktrees:
+#   git config mtb.slotList "<full path of the program that says the list>"
+# Without that setting there is no list, and these scripts go by what they see themselves: an open game, the memory, a busy processor.
+# With it the list has to answer, or the PC counts as busy. In here, an empty $SlotTool means that there is no list.
+#
+# The list ("node <that program> slots", on the owner's PC the modpack's headless-test.js) has lines like these:
 #   "  pack-1  free"
 #   "  bare    run by pid 12 since 05:34 UTC (what it is)"
 #   "  bare-2  series by pid 15 since 05:40 UTC (what it is), until 06:10 UTC, now: run --bare ..."   many short servers in a row
@@ -19,6 +24,17 @@ $GapWords = 'quiet gap for the ShipCoop run'
 $BesideWords = 'a place beside others for the ShipCoop run'
 $GapMinutes = 20   # where the list doesn't say "up to"
 $ReservesGB = 8    # what Windows still has to be able to give out beside others
+
+# What this clone's own git settings say, one or more. Never the user's (--global): the rehearsals make throwaway clones, and these must not
+# find the real list. A clone whose settings can't be read must not look like one without them.
+function Get-Setting([string]$Name) {
+    $ErrorActionPreference = 'Continue'
+    if (-not (Test-Path -LiteralPath "$PSScriptRoot\..\..\.git") -or -not (Get-Command git -ErrorAction SilentlyContinue)) { return }   # unpacked from a zip
+    $said = @(& git -C $PSScriptRoot config --local --get-all $Name 2>$null); $code = $LASTEXITCODE
+    $global:LASTEXITCODE = 0   # 1 only means that there is none, and whoever loads this file goes by the exit code of something else
+    if ($code -gt 1) { throw "git can't read the settings of this clone (exit code $code), so nobody knows whether this PC has a list of who uses it. Try: git -C `"$PSScriptRoot`" config --local --list" }
+    $said
+}
 
 # Minutes until the gap or our place beside others ends, counted from the first slot that was taken for it. Nothing if there is none.
 function Get-GapLeft([string]$Slots, [datetime]$UtcNow = [datetime]::UtcNow) {
@@ -82,7 +98,7 @@ function Get-BesideTrouble([string]$Slots, [double]$NeedMinutes = 0, [datetime]$
 # Nothing when it can't be read. -Seconds: for how long to ask again before that, as an answer can fail. Whatever can be read
 # comes back at once, also that someone has the whole PC.
 function Get-Slots([string]$SlotTool, [double]$Seconds = 0) {
-    if (-not (Test-Path -LiteralPath $SlotTool)) { return '' }
+    if (-not $SlotTool -or -not (Test-Path -LiteralPath $SlotTool)) { return '' }
     $end = (Get-Date).AddSeconds($Seconds)
     while ($true) {
         $said = & node $SlotTool slots | Out-String
@@ -98,12 +114,13 @@ function Get-Slots([string]$SlotTool, [double]$Seconds = 0) {
 # They also wait while a game is open, and $AfterGame minutes longer, in case it is started again. For Minecraft the list says
 # both, and it knows the player's own from a hidden one that a session tests with. One that starts after another game has
 # closed can't know about that game.
-# On a PC without the modpack there is no list, and nothing to wait for.
-$SlotToolHere = "$env:APPDATA\PrismLauncher\instances\Faetouched\tools\headless-test.js"
+# On a PC without a list there is nothing to wait for. Nor with "none", for a build inside a slot of ours.
+$SlotToolHere = "$(@(Get-Setting mtb.slotList) | Select-Object -Last 1)"
 function Get-Whole([string]$Slots, [bool]$OurRun) { $Slots -split "`r?`n" | Where-Object { $_ -match '^\s+\S+\s+whole\b' -and ($OurRun -or -not $_.Contains($GapWords)) } }
 function Wait-ForTurn([string]$SlotTool = $SlotToolHere, [string]$Game = 'C:\Program Files (x86)\Steam\steamapps\common\Hardspace Shipbreaker', [int]$Seconds = 10,
                       [string]$SteamApps = $SteamGames, [double]$AfterGame = 5) {
-    if (-not (Test-Path -LiteralPath $SlotTool)) { return }
+    if (-not $SlotTool -or $SlotTool -eq 'none') { return }
+    if (-not (Test-Path -LiteralPath $SlotTool)) { throw "Can't tell whether someone has the whole PC: the list isn't at $SlotTool. If it has moved: git config mtb.slotList `"<its new place>`". To go on without it: -SlotTool none" }
     $told = ''; $failed = 0; $played = $null
     while ($true) {
         $slots = Get-Slots $SlotTool
@@ -133,13 +150,13 @@ function Get-Cores([string[]]$Names, [double]$Seconds = 3) {
     $used / $clock.Elapsed.TotalSeconds
 }
 
-# Games that Steam doesn't mark: Path of Exile by its name, wherever it is from, and big programs in the folders that games are
-# installed in. Not Shipbreaker, which each script looks at by itself, and not what is always open: launchers and Wallpaper Engine.
+# Games that Steam doesn't mark: by the names in this clone's settings, wherever they are from (git config --add mtb.gameName "<the program's
+# name>*"), and big programs in the folders that games are installed in. Not Shipbreaker, which each script looks at by itself, and not what is always open: launchers and Wallpaper Engine.
 $GameFolders = '\\(steamapps\\common|Epic Games|GOG Galaxy\\Games|GOG Games|XboxGames|Riot Games|Grinding Gear Games|EA Games|Ubisoft Game Launcher\\games)\\'
 $NoGames = '\\(Hardspace Shipbreaker|wallpaper_engine|Epic Games\\Launcher|Riot Games\\Riot Client)\\'
-$GameNames = 'PathOfExile*'
-function Get-GamesOutside([string]$Names = $GameNames, [double]$BigGB = 0.5) {
-    Get-Process | Where-Object { $_.Name -like $Names -or ($_.PrivateMemorySize64 -gt $BigGB * 1GB -and $_.Path -match $GameFolders -and $_.Path -notmatch $NoGames) } |
+$GameNames = @(Get-Setting mtb.gameName)
+function Get-GamesOutside([string[]]$Names = $GameNames, [double]$BigGB = 0.5) {
+    Get-Process | Where-Object { $name = $_.Name; @($Names | Where-Object { $_ -and $name -like $_ }).Count -or ($_.PrivateMemorySize64 -gt $BigGB * 1GB -and $_.Path -match $GameFolders -and $_.Path -notmatch $NoGames) } |
         ForEach-Object { "another game is open: $($_.Name) (process $($_.Id))" }
 }
 
@@ -244,18 +261,26 @@ function Get-OtherGames([string[]]$HeavyNames, [double]$HeavyGB, [string]$SteamA
 }
 
 # Everything that is in the way of the game, one line each. Nothing: go ahead. -Beside: in our place beside others. -Patience: the
-# seconds for a slot list that can't be read.
-function Get-PcTrouble([string]$GameProcess, [string]$SlotTool, [string[]]$HeavyNames, [double]$HeavyGB, [double]$NeedGB, [double]$MaxCores, [string]$SteamApps = $SteamGames, [switch]$InGap, [switch]$Beside, [double]$NeedMinutes = 0, [double]$Patience = 5) {
+# seconds for a slot list that can't be read. -MaxBusy: without a list, the share of the whole processor that all programs together may
+# use, as only a list knows which of them would spoil a run.
+function Get-PcTrouble([string]$GameProcess, [string]$SlotTool, [string[]]$HeavyNames, [double]$HeavyGB, [double]$NeedGB, [double]$MaxCores, [string]$SteamApps = $SteamGames, [switch]$InGap, [switch]$Beside, [double]$NeedMinutes = 0, [double]$Patience = 5, [double]$MaxBusy = 0.25) {
     if (Get-Process $GameProcess -ErrorAction SilentlyContinue) { 'Shipbreaker is running' }
     Get-OtherGames $HeavyNames $HeavyGB $SteamApps -Beside:$Beside
-    $cores = if ($Beside) { 0 } else { Get-Cores $HeavyNames }
-    if ($cores -gt $MaxCores) { "$($HeavyNames -join ' and ') programs use $([Math]::Round($cores, 1)) processor cores: a build or a server" }
+    if (-not $SlotTool) {
+        $cores = Get-Cores '*'; $all = [Environment]::ProcessorCount
+        if ($cores -gt $MaxBusy * $all) { "the processor is busy: all programs together use $([Math]::Round($cores, 1)) of its $all cores" }
+    }
+    else {
+        $cores = if ($Beside) { 0 } else { Get-Cores $HeavyNames }
+        if ($cores -gt $MaxCores) { "$($HeavyNames -join ' and ') programs use $([Math]::Round($cores, 1)) processor cores: a build or a server" }
+    }
     $memory = Get-CimInstance Win32_OperatingSystem; $free = $memory.FreePhysicalMemory / 1MB; $open = $memory.FreeVirtualMemory / 1MB
     if ($free -lt $NeedGB) { "$([Math]::Round($free, 1)) GB of memory is free, the game needs $NeedGB" }
     # The game reserves up to 6.4 GB and uses 2.4. Servers do the same, and when Windows has nothing left to give, any program can end.
     if ($Beside -and $NeedGB -and $open -lt $ReservesGB) { "Windows can give out $([Math]::Round($open, 1)) GB more, and beside others the game needs $ReservesGB of that" }
     # Last, as close to the start as can be.
-    if (-not (Test-Path -LiteralPath $SlotTool)) { "can't tell: the modpack's slot list isn't at $SlotTool" }
+    if (-not $SlotTool) { if ($InGap) { 'nobody keeps this PC free for us, as it has no list of who uses it (git config mtb.slotList)' } }
+    elseif (-not (Test-Path -LiteralPath $SlotTool)) { "can't tell: the modpack's slot list isn't at $SlotTool. If it has moved: git config mtb.slotList" }
     elseif ($Beside) { Get-BesideTrouble (Get-Slots $SlotTool -Seconds $Patience) -NeedMinutes $NeedMinutes }
     else { Get-SlotTrouble (Get-Slots $SlotTool -Seconds $Patience) -InGap:$InGap -NeedMinutes $NeedMinutes }
 }

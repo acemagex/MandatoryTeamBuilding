@@ -2,7 +2,7 @@
 
 They play the real game by themselves, with a stand-in as the other player. They take over the screen and the mouse for some minutes, close the game again, and compare your saves before and after. Ask the person at the PC first, unless they have told you otherwise. What each run proves stands in [Tests in the game](game-tests.md).
 
-## On any PC
+## One run
 
 Close the game first. Then, in `coop\`, one after the other:
 
@@ -22,9 +22,32 @@ The first one keeps the DLL that was in the game, and the last one puts it back.
 
 ## Whole rounds, with `game-run.ps1`
 
-`test\game-run.ps1 E,L` makes several runs in a row. It installs and restores by itself, keeps what each run said in `local\game-run\`, and stops when somebody opens another game. `-List` says what there is.
+`test\game-run.ps1 E,L` makes several runs in a row. It installs and restores by itself, keeps what each run said in `local\game-run\`, and stops when somebody opens another game. `-List` says what there is. Steam has to be open.
 
-**So far it only works on the owner's PC.** It asks a list there which other programs of theirs are busy, and starts nothing without an answer. Until that is mended, use the way above.
+1. In `coop\`, make a copy of the player's saves, which every start compares with. It is good for 12 hours:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File test\game-run.ps1 -KeepSaves local\saves-today
+   ```
+
+2. Start a piece, here the one with run 35:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File test\game-run.ps1 H -Only 35
+   ```
+
+It starts when no other game is open, 8 GB of memory are free, and all programs together use at most a quarter of the processor (`-MaxBusy 0.25`). Otherwise it says what is in the way. `-Until 22:00` keeps it from running longer than that.
+
+### What a clone can say about its PC
+
+These are settings of git in your clone. They hold for all its worktrees, and never get into the repository.
+
+| Setting | What it is for |
+|---|---|
+| `git config --add mtb.gameName "<name of the program>*"` | A game to look out for that Steam doesn't know of. One line for each. Steam's games, and big programs in the usual folders of games, are found without it |
+| `git config mtb.slotList "<full path>"` | A list of who uses this PC, for one that several projects share |
+
+**With such a list,** `node <full path> slots` has to print it, in the form that `tools\quiet-pc.ps1` describes at its top. The scripts then go by that list and not by the processor. Builds wait while somebody has the whole PC, and `game-run.ps1` starts only in a gap that the list keeps for it, or with `-Place` in a place beside others. When the list isn't there any more or doesn't answer, nothing starts, as nobody knows whether the PC is free. After moving it, set the path again. Without a list `-Place` is refused, as nobody could keep one.
 
 ## Hidden, with `-Hidden`
 
