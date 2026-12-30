@@ -348,28 +348,44 @@ namespace ShipCoop
         }
 
         // One shot of the player's own saw through a part of the ship and through a dead body in front of that: sparks on the body, and ends that glow for as long as the game's own cuts do. The pictures have both side by side.
+        // Where somebody's eyes are, so far before these, for a splitsaw aimed straight ahead to go through his trunk. The cut goes only 0.09 of that far to either side. When he stood 0.15 of it aside, a forearm was all
+        // that was ever in it, for as long as the idle held one there.
+        static Vector3 Before(Vector3 from, float far) => from + Eyes.forward * far + Eyes.right * (far * 0.05f) + Eyes.up * 0.6f;
+
+        // How far before the eyes he has room, or 0. The part that they look at says little: glass lies deep in its frame, and whoever is put into that is pushed out of the shot before it comes.
+        static float Room(Vector3 from, Vector3 at)
+        {
+            var solid = 0; for (var layer = 0; layer < 32; layer++) if (!Physics.GetIgnoreLayerCollision(LimpBody.Layer, layer)) solid |= 1 << layer;
+            foreach (var far in new[] { 2.3f, 2, 1.7f, 1.4f })
+            {
+                var back = Before(from, far) + Eyes.forward * 0.1f;   // the pack is behind him
+                if (Vector3.Distance(from, at) > far + 0.5f && !Physics.CheckCapsule(back + Eyes.up * 0.1f, back - Eyes.up * 1.25f, 0.45f, solid, QueryTriggerInteraction.Ignore)) return far;
+            }
+            return 0;
+        }
+
         static IEnumerator Marks()
         {
             var tool = UnityEngine.Object.FindObjectOfType<CuttingToolController>(); var saw = UnityEngine.Object.FindObjectOfType<CuttingController>(); if (tool == null || saw == null) { sSay("SPARKS: no saw. RESULT FAIL"); yield break; }
-            tool.SetCutterMode(CuttingToolController.CutterMode.Cutter); yield return Steps.Seconds(1); var stood = sMe.position; var mask = saw.RaycastLayerMask.value; StructurePart part = null; Vector3 at = Vector3.zero, from = Vector3.zero; var tried = 0;
+            tool.SetCutterMode(CuttingToolController.CutterMode.Cutter); yield return Steps.Seconds(1); var stood = sMe.position; var mask = saw.RaycastLayerMask.value; StructurePart part = null; Vector3 at = Vector3.zero, from = Vector3.zero; var tried = 0; var takes = 0; var far = 0f;
             foreach (var one in ShipCoop.Cutting.All().Select(p => p.Value).Where(p => p != null && p.CuttingTargetable != null && p.CuttingTargetable.IsCuttable).OrderBy(p => (p.transform.position - stood).sqrMagnitude).ToArray())
             {
-                var spot = BeamTest.Spot(one, mask, out at, 3); if (spot == null) continue; if (++tried > 12) break;
+                var spot = BeamTest.Spot(one, mask, out at, 3); if (spot == null) continue; if (++tried > 20) break;
                 from = spot.Value; for (var end = Time.time + 0.4f; Time.time < end; ) { BeamTest.Aim(sMe, from, at); yield return null; }
-                if (saw.AnyValidTargetables) { part = one; break; }
+                if (!saw.AnyValidTargetables) continue; takes++; far = Room(from, at); if (far > 0) { part = one; break; }
             }
-            if (part == null) { sSay("SPARKS: of " + tried + " parts in view the saw takes none. RESULT FAIL"); sMe.position = stood; yield break; }
-            Vector3 up = Eyes.up, right = Eyes.right, way = Eyes.forward;
-            // So near that the trunk is in the cut: that goes 0.21 m to either side there. 0.35 m to the side only a forearm was in it, for as long as the idle held one there.
-            var dead = Die(1, from + way * 2.3f + right * 0.12f + up * 0.6f, Quaternion.LookRotation(-way, up)); if (dead == null) { sSay("SPARKS: no body. RESULT FAIL"); sMe.position = stood; yield break; }
-            for (var end = Time.time + 0.4f; Time.time < end; ) { BeamTest.Aim(sMe, from, at); yield return null; }
+            if (part == null) { sSay("SPARKS: of " + tried + " parts in view the saw takes " + takes + ", and somebody has room before none of them. RESULT FAIL"); sMe.position = stood; yield break; }
+            Vector3 up = Eyes.up, way = Eyes.forward, place = Before(from, far);
+            var dead = Die(1, place, Quaternion.LookRotation(-way, up)); if (dead == null) { sSay("SPARKS: no body. RESULT FAIL"); sMe.position = stood; yield break; }
+            var put = dead.Pieces[0].Middle(); for (var end = Time.time + 0.4f; Time.time < end; ) { BeamTest.Aim(sMe, from, at); yield return null; }
+            var stands = dead.Pieces[0].Middle(); Snap("marks-before"); BeamTest.Aim(sMe, from, at); yield return null;
 
             SawMarks.Sprays = 0; SawMarks.Met = SawMarks.Burnt = 0; var parts = ShipCoop.Cutting.All().Count(); var shown = false; var start = Time.time; BeamTest.Press(380);
             while (Time.time < start + 2 && (dead.Cuts == 0 || Time.time < start + 1)) { if (!shown && SawMarks.Met > 0.05f) { shown = true; Snap("marks-sparks"); } BeamTest.Aim(sMe, from, at); yield return null; if (Time.time > start + 0.3f) BeamTest.LetGo(); }
-            BeamTest.LetGo(); sSay("SPARKS on a body: " + SawMarks.Sprays + " times, on for " + SawMarks.Burnt.ToString("F2") + " s of the " + SawMarks.Met.ToString("F2") + " s in which a beam met it, wanted " + Dials.SawMarks.Sparks.Now.ToString("F0") + "%; the same shot made " + (ShipCoop.Cutting.All().Count() - parts) + " more parts of the ship" + Passed(shown && SawMarks.Burnt > 0 && SawMarks.Burnt < SawMarks.Met));
+            BeamTest.LetGo(); sSay("SPARKS on a body: " + SawMarks.Sprays + " times, on for " + SawMarks.Burnt.ToString("F2") + " s of the " + SawMarks.Met.ToString("F2") + " s in which a beam met it, wanted " + Dials.SawMarks.Sparks.Now.ToString("F0") + "%; the same shot made " + (ShipCoop.Cutting.All().Count() - parts) + " more parts of the ship. The body was put " + far.ToString("F1") + " m before the eyes; at the shot its middle was " + Vector3.Distance(stands, put).ToString("F2") + " m from there, and " + Vector3.ProjectOnPlane(stands - from, way).magnitude.ToString("F2") + " m from the line of the beam" + Passed(shown && SawMarks.Burnt > 0 && SawMarks.Burnt < SawMarks.Met));
 
             // From above, as the ends of a cut that goes across can't be seen from the same height.
-            yield return Cutting(); var ends = SawMarks.Ends.Count; var beside = ends == 0 ? 99 : SawMarks.Ends.Max(e => dead.Pieces.Min(p => Vector3.Distance(p.Middle(), e.Place))); var above = from + up * 1.2f + way * 0.8f; if (Physics.CheckSphere(above, 0.5f, mask)) above = from; var middle = at + right * 0.2f - way * 0.4f;
+            yield return Cutting(); var ends = SawMarks.Ends.Count; var beside = ends == 0 ? 99 : SawMarks.Ends.Max(e => dead.Pieces.Min(p => Vector3.Distance(p.Middle(), e.Place))); var above = from + up * 1.2f + way * (far - 1.5f); if (Physics.CheckSphere(above, 0.5f, mask)) above = from; var middle = place - up * 0.6f;
             var since = dead.Pieces.SelectMany(p => p.Figure.Look.Shape.Parts).Max(p => p.Since); var lasts = SawMarks.Lasts; var next = 0; var most = 0; int sizzles = 0, cuts = 0, told = 0; var last = 0f; var names = new[] { "marks-hot", "marks-half", "marks-cooled" }; var when = new[] { 0.8f, lasts / 2, lasts + 0.4f };
             void Aim() { Still(dead); BeamTest.Aim(sMe, above, middle); }
             while (since > 0 && next < names.Length)
