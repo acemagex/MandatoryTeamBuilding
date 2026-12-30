@@ -640,7 +640,7 @@ if ($Play) {
         }
         if (-not $Launcher) { $Launcher = (Get-ItemProperty 'HKCU:\Software\Valve\Steam').SteamExe }
         $began = Get-Date
-        & $Launcher -applaunch 1161580
+        & "$root\..\tools\own-temp.ps1" -Outside { & $Launcher -applaunch 1161580 }   # why: test\run-local.ps1, where it does the same
         Say "Starting the game with $(($installed.Said -split "`n")[0] -replace '^Installed ', ''). Leave this window open: it puts everything back when you close the game"
         while (-not $itself -and ((Get-Date) - $began).TotalMinutes -lt 5 * $Scale) { Start-Sleep -Milliseconds 500; $itself = Get-Process $GameProcess -ErrorAction SilentlyContinue | Where-Object { $_.StartTime -ge $began } | Select-Object -First 1 }
         if (-not $itself) { $wrong += 'the game did not start. Is Steam open?' }
@@ -773,6 +773,10 @@ function Get-Reason($run) {
 $before = Get-Item -LiteralPath $savesBefore -ErrorAction SilentlyContinue
 $noCopy = if (-not $before -or $before.LastWriteTime -lt (Get-Date).AddHours(-12)) { "there is no copy of the player's saves from the last 12 hours to compare with. First: test\game-run.ps1 -KeepSaves <new folder in local\ of the main folder>" }
 
+# From here on something is written only for the moment. What comes before, -End and -PutBack too, works without it.
+$ownTemp = & "$root\..\tools\own-temp.ps1"
+try {
+
 # This script once more, inside a place in the modpack's line. Its tool keeps that place until a file is there or the minutes are over, and
 # takes it back by itself when it is killed. It doesn't give one while a Minecraft client is open.
 # As long as somebody uses the PC it asks for none, or others would wait for a place in which nothing happens. When they come back
@@ -814,7 +818,7 @@ if ($Place) {
         Start-Sleep -Milliseconds ([int][Math]::Min(10000, [Math]::Max(100, ($free - (Get-Date)).TotalMilliseconds)))
     }
     if ($free -gt $lastStart) { "$(if ($code -eq 2) { 'NOT STARTED' } else { 'ENDED' }): somebody uses the PC, and it gets too late to wait for them"; break }
-    $said = Join-Path ([IO.Path]::GetTempPath()) "shipcoop-place-$PID"; $wait = [int][Math]::Floor([Math]::Max(0, ($lastStart - (Get-Date)).TotalMinutes))
+    $said = "$env:TEMP\place-$PID"; $wait = [int][Math]::Floor([Math]::Max(0, ($lastStart - (Get-Date)).TotalMinutes))
     $holder = Start-Process node "`"$SlotTool`" place --what `"$what`" --minutes $minutes --memory $PlaceGB --wait $wait" -RedirectStandardOutput "$said.txt" -RedirectStandardError "$said-errors.txt" -WindowStyle Hidden -PassThru
     [void]$holder.Handle; $file = ''
     try {
@@ -1069,3 +1073,5 @@ if ($Continue -and $rest) { exit 3 }
 if ($made -lt $runs.Count -or (Test-Path "$out\stop")) { exit 3 }
 if ($failed) { exit 5 }
 exit 0
+}
+finally { & "$root\..\tools\own-temp.ps1" -Back $ownTemp }

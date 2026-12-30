@@ -2,7 +2,9 @@
 # stands for Steam, for the game and for a Minecraft client, by the name it has. About two minutes.
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
-$box = Join-Path ([IO.Path]::GetTempPath()) "shipcoop-rehearsal-$PID"; $game = "$box\game"; $mod = "$game\BepInEx"; $wrong = 0
+$ownTemp = & "$root\..\tools\own-temp.ps1"
+try {
+$box = "$env:TEMP\rig-$PID"; $game = "$box\game"; $mod = "$game\BepInEx"; $wrong = 0
 New-Item -ItemType Directory -Force "$mod\plugins", "$mod\config", "$mod\ShipCoop", "$game\Shipbreaker_Data\Managed" | Out-Null
 [IO.File]::WriteAllText("$box\Stand.cs", @'
 using System; using System.Diagnostics; using System.IO; using System.Threading;
@@ -51,3 +53,5 @@ try {
 }
 finally { Start-Sleep 1; Remove-Item $box -Recurse -Confirm:$false }
 if ($wrong) { "$wrong wrong"; exit 1 }; 'All as they should be'
+}
+finally { & "$root\..\tools\own-temp.ps1" -Back $ownTemp }

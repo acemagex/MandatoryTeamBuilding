@@ -16,7 +16,9 @@ param([ValidateSet('', 'check', 'build', 'deploy', 'release', 'run')][string]$On
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $repo = Split-Path $root -Parent
-$temp = Join-Path ([IO.Path]::GetTempPath()) ('shipcoop-tools-' + [Guid]::NewGuid().ToString('N'))
+$ownTemp = & "$repo\tools\own-temp.ps1"
+try {
+$temp = "$env:TEMP\t$PID"   # short, as whole copies of the repository go in there, and Windows' limit for a path is 260 characters
 $script:wrong = 0
 $script:right = 0
 function Assert([bool]$ok, [string]$name, [string]$said = '') {
@@ -107,6 +109,13 @@ try {
         Invoke-Git add -A; Invoke-Git commit -q -m clean } finally { Pop-Location }
 
     $quick = '..\tools\check.ps1 -Quick'
+    # For what scripts write only for the moment. TEMP leads to a folder that isn't there, so a script that writes in it after all makes it, or stops.
+    # A PowerShell that starts makes it too, before the first line of its script. So these call theirs without another one.
+    $theirs = @'
+$at = Split-Path $PWD; $tool = "$at\tools\own-temp.ps1"; $all = "$at\local\temp"; $env:MTB_TEMP = ''; $env:TEMP = $env:TMP = "$at\theirs"
+function Get-Left { "theirs $(Test-Path "$at\theirs"), ours: $((Get-ChildItem $all -ErrorAction SilentlyContinue).Name -join ' ')." }
+
+'@
     $version = [regex]::Match([IO.File]::ReadAllText("$root\src\Plugin.cs"), 'const string Version = "([^"]+)"').Groups[1].Value
     $protocol = [regex]::Match([IO.File]::ReadAllText("$root\src\Core\Protocol.cs"), 'const int Protocol = (\d+)').Groups[1].Value
 
@@ -205,6 +214,7 @@ class P {
         }
         if (does == "the player plays" || name.StartsWith("Client")) Thread.Sleep(a.Length > 2 ? int.Parse(a[2]) * 1000 : 60000);
         if (name.StartsWith("Client")) { if (does == "plays beside a client, and gets another mod") File.WriteAllText(Path.Combine(here, "BepInEx\\plugins\\ShipBuilder.dll"), "the player's"); return; }
+        File.WriteAllText(Path.Combine(here, "temp.txt"), Path.GetTempPath());
         var mod = Path.Combine(here, "BepInEx"); var folder = Path.Combine(mod, "ShipCoop");
         // Like the mod: a plan does nothing without the tests' DLL. So every rehearsal of a test that ends with DONE shows that it was there.
         if (!File.Exists(Path.Combine(folder, "autotest.txt")) || !File.Exists(Path.Combine(folder, "ShipCoop.Tests.dll"))) { AsPlayer(here, mod, folder, does); return; }
@@ -362,6 +372,7 @@ Get-Process "Client$Process" -ErrorAction SilentlyContinue | Stop-Process -Force
 if (Get-Process FakePeer -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$PWD\*" }) { $wrong += 'a stand-in player still runs' }
 if (Get-ChildItem local\game-run -Recurse -Filter autotest.txt -ErrorAction SilentlyContinue) { $wrong += 'run-local.ps1 left a test behind' }   # game-run.ps1 found it and took it away
 if (Test-Path local\game-run\*\run-*\ShipCoop.Tests.dll) { $wrong += 'run-local.ps1 left the tests'' DLL behind' }   # the same. Not in left\: there it is from a run that was killed
+if ("$(Get-Content game\temp.txt -ErrorAction SilentlyContinue)" -like '*\local\temp\*') { $wrong += 'the game got our temp folder' }
 if ($wrong) { "CHANGED: $($wrong -join ', ')" } else { 'AS BEFORE' }
 "the player has $([IO.File]::ReadAllText("$PWD\own\Saves\Profiles\me.lpw")), $([IO.File]::ReadAllText("$PWD\own\user_config.ini"))"
 Get-ChildItem local\game-run -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -in 'played.txt', 'found.txt', 'builder.txt', 'settings.txt', 'host-has.txt', 'me.csv', 'host-menu-settings.png' -or $_.Name -like 'bodies-*.png' -or $_.Name -like 'away-*.png' -or $_.Name -like 'board-*.png' -or $_.Name -like 'evening-*.png' -or $_.Name -like 'leaving-*.png' -or $_.Name -like '*stand-in.csv' } | ForEach-Object { "$([regex]::Match($_.FullName, 'run-\d+').Value)/$($_.Name -replace '^\d+-\d+-', ''): $([IO.File]::ReadAllText($_.FullName))" }
@@ -514,7 +525,8 @@ class Hum {
 $ErrorActionPreference = 'Stop'
 if ((Add-Type -PassThru -Name Outputs -MemberDefinition '[System.Runtime.InteropServices.DllImport("winmm.dll")] public static extern int waveOutGetNumDevs();')::waveOutGetNumDevs() -eq 0) { 'This PC has no sound output, so there is nothing to mute'; exit 0 }
 . .\test\silent.ps1
-$folder = "$([Environment]::GetFolderPath('LocalApplicationData'))\Temp\shipcoop-hum"   # a slot has a TEMP of its own each time
+# Windows keeps a mute for the path of a program. So this one is in the same place each time, beside the folders of the scripts, and one at a time makes it.
+$folder = "$(Split-Path $env:TEMP)\hum"; $turn = New-Object Threading.Mutex $false, 'ShipCoopHum'; try { [void]$turn.WaitOne(120000) } catch { }   # an error: the one before was stopped, and it is our turn
 New-Item -ItemType Directory -Force $folder | Out-Null; $exe = "$folder\ShipCoopHum.exe"
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe "/out:$exe" Hum.cs
 function Open-Hum([string]$how) { $p = Start-Process $exe "`"$how`"" -PassThru; [void]$p.Handle; $p }
@@ -528,6 +540,7 @@ foreach ($how in 'ends', 'crashes', 'is killed') {
     $p = Open-Hum 'ends'; for ($i = 0; $i -lt 50 -and $null -eq ($next = [Silence]::IsMuted('ShipCoopHum')); $i++) { Start-Sleep -Milliseconds 50 }; $p.WaitForExit()
     "${how}: muted $during, the next one muted $next. $said"
 }
+Remove-Item $folder -Recurse; $turn.ReleaseMutex()
 '@ 0 'no sound output|(?:(?:ends|crashes|is killed): muted True, the next one muted False\. muted \d+\.\d s after the start, and made audible again, kept on [1-9]\d* then 0 outputs\s+){3}' -Loose
         Test-Run 'a run says what became of the sound' 'A -Only 7' 0 '1 of 1 runs(?s:.*)The game''s sound: the game opened none(?s:.*)AS BEFORE' -then 'Get-Content local\game-run\*\run-7.txt | Select-String "sound:"'
         Test-Run 'a run to listen to is left on' 'A -Only 7 -Sound' 0 '1 of 1 runs(?s:.*)The game''s sound: left on(?s:.*)AS BEFORE' -then 'Get-Content local\game-run\*\run-7.txt | Select-String "sound:"'
@@ -863,7 +876,7 @@ namespace ShipCoop
         Add-Case 'the same source has the same build number in every folder' {
             foreach ($n in 1..12) { Add-Text "src\Part$n\Deep\New$n.cs" "namespace ShipCoop { class New$n { } }"; Add-Text "src\Part$n\Old$n.cs" "namespace ShipCoop { class Old$n { } }" }
             $files = Get-ChildItem -Force | Where-Object Name -ne '.git'
-            foreach ($there in 'other\a b', 'other\deeper\still\c') { New-Item -ItemType Directory $there | Out-Null; $files | Copy-Item -Destination $there -Recurse }
+            foreach ($there in 'other\a b', 'other\deeper\still\c') { New-Item -ItemType Directory $there | Out-Null; $files | Copy-Item -Destination $there -Recurse; Copy-Item ..\tools (Split-Path $there) -Recurse }
         } "foreach (`$f in '.', 'other\a b', 'other\deeper\still\c') { & `"`$f\build.ps1`" -Game '$Game' -NoTests; `$ids += @(powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-id.ps1 `"`$f\ShipCoop.dll`") }; `"numbers: `$ids`"; if (@(`$ids | Select-Object -Unique).Count -ne 1) { exit 1 }; exit 0" 0 'numbers: ([0-9a-f]{8}) \1 \1'
         # The third look at the list is the first one that finds the PC free.
         $wholeFirst = 'const fs = require("fs"), f = __dirname + "/asked.txt", n = fs.existsSync(f) ? +fs.readFileSync(f, "utf8") : 0; fs.writeFileSync(f, String(n + 1)); for (const s of ["pack-1 ", "bare   ", "build-1"]) console.log(`  ${s} ${n < 2 ? "whole by pid 5 since 05:34 UTC (a timed run (up to 30 min))" : "free"}`); console.log("  waiting for the whole computer: pid 9 (another)")'
@@ -882,12 +895,13 @@ namespace ShipCoop
         # In a slot of ours. The list that these copies find says that somebody has the whole PC, for ever, and writes down that it was asked.
         $forEver = 'require("fs").writeFileSync(__dirname + "/asked.txt", "1"); for (const s of ["pack-1 ", "bare   ", "build-1"]) console.log(`  ${s} whole by pid 5 since 05:34 UTC (a timed run (up to 30 min))`)'
         $inSlot = { Add-Text 'theirs\list.js' $forEver; Invoke-Git config --local mtb.slotList "$(Get-Location)\theirs\list.js" }
-        $inner = "`$env:TEMP = `$env:TMP = `"`$env:TEMP\sc`$PID`"; New-Item -ItemType Directory `$env:TEMP | Out-Null
-            powershell -NoProfile -ExecutionPolicy Bypass -File tools\test-tools.ps1 -Only release -AtOnce 1 -Game '$Game' -SlotTool none {0}; `$code = `$LASTEXITCODE
-            `"asked: `$(Test-Path theirs\asked.txt)`"; `"left over: `$(@(Get-CimInstance Win32_Process | Where-Object { `$_.ProcessId -ne `$PID -and `$_.CommandLine -match `"\\sc`$PID\\`" }).Count)`"
-            Remove-Item `$env:TEMP -Recurse -Force; cmd /c exit `$code"
-        Add-Case 'in a slot of ours, the rehearsals and their builds never look at the slot list' $inSlot $inner.Replace('{0}', '') 0 'All 6 proofs hold\s+asked: False\s+left over: 0'
-        Add-Case 'a case that hangs is ended, with all that it started' $inSlot $inner.Replace('{0}', '-CaseMinutes 0.05') 1 'WRONG a release has the texts(?s:.*)still not done after 0\.05 minutes(?s:.*)of 6 are WRONG(?s:.*)left over: 0'
+        $inner = "$theirs
+            .\tools\test-tools.ps1 -Only release -AtOnce 1 -Game '$Game' -SlotTool none {0}; `$code = `$LASTEXITCODE
+            `"asked: `$(Test-Path theirs\asked.txt)`"; `"left over: `$(@(Get-CimInstance Win32_Process | Where-Object { `$_.ProcessId -ne `$PID -and `$_.CommandLine -match [regex]::Escape(`$all) }).Count)`"
+            Get-Left; cmd /c exit `$code"
+        Add-Case 'in a slot of ours, the rehearsals and their builds never look at the slot list' $inSlot $inner.Replace('{0}', '') 0 'All 6 proofs hold\s+asked: False\s+left over: 0\s+theirs False, ours: \.'
+        Add-Case 'a case that hangs is ended, with all that it started' $inSlot $inner.Replace('{0}', '-CaseMinutes 0.05') 1 'WRONG a release has the texts(?s:.*)still not done after 0\.05 minutes(?s:.*)of 6 are WRONG(?s:.*)left over: 0\s+theirs False, ours: \.'
+        Add-Case 'a build and its tests write for the moment only in their own clone, and leave nothing there' { } "$theirs`n.\build.ps1 -Test crew,kept,small; Get-Left" 0 'crew(?s:.*)theirs False, ours: \.'
         # The check of the names: each kind of mistake, and each way for a name to get there.
         Add-Case 'a patch on a method that the game doesn''t have fails the build, and leaves no DLL' { Edit-File 'src\Barge.cs' '"SalvageObject"' '"SalvageObjectt"'; Add-Text 'ShipCoop.dll' 'old' } "try { $build -NoTests } catch { `"`$_`" }; if (Test-Path ShipCoop.dll) { exit 5 }; exit 1" 1 'Barge\.Patch: the game has no method BargeSystem\.SalvageObjectt'
         # The tests that run in the game: checked as the mod is, and in a DLL of their own.
@@ -1034,6 +1048,27 @@ namespace ShipCoop
         Add-Case 'a link differs in upper and lower case' { Add-Text 'docs\new.md' '[a](../../docs/Goals.md)' } $quick 1 "Goals\.md doesn't exist"
         Add-Case 'a link leads to a heading that is gone' { Add-Text 'docs\new.md' '[a](../../docs/goals.md#gone)' } $quick 1 'docs/goals\.md has no heading #gone'
         Add-Case 'links that work, and links in code, are fine' { Add-Text 'docs\new.md' "[a](../../docs/goals.md#the-aim) [b](../tools/release/START%20HERE.txt) [c](<../tools/release/START HERE.txt>) [d](https://x.example/y.md) ``[e](gone.md)```n``````text`n[f](gone.md)`n```````n[g](../src)" } $quick 0 'Quick checks passed'
+        Add-Case 'a script that writes into the system''s temp folder is named' { Add-Text 'tools\new.ps1' '$x = [IO.Path]::GetTempFileName()'; Add-Text 'tools\ours.ps1' '$t = & "$PSScriptRoot\..\..\tools\own-temp.ps1"; $env:TEMP' } $quick 1 "FAIL  temporary files\s+coop/tools/new\.ps1: with 'GetTempFileName' (?!(?s:.*)ours\.ps1)"
+        Add-Case 'the quick check writes for the moment only in its own clone, and leaves nothing there' { } ($theirs + '..\tools\check.ps1 -Quick; $code = $LASTEXITCODE; Get-Left; "as before: $($env:TEMP -eq "$at\theirs"), $env:MTB_TEMP."; exit $code') 0 'Quick checks passed\s+theirs False, ours: \.\s+as before: True, \.'
+        Add-Case 'what a stopped script left in local\temp goes at the next start, and nothing else does' { } ($theirs + @'
+foreach ($n in "$PID-01000000", 'keep-me', '12') { [void](New-Item -ItemType Directory "$all\$n\x"); [IO.File]::WriteAllText("$all\$n\x\f", 'x'); (Get-Item "$all\$n\x\f").IsReadOnly = $true }
+function Get-Others { Get-ChildItem $all -Directory | Where-Object Name -match "^(?!$(Split-Path $own -Leaf))\d+-\d{8}$" | ForEach-Object Name }
+$own = & $tool; "an old one with our number: $(@(Get-Others).Count) left"
+$other = Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -Command `"`$env:MTB_TEMP = ''; [void](& '$tool'); Start-Sleep 100`"" -PassThru -WindowStyle Hidden
+for ($i = 0; $i -lt 300 -and -not (Get-Others); $i++) { Start-Sleep -Milliseconds 100 }
+"beside each other: $(Test-Path $own), $((Get-Others) -like "$($other.Id)-*")"
+Stop-Process $other -Force; $other.WaitForExit(); & $tool -Back $own; "stopped: $(@(Get-Others).Count) left"; $own = & $tool; "the next: $(@(Get-Others).Count) left"; & $tool -Back $own; Get-Left
+'@) 0 'an old one with our number: 0 left\s+beside each other: True, True\s+stopped: 1 left\s+the next: 0 left\s+theirs False, ours: 12 keep-me\.'
+        # A path that is too long for most programs, and a link out of the folder, whose other end has to stay.
+        Add-Case 'a script''s temp folder is also for those that it starts, is no part of the repository, and goes as a whole' { } ($theirs + @'
+$env:GIT_CEILING_DIRECTORIES = 'C:/before'; cmd /c exit 7; $own = & $tool; "code $LASTEXITCODE, set $($env:TEMP -eq $own -and $env:TMP -eq $own)"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "`$x = & '$tool'; 'in it ' + (`$null -eq `$x) + ' ' + (`$env:TEMP -eq '$own'); & '$tool' -Back `$x"
+[void](New-Item -ItemType Directory "$own\copy", "$at\precious"); [IO.File]::WriteAllText("$at\precious\p", 'x')
+"git: $(git -C "$own\copy" rev-parse --show-toplevel 2>&1), and here $((git rev-parse --show-toplevel) -eq $at.Replace('\', '/'))"
+& $tool -Outside { "outside: $($env:TEMP -eq "$at\theirs"), $env:MTB_TEMP, $env:GIT_CEILING_DIRECTORIES." }; "again: $($env:TEMP -eq $own)"
+$deep = $own + ('\' + 'd' * 60) * 4; cmd /c "mkdir `"\\?\$deep`" & mklink /J `"$own\link`" `"$at\precious`" >nul"
+& $tool -Back $own; "the link's end: $(Test-Path "$at\precious\p"), as before: $($env:TEMP -eq "$at\theirs"), $env:MTB_TEMP."; Get-Left
+'@) 0 'code 7, set True\s+in it True True\s+git: fatal: not a git repository.*, and here True\s+outside: True, , C:/before\.\s+again: True\s+the link''s end: True, as before: True, \.\s+theirs False, ours: \.'
         Add-Case 'a token is committed' { Add-Text 'docs\new.md' ('gh' + 'p_' + ('aB3dE6gH9j' * 4)) } $quick 1 'credential format' -Staged
         Add-Case 'the check reads what is staged, not a repaired file on disk' { Add-Text 'docs\new.md' '[a](gone.md)'; Invoke-Git add -A; [IO.File]::WriteAllText("$((Get-Location).Path)\docs\new.md", 'fine') } $quick 1 "gone\.md doesn't exist" -Loose
         Add-Case 'the full check finds uncommitted work' { Add-Text 'docs\new.md' 'x' } '..\tools\check.ps1 -Game C:\none' 1 'FAIL  everything is committed\s+\?\? coop/docs/new\.md(?s:.*)FAIL  build' -Loose
@@ -1244,3 +1279,5 @@ finally {
 if ($script:wrong) { "$($script:wrong) of $($script:wrong + $script:right) are WRONG"; exit 1 }
 "All $($script:right) proofs hold"
 exit 0
+}
+finally { & "$repo\tools\own-temp.ps1" -Back $ownTemp }
