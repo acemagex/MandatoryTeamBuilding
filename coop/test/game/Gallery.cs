@@ -21,7 +21,7 @@ namespace ShipCoop
                 suit.Act(coop.Gear, tool, push, saw, sawTurn);
             }
         }
-        const int Settle = 60;   // two seconds: the move for another tool is over, and the hips are under the view
+        const int Settle = 90;   // three seconds: the move for another tool (2.5 s) is over, and the hips are under the view
         static double sTime;
 
         // Every place on both tools filled, with ordinary stickers and with shiny ones, from the side they are on.
