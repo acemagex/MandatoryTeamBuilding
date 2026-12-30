@@ -319,7 +319,7 @@ namespace ShipCoop
         // The arm that holds a tool, for a view straight ahead: elbow and hand seen from the shoulder, and how the hand stands.
         // The places are those of the clip tool_ready: this takes the arm over from switch_tool, which ends there, and from any other place the tool would slide. A test compares them.
         // 2 cm further in or back, and the grapple or the cutter is in the chest: the lines SWITCH of run 130.
-        public static readonly P3 ToolElbow = new P3(0.163f, -0.274f, 0.063f), ToolHand = new P3(0.124f, -0.237f, 0.287f);
+        public static readonly P3 ToolElbow = new P3(0.165f, -0.271f, 0.070f), ToolHand = new P3(0.123f, -0.240f, 0.286f);
         public readonly Q4 ToolTurn;
 
         readonly Legs mLegs = new Legs();

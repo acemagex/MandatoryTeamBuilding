@@ -54,7 +54,7 @@ namespace ShipCoop
             foreach (var (name, when) in new[] { (BodyClips.SwitchTool, 0f), (BodyClips.SwitchTool, own[BodyClips.SwitchTool].Seconds), (BodyClips.ToolReady, 0f) })
             {
                 var pose = new BodyPose(); own[name].At(when, pose); var j = new Joints(Person()); j.Set(pose); var elbow = j.Turned(Bones.RightShoulder) * upper;
-                Close(elbow + j.Turned(Bones.RightElbow) * fore, BodyMotion.ToolHand, 0.02, name + " has the hand with a tool where the code holds it, after " + when + " s"); Close(elbow, BodyMotion.ToolElbow, 0.03, "and the elbow");
+                Close(elbow + j.Turned(Bones.RightElbow) * fore, BodyMotion.ToolHand, 0.01, name + " has the hand with a tool where the code holds it, after " + when + " s"); Close(elbow, BodyMotion.ToolElbow, 0.02, "and the elbow");
             }
             foreach (var name in own.Names)
             {
