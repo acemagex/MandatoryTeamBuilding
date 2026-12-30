@@ -112,7 +112,7 @@ Planned on 2026-12-24 from what is decided: [the goals](../../../docs/goals.md),
 | Thrusting up, down | `thrust_up_…`, `thrust_down_…` | those jets fire | as forward | whole | from Cascadeur, in |
 | Bracing on a wall | `brace_start`, `brace_hold` | a hand holds something that doesn't move | 3.8 s, loop 4 s | whole; code puts the hands on the spot | from Cascadeur, in |
 | Pushing off | `push_off` | that hand lets go with a push. It begins as `brace_hold` does, and the hands leave at frame 20 | 4.9 s, back in the idle | whole; code keeps the hands on the wall until they leave | from Cascadeur, in |
-| Rolling left, right | `roll_left_…`, `roll_right_…` | the roll jets fire | 0.8 s, loop 2 s, 1.6 s | whole. Chest and head go ahead, arms and legs come after; the turning itself is code | 4: made, waits for the owner |
+| Rolling left, right | none | the roll jets fire | as long as the key is held, and 2 to 3 s | whole. [The code does it](player-body.md#a-roll), over whatever plays | in. The six clips `roll_…` that were made for it are gone |
 
 **The three quiet moves, 29 December 2026:** `drift`, `tool_ready` and `switch_tool`, finished from the key poses that the owner has seen ("Yes, finish all three"). The idle hangs with the thighs further forward than before, by 36° and 27°, so there is more to fade between it and the other moves. `tool_ready` and `switch_tool` were made again the same evening: the thumb goes round the handle, and the hand is 3 cm further out and ahead, where no tool touches the trunk. The code holds a tool in the same place ([one place](player-body.md)). At the hip the fingers open by up to 31° in a frame.
 

@@ -664,7 +664,7 @@ B11. All looks, made on each PC. Each is also a cost, so the limits are where a 
 
 B2 to B4. `src/Core/Body/BodyFeel.cs` and `BodyMotion.cs`. Looks at first. **From N6a on they are rules:** a hit is judged by the figure as it is shown.
 
-- **The legs' swing** (`swing...`, `foldUp`, `leg...`) shows only while no move has the legs. All thrusts, rolls, bracing and the pull of air have them. So look at it when somebody is pulled, thrown or bumped.
+- **The legs' swing** (`swing...`, `foldUp`, `leg...`) shows only while no move has the legs. All thrusts, bracing and the pull of air have them. So look at it when somebody is pulled, thrown or bumped.
 - **The leaning** (`lean...`) shows only on others. One's own body never leans, as the eyes have to stay where the game has them. To try it takes a second player.
 
 | Dial | Usual | Limits | What |
