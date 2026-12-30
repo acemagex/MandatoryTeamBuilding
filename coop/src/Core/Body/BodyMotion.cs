@@ -58,7 +58,8 @@ namespace ShipCoop
         public Press RightPress, LeftPress;   // and the same for a hole. A stump goes first
         public float Bows;              // degrees that the head hangs down on top of where the player looks: not with Exact
         public P3 Nods;                 // and how far it goes on after a blow, as Thud gives it: not with Exact either
-        public float Slides;            // metres that the pack has gone down along the back, as Thud and Rolls give it
+        public float Slides;            // metres that the pack has gone down along the back, as Thud and Rolls give it. When the head leans back against the chest it goes down by itself
+        public float Stuck;             // 0 to 1: how far the pack can't, as something goes through it and the back alike
         public Stop Stop;               // no arm or leg goes through this
         public Soon Soon;               // and they are out of the way when this comes
         public Behind Behind;           // the pack stays out of this, however slowly he came there: not with Exact
@@ -173,7 +174,7 @@ namespace ShipCoop
         static float Clamp(float v, float low, float high) { return v < low ? low : v > high ? high : v; }
 
         // Back to nothing without swinging past it, worked out exactly, so the length of a frame makes no difference.
-        static void Spring(ref float at, ref float speed, float pull, float seconds)
+        internal static void Spring(ref float at, ref float speed, float pull, float seconds)
         {
             var left = (float)Math.Exp(-pull * seconds); var push = (speed + pull * at) * seconds;
             at = (at + push) * left; speed = (speed - pull * push) * left;
@@ -426,12 +427,12 @@ namespace ShipCoop
         public void Step(BodyFeel feel, BodyInput now, BodyPose clip)
         {
             var seconds = Math.Max(0, Math.Min(0.25f, now.Seconds));
-            if (!mKnown || Jumps(now))
+            var anew = !mKnown || Jumps(now); if (anew)
             {
                 mKnown = true; mTool = now.Tool ? 1 : 0; Hips.Reset(now.View); mLegs.Reset();
                 foreach (var h in mHolds) h.Much = h.Wide = h.Over = 0; mWall = mWallBefore = mComing = null; mTurns = false; mKept = new P3(); mBehind = new Behind(); mRests = new P3(); mRested = now.Eyes;
             }
-            mEyes = now.Eyes; Slid = Joints.Body.SkinTurned[Bones.Spine3].Back * P3.Up * -now.Slides;
+            mEyes = now.Eyes; Room(now, seconds);
 
             Hips.Step(feel, seconds, now.View, now.Used, now.Busy, now.Pull * (1 - Between(now.ClipHead)));   // a clip that has the head has it where the hips are, so they stay under the view
             Joints.Set(clip);
@@ -481,6 +482,7 @@ namespace ShipCoop
             }
             Stops(now, seconds, tool);
             for (var i = 0; i < mArms.Length; i++) { var first = i < 3 ? Bones.RightShoulder : Bones.LeftShoulder; P3 elbow = Joints.At(first + 1), wrist = Joints.At(first + 2); mArms[i] = i % 3 == 0 ? elbow : i % 3 == 1 ? wrist : wrist + (wrist - elbow).Unit * 0.1f; }
+            mNeeds = now.Exact ? 0 : Lowest * Math.Max(0, Math.Min(1, (LeansBack() - Leans) / (LeansFar - Leans))); if (anew) { mRoom = mNeeds; mRoomSpeed = 0; Room(now, 0); }   // who comes into view like that has it there already
         }
 
         // After a blow, a free arm or a leg that would go on through what struck the body stays on this side of it: it swings back about its shoulder or its hip, and no elbow snaps. One that was in there already comes out little by little.
@@ -524,10 +526,22 @@ namespace ShipCoop
             var kept = Place - free; if (kept.Length < mKept.Length) kept = mKept + (kept - mKept).AtMost(Returns * seconds); mKept = kept = kept.AtMost(Math.Max(Farthest, struck)); Place = free + kept;
         }
 
-        // The pack's outline in the resting suit, in metres. It is stiff and goes with the chest, and only a hard blow or a roll makes it slide.
+        // The pack's outline in the resting suit, in metres. It is stiff and goes with the chest, and slides down where the helmet would be in it.
         internal static readonly P3[] Pack = { new P3(0.19f, 0.97f, -0.32f), new P3(-0.19f, 0.97f, -0.32f), new P3(0.2f, 1.05f, -0.4f), new P3(-0.2f, 1.05f, -0.4f), new P3(0.18f, 1.13f, -0.41f), new P3(-0.18f, 1.13f, -0.41f), new P3(0.18f, 1.5f, -0.41f), new P3(-0.18f, 1.5f, -0.41f), new P3(0.21f, 1.62f, -0.385f), new P3(-0.21f, 1.62f, -0.385f), new P3(0.18f, 1.665f, -0.335f), new P3(-0.18f, 1.665f, -0.335f) };
         public P3 Slid { get; private set; }   // how far it is from there right now, in the chest's axes
         internal P3 Corner(P3 of) => Joints.On(Bones.Spine3, of + Slid);
+        // Somebody who flies ahead leans that way with the chest and still looks there, so the back of the helmet comes down onto the pack. It gives way by how far the head leans back, whatever the reason: a thrust, a look up, a fire. The farthest of this, a blow and a roll counts.
+        // Leans, LeansFar: degrees from which on it does, and at which it is all the way down, by so many metres (Lowest), as the bench has it (packs). The floating idle leans by up to 21, a thrust ahead by 35. Eases: 1/s. It comes and goes like the clips do, or it would twitch at each tap of a key. The pose is only known at a frame's end, so it is one frame behind.
+        const float Leans = 21.5f, LeansFar = 36, Lowest = 0.06f, Eases = 8; float mRoom, mRoomSpeed, mNeeds;
+        void Room(BodyInput now, float seconds)
+        {
+            mRoom -= mNeeds; Hips.Spring(ref mRoom, ref mRoomSpeed, Eases, seconds); mRoom += mNeeds; if (mNeeds == 0 && Math.Abs(mRoom) < 1e-5f) mRoom = mRoomSpeed = 0;
+            Slid = Joints.Body.SkinTurned[Bones.Spine3].Back * P3.Up * (-Math.Max(now.Slides, mRoom) * (1 - now.Stuck));
+        }
+        float LeansBack()
+        {
+            var stood = Joints.Body.SkinTurned; var up = (Joints.Turned(Bones.Spine3) * stood[Bones.Spine3].Back).Back * (Joints.Turned(Bones.Head) * stood[Bones.Head].Back * P3.Up); return (float)Math.Atan2(-up.Z, up.Y) * Q4.Degrees;
+        }
         const float Returns = 1.5f, Farthest = 0.35f, Thrown = 0.5f; P3 mKept;   // m/s; metres, and as many where he flew into it: folded over and leaning, he reaches further behind him; and how far it was kept away from the eyes in the last frame
 
         void Keeps(Wall wall, P3 eyes, bool own, float seconds)

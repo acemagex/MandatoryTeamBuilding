@@ -29,6 +29,7 @@ namespace ShipCoop
             if (only.StartsWith("holes")) { clock.Restart(); Holes(suit, only.Substring(5).Trim()); Say("holes", clock); return; }
             if (only.StartsWith("losses")) { clock.Restart(); Losses(suit, only.Substring(6).Trim()); Say("losses", clock); return; }
             if (only.StartsWith("rolls")) { clock.Restart(); RollFilms(suit, only.Substring(5).Trim()); Say("rolls", clock); return; }
+            if (only.StartsWith("packs")) { clock.Restart(); Packs(suit, only.Substring(5).Trim()); Say("packs", clock); return; }
             if (only.StartsWith("thuds")) { clock.Restart(); Thuds(suit, only.Substring(5).Trim()); Say("thuds", clock); return; }
             if (only.StartsWith("clasps")) { clock.Restart(); Clasps(suit, only.Substring(6).Trim()); Say("clasps", clock); return; }
             clock.Restart(); Pushes(); Tools(); Harm(); Say("scenes", clock);
