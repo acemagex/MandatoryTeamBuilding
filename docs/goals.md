@@ -219,6 +219,7 @@ The owner's answers to the choices in [Damage and death](../coop/docs/design/dam
 ## Decisions (2026-12-29)
 
 - **The three quiet moves** (floating idle, tool held ready, switching tools) are finished from the key poses that the owner has seen: "Yes, finish all three". Only switching tools goes by a film.
+- **The light on the visor** of whoever writes or pings stays as its picture shows it: the rim in the suit's color, for 1.2 seconds. The picture was calculated, so the game has to come out like it.
 - **How the dead look, seen in the game:**
   - **Broken:** good as they are now, with joints that break where and how the blow hit.
   - **By current:** the new cramps, with jerks to the side and joints that lock, are used.
