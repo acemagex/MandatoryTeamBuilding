@@ -151,7 +151,8 @@ function Get-Cores([string[]]$Names, [double]$Seconds = 3) {
 }
 
 # Games that Steam doesn't mark: by the names in this clone's settings, wherever they are from (git config --add mtb.gameName "<the program's
-# name>*"), and big programs in the folders that games are installed in. Not Shipbreaker, which each script looks at by itself, and not what is always open: launchers and Wallpaper Engine.
+# name>*"), and big programs in the folders that games are installed in. Not Shipbreaker, which each script looks at by itself, and not
+# what is always open: launchers and Wallpaper Engine.
 $GameFolders = '\\(steamapps\\common|Epic Games|GOG Galaxy\\Games|GOG Games|XboxGames|Riot Games|Grinding Gear Games|EA Games|Ubisoft Game Launcher\\games)\\'
 $NoGames = '\\(Hardspace Shipbreaker|wallpaper_engine|Epic Games\\Launcher|Riot Games\\Riot Client)\\'
 $GameNames = @(Get-Setting mtb.gameName)
