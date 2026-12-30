@@ -1,11 +1,11 @@
-{written for 0.54.0}
+{written for 0.55.0}
 Mandatory Team Building {version} (build {build}) - play test
 ============================================================
 
 This is the co-op mod that was called "Comp. HSSB Co-Op". Its file is still ShipCoop.dll.
 
 EVERYONE needs exactly this one: version {version}, build {build}. It can't connect to any other,
-0.53.0 included: if you have that one, replace it on every PC before you play together.
+0.54.0 included: if you have that one, replace it on every PC before you play together.
 
 TRY THIS TOGETHER (first in a Free Play ship, where dying costs nothing)
 1. Cut an arm or a leg off each other with the splitsaw. Same stump and same limb for both?
@@ -14,6 +14,9 @@ TRY THIS TOGETHER (first in a Free Play ship, where dying costs nothing)
 3. Both cut the same dead body, and then both pull it: by hand, and with the grapple.
 4. Then a career shift, in a career with lives to spare: lose the LEFT arm, use a patch kit,
    and get air. Do you live?
+5. In that shift, too: put a tether between two big parts, with somebody in the middle. Is it the
+   same crushed suit for both? The harder the parts close, the worse it should look.
+   In Free Play nobody can be crushed.
 For 5 seconds after someone has come back, nobody can hurt them.
 Anything odd: press F9 on BOTH PCs, right away. TEST SESSION.txt has more to try.
 
@@ -28,7 +31,7 @@ INSTALL (every player)
    BepInEx\plugins\ShipCoop.dll; replace the old one if asked).
 4. Start the game. The main menu shows "Mandatory Team Building {version}" and build
    {build} at the bottom right. Everyone must show the same version and build.
-5. Whoever hosts: numbers that you changed in F8 > Values stay, also from 0.53.0, and the main
+5. Whoever hosts: numbers that you changed in F8 > Values stay, also from 0.54.0, and the main
    menu tells you: "... values are changed". To play with the usual ones, press "Reset all" at
    the top of F8. Yours are then kept in F8 > Values as "before the reset".
 
@@ -71,6 +74,28 @@ NEW IN {version}
 Tested on one PC, apart from what NOT SEEN IN THE GAME YET names below. None of it has been
 played between real PCs yet.
 
+- Whoever is crushed between two parts looks crushed: plates, pack and helmet are pressed flat
+  over their whole face and split, and the visor cracks and bends in with them. How bad it is
+  goes by how heavy and how fast the parts were. Nobody is squeezed flat as a whole any more.
+- The others move as one does in space: you see them float, thrust, hold on, push off, burn and
+  choke, and you see which tool they switch to.
+- Whoever has a hole folds over it and puts a free hand on it. A stump is held until it is closed.
+- The body goes along when somebody rolls, and the hips come all the way back after it.
+- A frozen body stays stiff for good. Current leaves cramps: arms, legs and back lock, and then
+  let go at once.
+- Joints break the way the blow hit them, and a harder blow breaks more of them.
+- The dead stay as they died, charred, frozen or broken: in the next shift, after the game was
+  closed, and for whoever joins later. Bodies that 0.54.0 kept are gone once after the update.
+- A hole in an arm or a leg goes on bleeding after a cut in two through the same limb.
+- Bones and organs are there sooner after a long cut.
+- A limb that you lost in an earlier life lies in the same place for everybody, and can be cut.
+- The rim of a visor lights up while that player writes to you or pings something.
+- The kiosk sells a new limb also after the host or your place in the crew has changed. It never
+  takes money without giving one, and alone it says why it doesn't sell any.
+- When the Hab loads again for the story, the loading screen goes on by itself.
+
+NEW IN 0.54.0, if 0.53.0 was your last one
+
 - CO-OP is in the game's own main menu and pause menu: host, invite, join, leave, go back to the
   host's ship, who is there, and the crew's rules. F8 stays for test values and reports.
 - The host is asked before a shift ends for the whole crew, and before they leave the others
@@ -95,62 +120,11 @@ played between real PCs yet.
 - A hand that holds a player closes around the arm or leg, and lies flat on the chest.
 - Names, pings, chat and messages look like the helmet's own display.
 
-NEW IN 0.53.0, if 0.52.0 was your last one
-
-- A player on your grapple hangs on the line as a part does: right click reels them in, and
-  without it the line keeps its length. Right click throws nobody and places no tether then.
-- Throws in Free Play go at the speed the host has set, and no faster. The one thrown was
-  pushed a second time right after, so they flew up to twice as fast. You also see and hear
-  the push when you throw somebody.
-- F9 opens a box to say what went wrong. Type at once, Enter sends it, Esc sends it without.
-  The others read it too. The report is about the moment you pressed F9.
-- Everyone's job board shows the host's ships. Pick one to vote for it.
-- Getting ready is on the job board now, on the game's own screen. The panel at the side of
-  the Hab is gone. The crew is at the right, each on a card, and the big button says READY,
-  then UNREADY to take it back. Once everyone is ready, the shift starts in 3 seconds. The
-  host can hold START SHIFT there to begin without waiting: then the others have 10 seconds.
-  A host who picks another ship is ready with that one.
-- Whoever is in the main menu only sees who is ready. To come along, open a career first.
-- Kills, deaths, pay and all the other numbers of the team are in the game's own shift
-  breakdown. The screen in front of it is gone.
-- With others in the ship, switching to another window no longer pauses the game for you: it
-  runs on, your tools and keys let go, and the mouse is free. Being in the pause menu, the
-  shop or another window no longer protects you, and no longer stops the shift's clock. The
-  clock also runs on while the host is on the death screen.
-- The reticle turns red on another player who is in reach of the tool in your hand. With the
-  grapple and tethers it goes to the spot that would be caught.
-- The stinger's beam ends on the suit, right where you aim it, and the hole comes there.
-- A hole outside the visor leaves the visor whole. Air rushes out of the hole, and it pushes
-  you.
-- A med kit also stops a lost arm or leg from bleeding. Only a patch kit closes the suit.
-- A patch kit now sticks a grey patch over both ends of each hole, and a grey cap over a
-  stump. Everyone sees them.
-- Your hands (Z and X) take hold of other players too, and of the dead: pull them along, push
-  off or throw them. Whoever is held taps thrust up to break free, and you get a shock, as
-  with the grapple.
-- One death leaves one body, also when you die in the shop, in a menu or while another window
-  is in front. Before, there could be two, and you only died once the menu was closed.
-- One swing of the splitsaw cuts a body once. That was the thin extra slice after a cut in two.
-- The furnace and the processor take bodies. In a career the furnace pays $5 for one.
-- Hitting something hard folds the body round the place that was struck, and it leans away from
-  the blow for a moment. Bits of the suit fly off: the faster, the more. A push folds it too,
-  but less, and nothing flies off.
-- Whoever is hurt cries out, and groans for as long as it is bad. The others hear it over the
-  radio, up to 100 m away, in the voice that player has chosen.
-- Your screen shows when you are dying. Without air it gets dark and ice grows on the visor.
-  When you bleed, the colours fade and the edges turn dark red. Above the bars for health and
-  fuel you see your heart and the time you have left. All of it is gone as soon as you are
-  saved.
-- A part that is whole for the host no longer stays loose beside its place for a guest, as the
-  casing of a door did.
-
 NOT SEEN IN THE GAME YET
 We built this and expect it to work, but the last tests in the game didn't get to it. Look twice
 here, and press F9 if something is wrong:
-- Burning, freezing, choking and what each leaves of a body: an earlier state of this version
-  passed, the test of the finished one was cut short.
+- Somebody who is crushed by real parts in a real shift: the look was tested on figures.
 - A limb torn off by a blast, and a stinger's hole in somebody who moves.
-- A new arm or leg from the kiosk: it worked in the state before this one.
 - Much blood at once: whether it costs frames.
 - The story's own ship, Industrial Action, with a crew: the first talk, the goals and the end.
   Also somebody who joins in the middle of it.
@@ -168,8 +142,6 @@ NOT FIXED OR NOT SHARED YET
   seconds of a jump.
 - The airlock that cycled for one player only: the likely cause is fixed, but not proven.
 - If two pull at one body, it goes to whoever took hold of it last.
-- The dead look unfinished: burnt and frozen bodies get better looks in the next version.
-- After a long roll, others can see your hips a little crooked.
 - Someone who leans on a wall that slants towards their feet can have a foot in it.
 - When the host's story goes on with no ship in the bay, the Hab loads again for everyone. Your
   screen can be black for a moment before the room comes.
