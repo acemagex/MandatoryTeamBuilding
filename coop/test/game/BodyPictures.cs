@@ -128,8 +128,8 @@ namespace ShipCoop
                     var next = 0; Ends.Level = gore; yield return Lay(figures, at => Beside(at, views[next++].Item2), Vector3.zero, (1, Gap), (2, 0), (3, -Gap)); if (!Lies("crushed")) yield break; var all = sLaid.Select(d => d.Pieces[0]).ToArray();
                     var fate = Fates.Crushed(Fate.Whole, sCoop.Kit.Look.Shape, stands, chest + P3.Ahead * 0.5f, chest - P3.Ahead * 0.6f, P3.Ahead * -1, 5, might); var from = Time.time; foreach (var dead in sLaid) sCoop.Dead.Become(dead, dead.Pieces[0], fate);
                     while (!all.All(Torn) && Time.time < from + 6) yield return Hold(0.02f); var took = Time.time - from; yield return Hold(1); yield return Shot("lit-crushed-" + name); for (var i = 0; i < views.Length; i++) yield return Near("lit-crushed-" + name + "-" + views[i].Item1, sLaid[i]);
-                    float front = In(all[0], SuitPart.Plate, 1), back = In(all[0], SuitPart.Pack, -1);
-                    sSay("PICTURES, " + name + ", with the gore " + gore + ": " + fate + ". After " + took.ToString("F2") + " s all three suits are broken, the chest plate has gone in by " + (front * 100).ToString("F1") + " cm and the pack by " + (back * 100).ToString("F1") + ", further than before" + Passed(fate.Crushed != null && fate.Might == might && all.All(Torn) && front > plate + 0.005f && back > pack + 0.005f)); plate = front; pack = back; Away(); yield return null; yield return null;
+                    float front = In(all[0], SuitPart.Plate, 1), back = In(all[0], SuitPart.Pack, -1), dark = Dark(all[0]);
+                    sSay("PICTURES, " + name + ", with the gore " + gore + ": " + fate + ". After " + took.ToString("F2") + " s all three suits are broken, the chest plate has gone in by " + (front * 100).ToString("F1") + " cm and the pack by " + (back * 100).ToString("F1") + ", further than before, and " + dark.ToString("F1") + " cm2 of the dark inside lie before its plates" + Passed(dark < Darkness.Most && fate.Crushed != null && fate.Might == might && all.All(Torn) && front > plate + 0.005f && back > pack + 0.005f)); plate = front; pack = back; Away(); yield return null; yield return null;
                 }
             }
             finally { Ends.Level = level; }
@@ -139,6 +139,8 @@ namespace ShipCoop
         {
             float Out(BodyShape suit) => suit.Parts.Where(p => p.Kind == kind).SelectMany(p => suit.Tri.Skip(p.First).Take(p.Count)).Where(i => Bones.Limb(suit.Skin.Bone[i * 4]) == 0).Select(i => suit.At[i].Z * side).DefaultIfEmpty(0).Max(); return Out(sCoop.Kit.Look.Shape) - Out(piece.Figure.Look.Shape);
         }
+        // How much of the dark behind its cracks lies before its plates, in square centimetres (Darkness.cs): none, or it has black patches.
+        internal static float Dark(LimpBody piece) => piece.Fate.Crushed == null ? 0 : Darkness.Before(sCoop.Kit.Body, piece.Figure.Look.Shape, piece.Fate.Crushed);
         internal static bool Torn(LimpBody piece) => piece.Figure.Look.Shape.Parts.Any(p => p.Kind == SuitPart.Broken && p.Count > 0);
 
         // Turned by so many degrees from the eye, whatever perspective does: 90 is from the side.
