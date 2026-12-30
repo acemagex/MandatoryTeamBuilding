@@ -107,6 +107,10 @@ namespace ShipCoop
                     var middle = body.SkinAt[Bones.Head] + P3.Up * 0.08f; var at = new P3(middle.X + a * 0.0113f + 0.0003f, middle.Y + b * 0.0113f + 0.0002f, from); if ((way.Y > 0.5f && at.Y > top) || Sees(suit, at, P3.Ahead * -1, out var far) != SuitPart.Helmet || Sees(s, at, P3.Ahead * -1, out var now) == null) continue;
                     all++; var kind = CrushSees(s, at, P3.Ahead * -1); if (kind == ShapePart.Hollow) dark++; Check(now < far + 0.2f, what + ": one looks through it at " + a + ", " + b);
                 }
+                foreach (var slant in new[] { new P3(-1, 0, -0.6f).Unit, new P3(1, 0.2f, -0.7f).Unit, new P3(0.1f, -1, -0.8f).Unit }) for (var a = -9; a <= 9; a += 2) for (var b = -9; b <= 5; b += 2)
+                {
+                    var on = body.SkinAt[Bones.Head] + new P3(a * 0.0113f + 0.0003f, 0.08f + b * 0.0113f + 0.0002f, 0); if (way.Y > 0.5f && on.Y > top) continue; if (Sees(s, new P3(on.X, on.Y, from), P3.Ahead * -1, out var deep) == null) continue; var at = new P3(on.X, on.Y, from - deep); var kind = CrushSees(s, at - slant * 0.5f, slant); Check(kind != int.MinValue, what + ": one looks out again at " + a + ", " + b);
+                }
                 Check(all > 200 && dark < all * (might < 1 ? 0.03f : 0.2f), what + ": " + dark + " of " + all + " places are open");
             }
         }
