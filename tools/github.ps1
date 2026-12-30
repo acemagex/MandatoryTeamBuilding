@@ -26,7 +26,12 @@ $labels = @(
 )
 function Invoke-Gh([string]$what, [string[]]$words, [string]$json) {
     if (-not $Apply) { "would  $what"; return }
-    if ($json) { $json | & gh @words | Out-Null } else { & gh @words | Out-Null }
+    # In a file, and not through a pipe: Windows PowerShell can put a byte-order mark in front of what it pipes into a program, and GitHub refuses that.
+    $ownTemp = if ($json) { & "$PSScriptRoot\own-temp.ps1" }
+    try {
+        if ($json) { $file = "$env:TEMP\github.json"; [IO.File]::WriteAllText($file, $json); $words += '--input', $file }
+        & gh @words | Out-Null
+    } finally { & "$PSScriptRoot\own-temp.ps1" -Back $ownTemp }
     if ($LASTEXITCODE) { throw "Not done: $what" }
     "ok     $what"
 }
@@ -39,7 +44,7 @@ Invoke-Gh 'checks of a stranger''s pull request wait until one of the authors le
 if ($Protect) {
     # "Offline checks" is the job in .github\workflows\checks.yml, "Builds with the game" what tools\check.ps1 -Report says.
     # strict: checked together with what main is now, as two green branches can break each other.
-    Invoke-Gh 'main: only by pull request, with both checks and one review by somebody who didn''t push last, for the owner too' @('api', '-X', 'PUT', "repos/$Repo/branches/main/protection", '--input', '-') (ConvertTo-Json -Depth 5 @{
+    Invoke-Gh 'main: only by pull request, with both checks and one review by somebody who didn''t push last, for the owner too' @('api', '-X', 'PUT', "repos/$Repo/branches/main/protection") (ConvertTo-Json -Depth 5 @{
         required_status_checks = @{ strict = $true; contexts = @('Offline checks', 'Builds with the game') }
         required_pull_request_reviews = @{ required_approving_review_count = 1; dismiss_stale_reviews = $true; require_last_push_approval = $true }
         enforce_admins = $true; restrictions = $null; allow_force_pushes = $false; allow_deletions = $false })
