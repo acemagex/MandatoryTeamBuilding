@@ -9,6 +9,8 @@
 param([string]$Downloads = '', [string]$Blender = "$env:ProgramFiles\Blender Foundation\Blender 5.1\blender.exe")
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+$ownTemp = & "$PSScriptRoot\..\..\tools\own-temp.ps1"
+try {
 if (-not $Downloads) { $Downloads = Join-Path (Split-Path (git -C $root rev-parse --path-format=absolute --git-common-dir) -Parent) 'local\sounds' }
 if (-not (Test-Path -LiteralPath $Downloads)) { throw "The downloads aren't in $Downloads. Which they are: docs\design\sound-and-ui-sounds.md" }
 
@@ -25,3 +27,5 @@ dotnet build "$PSScriptRoot\sounds\MakeSounds.csproj" --configuration Release --
 if ($LASTEXITCODE) { throw 'MakeSounds did not compile' }
 & "$root\test\obj\MakeSounds.exe" $Downloads $decoded "$root\sounds" "$root\reference\assets.csv"
 if ($LASTEXITCODE) { throw 'The takes were not made' }
+}
+finally { & "$PSScriptRoot\..\..\tools\own-temp.ps1" -Back $ownTemp }

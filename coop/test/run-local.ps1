@@ -56,6 +56,8 @@ if ($Builder -and $Role -notin @{ first = @('close'); save = @('host'); play = @
 if ($Without -and $Role -ne 'close') { throw '-Without is for -Role close: every other test is done by our mod' }
 if ($Hidden -and $Role -eq 'close') { throw '-Hidden is not for -Role close: only a test keeps the game from holding the mouse' }
 if (Get-Process $GameProcess -ErrorAction SilentlyContinue) { throw 'The game is already running.' }
+$ownTemp = & "$PSScriptRoot\..\..\tools\own-temp.ps1"
+try {
 if ($Hidden) { . "$PSScriptRoot\hidden.ps1"; if (-not (Test-OwnRegistry)) { throw $notOwnRegistry } }
 . "$PSScriptRoot\aside.ps1"
 Restore-Aside $Game   # left by one that was killed
@@ -104,7 +106,7 @@ if ($FromZip) {
     $zip = "$PSScriptRoot\..\dist\MandatoryTeamBuilding-$version-$($build.Substring(0, 8))-for-friends.zip"
     if (-not (Test-Path -LiteralPath $zip)) { throw "There is no $zip. tools\release.ps1 makes it" }
     Remove-Item -LiteralPath "$Game\BepInEx\plugins\ShipCoop.dll" -Confirm:$false   # or a zip without the mod would pass, with the one that is there
-    $unpacked = Join-Path ([IO.Path]::GetTempPath()) ('shipcoop-zip-' + [Guid]::NewGuid().ToString('N'))
+    $unpacked = "$env:TEMP\zip-$PID"
     try {
         Expand-Archive -LiteralPath $zip -DestinationPath $unpacked
         $inside = @(Get-ChildItem -LiteralPath "$unpacked\BepInEx" -Recurse -File | ForEach-Object { $_.FullName.Substring((Resolve-Path -LiteralPath $unpacked).Path.Length + 1) })
@@ -197,8 +199,9 @@ try {
     if ($Hidden -and (Get-Process $GameProcess -ErrorAction SilentlyContinue)) { & $tellOurs -1; throw "Somebody has opened $GameProcess meanwhile, so ours doesn't start" }
     if ($Role -ne 'close') { Copy-Item "$PSScriptRoot\..\ShipCoop.Tests.dll" $tests -Force; [IO.File]::WriteAllLines($plan, $steps) }
     $began = Get-Date
-    # Hidden, ours is the one that this starts. Otherwise Steam starts it, and there was none before.
-    if ($Hidden) { $id = [HiddenDesk]::Start("$Game\$GameProcess.exe", '1161580'); & $tellOurs $id } else { & $Launcher -applaunch 1161580 }
+    # Hidden, ours is the one that this starts. Otherwise Steam starts it, and there was none before. When Steam isn't open yet, this opens it, and it
+    # and every game from it keep the temp folder that it is given then. So that isn't ours, which is gone after the run.
+    if ($Hidden) { $id = [HiddenDesk]::Start("$Game\$GameProcess.exe", '1161580'); & $tellOurs $id } else { & "$PSScriptRoot\..\..\tools\own-temp.ps1" -Outside { & $Launcher -applaunch 1161580 } }
     $ourGames = { Get-Process $GameProcess -ErrorAction SilentlyContinue | Where-Object { -not $Hidden -or $_.Id -eq $id } }
     $end = $began.AddMinutes($Minutes)
     $started = $false; $gaveBack = $false; $menu = $null; $asked = $false; $said = $false; $byItself = $false
@@ -252,3 +255,5 @@ if ($Torn) {   # the moment of each death, as the one who died says it, against 
 if ($Training) { "The other player was told why hosting ended. RESULT $(if (Select-String -Path "$PSScriptRoot\obj\peer-1.txt" -SimpleMatch 'ended: The host has started a training') { 'PASS' } else { 'FAIL' })" }
 '== game'; Get-Item "$PlayerFolder\Player.log" -ErrorAction SilentlyContinue | Where-Object LastWriteTime -ge $began |   # not the one of an earlier start
     Select-String -Pattern 'Mandatory Team Building|ShipCoop|Exception' | ForEach-Object Line
+}
+finally { & "$PSScriptRoot\..\..\tools\own-temp.ps1" -Back $ownTemp }

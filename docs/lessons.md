@@ -105,6 +105,9 @@ Things that went wrong once and could again. One entry each: the rule, why, the 
 - **`node ""` ends with 0 and says nothing.** A script that asks `node "$list" slots` whether the PC is free took a clone without the setting for a free PC, as `$list` was empty. Look whether the path is there before you call it, and say what is missing. (2026-12-29)
 - **Windows PowerShell breaks a longer error over several lines, wherever the window ends.** A proof looked for a whole sentence with a path in it, and failed though the script had said just that. In a pattern for an error, ask for its first words only. (2026-12-29)
 - **A video in a browser is a load like any other.** Stills were being picked out of films, page after page, when somebody else's measurement began on the same PC, and its first minutes had them running beside it. Look whether something is being measured before each page, not only before the first. (2026-12-29)
+- **Git takes a folder inside a repository for a part of it.** A copy in `local\temp` that has no `.git` of its own finds ours, and `git add` in there would stage into ours. `tools\own-temp.ps1` sets `GIT_CEILING_DIRECTORIES`, which ends git's search there. (2026-12-29)
+- **Windows gives the number of a process out again.** So a folder that has only `$PID` in its name can belong to a script that is long gone, while that number runs something else. `tools\own-temp.ps1` puts the start of the process beside it. (2026-12-29)
+- **That a script leaves nothing behind doesn't show where it wrote.** The old scripts took their files out of the system's temp folder again, so looking there afterwards found nothing wrong. The proof sets `TEMP` to a folder that doesn't exist: whatever writes there makes it, or stops with an error. A PowerShell that starts makes that folder too, before the first line of its script, so the proof calls the script without a new one. (2026-12-29)
 
 ## The game
 

@@ -5,7 +5,7 @@
 #   tools\check.ps1 -Quick   only the quick ones, on what is staged. The pre-commit hook runs this
 #
 # Quick checks: no marks of a clash that a merge left behind, the version and protocol number agree everywhere, no two runs in the game have the same number, no game
-# files or binaries of unknown origin, no personal paths, links between docs work, no likely secrets (tools\secret-scan.ps1; -Quick looks for those only in the
+# files or binaries of unknown origin, no personal paths, links between docs work, no script that writes into the system's temp folder, no likely secrets (tools\secret-scan.ps1; -Quick looks for those only in the
 # files that are staged).
 # Every problem is listed before it stops, and the exit code is 0 only when there are none.
 # coop\tools\test-tools.ps1 proves that each check fails when it should.
@@ -17,6 +17,8 @@ $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false) } catch { }   # git writes file names as UTF-8
 $script:problems = 0
+$ownTemp = & "$PSScriptRoot\own-temp.ps1"
+try {
 
 function Show-Result([string]$name, [object[]]$found) {
     $found = @($found | Where-Object { $_ })
@@ -28,7 +30,7 @@ function Show-Result([string]$name, [object[]]$found) {
 
 # What git has staged, or committed when nothing is, laid out as files. The checks read that and not the folder,
 # where a file may be newer than what is being committed, or not be in git at all.
-$snapshot = Join-Path ([IO.Path]::GetTempPath()) ('shipcoop-check-' + [Guid]::NewGuid().ToString('N'))
+$snapshot = "$env:TEMP\check-$PID"
 New-Item -ItemType Directory $snapshot | Out-Null
 try {
     git checkout-index --all --force "--prefix=$($snapshot -replace '\\', '/')/"
@@ -177,10 +179,21 @@ try {
         # Uncommitted work is in the build but not in the merge, so the answer would be about something else.
         Show-Result 'everything is committed' @(git status --porcelain)
     }
+    # ---- What scripts write only for the moment
+
+    # Theirs is a folder in local\temp of their own clone, where everybody sees what a stopped one left, and the next one clears it.
+    function Test-Temporary {
+        foreach ($f in $files | Where-Object { $_ -like '*.ps1' }) {
+            $text = Read-Snapshot $f; $hit = [regex]::Match($text, 'GetTemp(?:Path|FileName)|New-TemporaryFile|\$env:TE?MP\b|\bdotnet build\b')
+            if ($hit.Success -and $text -notmatch 'own-temp\.ps1') { "${f}: with '$($hit.Value)' it writes into the system's temp folder. Let it call tools\own-temp.ps1 first, whose top says how" }
+        }
+    }
+
     Show-Result 'merges finished' @(git -c core.quotePath=false grep --cached -nIE '^(<<<<<<<|>>>>>>>)( |$)'); Show-Result 'version and protocol number' @(Test-Versions); Show-Result 'numbers of the runs in the game' @(Test-Runs)
     Show-Result 'game files and origins' @(Test-Origins)
     Show-Result 'personal paths' @(Test-Personal)
     Show-Result 'links between docs' @(Test-Links)
+    Show-Result 'temporary files' @(Test-Temporary)
     $said = @(& "$PSScriptRoot\secret-scan.ps1" -Staged:$Quick -Ignore "$root\.secret-scan-ignore")
     Show-Result 'secrets' $(if ($LASTEXITCODE) { $said } else { @() })
 }
@@ -206,3 +219,5 @@ if ($Report) {
 if ($script:problems) { "$($script:problems) problem$(if ($script:problems -ne 1) { 's' }) found"; exit 1 }
 if ($Quick) { 'Quick checks passed' } else { "All checks passed for $(git rev-parse --short HEAD)" }
 exit 0
+}
+finally { & "$PSScriptRoot\own-temp.ps1" -Back $ownTemp }

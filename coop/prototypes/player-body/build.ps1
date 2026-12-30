@@ -20,6 +20,8 @@ if (-not $Bench) { "Nothing to do without -Bench: the body is in the mod now, an
 if ($Inside -and ($Clips -or $StandIns -or $Scene)) { throw '-Inside is a run of its own, without clips' }
 if (-not $Shapes) { throw 'Say with -Shapes where the extracted shapes are: the rig session has them in local\proto of its worktree' }
 $out = "$here\local\player-body"
+$ownTemp = & "$here\..\tools\own-temp.ps1"
+try {
 . "$Mod\tools\quiet-pc.ps1"
 Wait-ForTurn $(if ($SlotTool) { $SlotTool } else { $SlotToolHere }) $Game
 
@@ -37,3 +39,5 @@ if ($Scene -and -not $StandIns) { $StandIns = $Clips }   # the bench goes by the
 $with = @((Resolve-Path $Shapes).Path, "$out\pictures"); foreach ($folder in $Clips, $StandIns) { if ($folder) { $with += (Resolve-Path $folder).Path } }; if ($Scene) { $with += $Scene }; if ($Inside) { $with += 'inside' }
 & "$out\Bench\Bench.exe" $with | Out-Host
 if ($LASTEXITCODE) { throw 'The bench failed' }
+}
+finally { & "$here\..\tools\own-temp.ps1" -Back $ownTemp }
