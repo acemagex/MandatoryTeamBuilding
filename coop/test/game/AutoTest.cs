@@ -289,7 +289,7 @@ namespace ShipCoop
             if (Get("role", "host") == "steam") { yield return SteamSelfTest(); yield break; }
             var builder = Get("builder", "");   // the ship builder is in the game too, and what is done with it
             if (Get("role", "host") == "values") { yield return Menu(); yield return UiTest.Kept(mCoop, mFolder, Say); if (builder != "") { BuilderTest.Say(Say); yield return BuilderTest.Menu(mCoop, mFolder, Say); } yield break; }
-            var limp = Get("role", "host") == "limp"; var wounds = Get("role", "host") == "wounds"; var suffering = Get("role", "host") == "suffering"; var bodies = limp || wounds || suffering || Get("role", "host") == "bodies";   // the suits that bend, with numbers and pictures, and what becomes of them at a death
+            var limp = Get("role", "host") == "limp"; var wounds = Get("role", "host") == "wounds"; var smoke = Get("role", "host") == "smoke"; var suffering = smoke || Get("role", "host") == "suffering"; var bodies = limp || wounds || suffering || Get("role", "host") == "bodies";   // the suits that bend, with numbers and pictures, and what becomes of them at a death
             var looks = bodies || Get("role", "host") == "looks";   // photographs the player models
             var host = looks || Get("role", "host") == "host";
             Sharing.TestStuck = Get("share", "0").Contains("j");   // j: joining, let chunks stay joined that came loose on the host's PC
@@ -404,7 +404,7 @@ namespace ShipCoop
                 }
             }
             if (Get("cuts", "0") == "1") { yield return Steps.Seconds(3); yield return CutTest.Run(mCoop, levels, mFolder, Say); yield break; }
-            if (looks) { yield return Steps.Seconds(2); yield return limp ? LimpTest.Run(mCoop, mFolder, Say) : wounds ? WoundTest.Run(mCoop, mFolder, Say) : suffering ? SufferingTest.Run(mCoop, mFolder, Say) : bodies ? BodyTest.Run(mCoop, mFolder, Say) : Gallery.Run(mCoop, mFolder, Say); yield break; }
+            if (looks) { yield return Steps.Seconds(2); yield return limp ? LimpTest.Run(mCoop, mFolder, Say) : wounds ? WoundTest.Run(mCoop, mFolder, Say) : suffering ? SufferingTest.Run(mCoop, mFolder, Say, smoke) : bodies ? BodyTest.Run(mCoop, mFolder, Say) : Gallery.Run(mCoop, mFolder, Say); yield break; }
             Say("In the bay, parts checked: " + (mCoop.Result != null));
             if (Get("byhand", "0") == "1") { yield return Steps.Seconds(2); yield return HandTest.Run(mCoop, mFolder, Get("with", "") == "crew", Say); yield break; }
             if (solo && Get("share", "0").Contains("S")) { yield return SoundTest.Run(mFolder, Say); yield break; }   // S: other players' tools, recorded from known places
