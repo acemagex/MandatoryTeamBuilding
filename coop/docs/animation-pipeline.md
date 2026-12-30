@@ -65,6 +65,7 @@ Some moments belong to the game: a blow lands 18 ticks after its warning, a hand
 
 ## Only the weightless suit
 
+- **A move needs no film where the posture is known and something else sets the hands** (the owner, 2026-12-29). The floating idle has none: how a body without weight hangs has been measured, by NASA. Nor has the tool held ready: the tool sets the hand. **A film stays the rule for every move with a course of its own,** such as switching tools. Without a film, too, the owner sees the key poses first.
 - **Hands that touch the body** follow [their own page](design/hands-on-the-suit.md): a path on the skin, IK for the arm, the hand tied to the body part by Cascadeur's constraints before physics. `contact.py`, `fast.py`, `spin.py`, `through.py`, `arms.py` and `spine.py` are clean, or the report names what is over the limit, the last three on the whole move and not only on its contacts.
 - **A film made under gravity gives the order and the poses, never the tempo.** The owner on burning at Evilspeak's times: "The movements actually need to slow dramatically, as a consequence of space." A heavy suit starts slowly, drifts on and is hard to stop. Plan fewer beats with more room between them; don't stretch a finished clip. **The owner chose half the film's speed,** so that is the limit, by `tempo.py`: hands at most 3.0 m/s, the chest 110° and the head 90° a second. A blow from outside may be faster while it lands.
 

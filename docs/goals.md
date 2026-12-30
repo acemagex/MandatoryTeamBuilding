@@ -216,6 +216,14 @@ The owner's answers to the choices in [Damage and death](../coop/docs/design/dam
   - **Broken:** "Broken body parts need to be procedural, not animated as a single state."
   - **Crushed:** no stretching or flattening, as the suit wouldn't stay pressed together. "I think crushing leaves visual indicators of the suit being actually broken, but doesn't need to squish the body in this deterministic way."
 
+## Decisions (2026-12-29)
+
+- **The three quiet moves** (floating idle, tool held ready, switching tools) are finished from the key poses that the owner has seen: "Yes, finish all three". Only switching tools goes by a film.
+- **How the dead look, seen in the game:**
+  - **Broken:** good as they are now, with joints that break where and how the blow hit.
+  - **By current:** the new cramps, with jerks to the side and joints that lock, are used.
+  - **Crushed:** the drawn cracks go. "Those don't look like cracks at all. You're gonna need a better method to make that looks convincing." Hard plates may be pushed in, procedurally: "Overlaying a texture didn't work, and just squashing the model didn't work, because that's not how it would look in reality. That is the reasoning for those decisions." So the plate's own shape breaks where the blow hit, and the body and the cloth keep theirs. The owner sees a picture beside real references before it goes into the game.
+
 ## Limits
 
 - Never commit the game's own files, or models, textures, sounds or animations taken from it. The mod loads those from each player's own copy. Extracted copies for local work go in `local/`, which git ignores.

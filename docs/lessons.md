@@ -102,6 +102,7 @@ Things that went wrong once and could again. One entry each: the rule, why, the 
 - **`$PWD` inside `{ … }.GetNewClosure()` is the folder from when the block was made,** not the one where it runs. A rehearsal wrote its file into another worktree's path, and stopped as that folder wasn't there. Write `$(Get-Location)` in such a block. (2026-12-29)
 - **`node ""` ends with 0 and says nothing.** A script that asks `node "$list" slots` whether the PC is free took a clone without the setting for a free PC, as `$list` was empty. Look whether the path is there before you call it, and say what is missing. (2026-12-29)
 - **Windows PowerShell breaks a longer error over several lines, wherever the window ends.** A proof looked for a whole sentence with a path in it, and failed though the script had said just that. In a pattern for an error, ask for its first words only. (2026-12-29)
+- **A video in a browser is a load like any other.** Stills were being picked out of films, page after page, when somebody else's measurement began on the same PC, and its first minutes had them running beside it. Look whether something is being measured before each page, not only before the first. (2026-12-29)
 
 ## The game
 
