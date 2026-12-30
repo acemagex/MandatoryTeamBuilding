@@ -661,14 +661,28 @@ Against 7.5 to 100 kg nothing happens below 10 m/s, and from there on the same. 
 
 | | |
 |---|---|
-| **When** | Two different things, each over 100 kg, both moving towards you from opposite sides, both within 1 m: dead at once. Each must be fast enough: 5 m/s at 100 kg, 0.75 m/s from 750 kg. **A still wall never counts:** against one, it is an impact |
+| **When** | Two different things, each over 100 kg, both moving towards you, at least 90° apart, both within 1 m: dead at once. Each is judged alone and must be fast enough, against the world and not against you: 5 m/s at 100 kg, 0.75 m/s from 750 kg, and evenly less in between. What the game moves by itself counts as 750 kg, and any speed is enough. **A still wall never counts:** against one, it is an impact |
 | **You** | The game's own warning from 3 m: sound, markers on both things, hands up |
 | **Others** | See a limp body come out when the parts move apart |
-| **Body** | **Limp, and in its own shape** (the owner, 28 December 2026). The suit is broken [where the two things met it](#17-how-the-dead-look), and the limb that was met gives way as after a blow. Full: blood to the sides, stains on both parts |
+| **Body** | **Limp, and in its own shape** (the owner, 28 December 2026). What is hard on the suit is pressed in [on both sides](#17-how-the-dead-look), and the limb that was met gives way as after a blow. Full: blood to the sides, stains on both parts |
+| **How hard** | By the push between the two: `mA * mB / (mA + mB) * (vA + vB)`, of each speed only what goes towards you. 500 kg m/s, the least with which the game kills anybody, is light, and from there it grows evenly up to hard, at 20 times that (`deaths.crushHard`). Nothing is harder than hard |
 | **Named** | Who last had one of the two |
 | **Survivable** | No, but the warning gives time |
 | **From the game** | Victim: `sfx_player_death_crushed`. Others: `sfx_dirtyAir_impact_m_body`, `sfx_hazard_vaporize_glass_medium` |
 | **Missing** | Sounds 2 and 7 |
+
+**What that is in play** (`Might.cs`, [test group `might`](../../test/MightTests.cs)). The game kills or doesn't, and has no number for how hard it was. It never looks at the two together, so the least push that kills isn't the same for all weights: 500 kg m/s at 100 kg, 1220 at 425 kg, 560 at 750 kg, and more and more above that.
+
+| What crushes somebody | Push in kg m/s | How hard |
+|---|---|---|
+| Two parts that were each pushed once with the grapple, whatever they weigh | 1500 | 11% |
+| A wall panel that is blown off at 8 m/s, against a drifting piece of 10 t | 3400 | 30% |
+| Two parts of 1.2 t on one tether, 10 m apart | 4900 | 46% |
+| Two parts of 2 t, the same | 5900 | 57% |
+| Two pieces of 5 t, the same | 7100 | 70% |
+| Two pieces of 5 t, 20 m apart, or any two of more than 14 t | 10 000 and more | 100% |
+
+The weights are the game's own. The speeds on a tether are worked out with the game's formulas for its rope, and not measured. Small parts all lie in the lowest eighth: that is the price of an even scale. With 10 times instead of 20, nearly everything on a tether would be at the hardest, and with 30 only pieces of the hull.
 
 ### D15. Furnace
 
@@ -1275,7 +1289,7 @@ The owner saw pictures and films of the dead on 28 December 2026, and [decided h
 | **Frozen** | Every joint is locked, for good. Frost never comes without that: whoever dies of lost pressure is as stiff | Nothing |
 | **By current** | Cramps for 4 s, by turns. **Tense:** the joints of whole limbs lock together for about 0.6 s, the first time all of them: the back arches or curls, arms are drawn in before the chest, one side is stronger than the other, and all of it trembles in every direction. **Loose:** everything lets go at once. In between single limbs jerk. Four rules of the host: how long, how long one holds, how much it trembles, how far it bends | Nothing: the owner said yes to a film of it on 2026-12-29, as [the rule for animations](../animation-pipeline.md#what-the-mods-code-works-out) asks |
 | **Broken** | Worked out from the blow: the one to three joints nearest to it give way to where it pushed them, further with more speed. The physics drives them there hard for 0.2 s, lets go little by little until 0.6 s, and from then on they hang loosely around that. No pose is set anywhere, so no two of them look the same. Three rules of the host: how far for each m/s, how far at most, how strongly it holds | A yes from the owner to pictures of real deaths. A bone that breaks between two joints isn't in it |
-| **Crushed** | Limp, in their own shape: nothing is pressed or stretched. **Where each of the two things met them the suit is broken** (`Crush`): up to three plates crack into two or three pieces that stand off unevenly, with a pale bare edge where the paint came off, small pieces near by sit crooked, and the cloth is torn open in one or two places, with dark lining behind it. A helmet that was met is burst. Air shoots out at both places for 6 s, weaker and weaker. It shows at every level of the gore setting, whatever the suit was like before; only the blood goes by that setting. Two rules of the host: how long the tears are, and how long the air lasts | A yes from the owner to pictures of real deaths. Torn hoses aren't in it |
+| **Crushed** | Limp, in their own shape: neither the body nor the cloth is pressed or stretched. **What is hard on the suit has gone in as far as the two things did** (`Crush`): the chest plate, the pack and the helmet each end in one flat face on the side that was met, over their whole width, folded and cracked into a few large pieces with dark bare edges, and small parts on them go in with what they sit on. **How far depends on how hard it was** ([D14](#d14-crushed)): a plate by 30 to 55% of its thickness, the pack by 22 to 40%, the helmet by 16 to 30%. **The visor** goes in with the helmet's frame and stays in it: the same glass, cracked from edge to edge into a few big pieces that lie a little askew. A light crushing leaves it whole, a hard one takes a piece or two out at the rim, and it is dark behind them. Bits of glass fly off, 3 to 12 of them. Air shoots out on both sides for 6 s, weaker and weaker. It shows at every level of the gore setting, whatever the suit was like before; only the blood goes by that setting. Two rules of the host: how much push is the hardest, and how long the air lasts | Nothing: the owner has said yes to the plates at all strengths, and to the visor as drawn (2026-12-30). Torn hoses aren't in it |
 
 - **What the owner judges comes from a real death in the game, or the picture says that a test has posed it.** Two of these pictures were posed: the broken body in one fixed pose, and a frosted one without its lock.
-- The message about a death changes with it (`Fallen`): no flatness any more, where to each broken joint is bent, and where the suit is broken. [The messages](../network-messages.md) have the number.
+- The message about a death changes with it (`Fallen`): no flatness any more, where to each broken joint is bent, where the two things have stopped that crushed somebody, and how hard they did. [The messages](../network-messages.md) have the number.

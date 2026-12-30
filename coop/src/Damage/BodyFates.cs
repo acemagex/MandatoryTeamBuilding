@@ -38,9 +38,9 @@ namespace ShipCoop
                     if (crushed) against = At(hurt.Against);
                 }
                 var fate = Fates.Of(cause, on, speed, hit, way, stands, body != null && Coop.Dead.ByReactor(body.position, Dials.Deaths.Gone));
-                if (crushed && stands != null) fate = Fates.Crushed(fate, Coop.Kit.Look.Shape, stands, hit.Value, against, way, hurt.Fast);
+                if (crushed && stands != null) fate = Fates.Crushed(fate, Coop.Kit.Look.Shape, stands, hit.Value, against, way, hurt.Fast, Might.Of(hurt.Push, Dials.Deaths.CrushHard));
                 fate = Wire.Parse(Wire.Write(fate.Write), Fate.Read);   // as the others get it, or the suit would break in another way here
-                if (fate.Any) Coop.Log.LogInfo("Bodies: this death (" + cause + (on == Element.None ? "" : ", with " + on + " on them") + ") leaves a body that is " + fate);
+                if (fate.Any) Coop.Log.LogInfo("Bodies: this death (" + cause + (on == Element.None ? "" : ", with " + on + " on them") + (crushed ? ", with " + hurt.Push.ToString("F0") + " kg m/s" : "") + ") leaves a body that is " + fate);
                 return fate;
             }
             catch (Exception e) { Coop.Blew(sFuse, e); return Fate.Whole; }

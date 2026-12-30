@@ -52,6 +52,7 @@ namespace ShipCoop
         // ---- The others
 
         const int Dots = 256, Wide = 16;       // what the game's effects start from: a picture of so many places
+        static readonly Vector3 Visor = new Vector3(0, 0.05f, 0.15f);   // on the bone of the head
         const float Follow = 0.1f;             // seconds between two looks at where the limbs are now
         const float Fades = 4;                 // seconds that what already burns goes on after the end
 
@@ -202,7 +203,7 @@ namespace ShipCoop
             if (one.Seen.Breaks)
             {
                 Broke++; Sound(ref one.Source, middle, "sfx_hazard_vaporize_glass_medium");
-                var glass = head.TransformPoint(new Vector3(0, 0.05f, 0.15f)); OurBlood.Make(Spill.Glass, glass, head.forward, 1, AirAt.Is(glass), (uint)Broke, default, avatar.Player);
+                var glass = head.TransformPoint(Visor); OurBlood.Make(Spill.Glass, glass, head.forward, 1, AirAt.Is(glass), (uint)Broke, default, avatar.Player);
             }
             if (one.Seen.Coughs) { Coughs++; body?.Clips.Act("cough"); }   // there is no such clip yet, so nothing moves
         }

@@ -17,22 +17,23 @@ namespace ShipCoop
         readonly P3[] mGives;             // for each of those, where to the blow has bent it (Limbs.Bent), or null when nobody knows
         public P3 Gives(int limb) => mGives == null ? new P3() : mGives[limb];
 
-        readonly Met[] mCrushed;          // where the two things met the body that crushed them, and the suit is broken there. Null for everybody else
+        readonly Met[] mCrushed;          // where the two things have stopped that crushed them (Crush.Meets), and what is hard on the suit is broken there. Null for everybody else
         public Met[] Crushed => mCrushed;
+        public readonly byte Might;       // how hard they did that, from 0 for the least that kills to 255 (Might.cs)
 
         public static readonly Fate Whole = new Fate();
 
         public readonly bool Gone;        // nothing is left of it but soot: a reactor blew up beside them. Then the rest of this says nothing
 
-        public Fate(Coat coat = Coat.None, bool stiff = false, int broken = 0, bool gone = false, P3[] gives = null, Met[] crushed = null)
+        public Fate(Coat coat = Coat.None, bool stiff = false, int broken = 0, bool gone = false, P3[] gives = null, Met[] crushed = null, byte might = 0)
         {
             if (gone) { Gone = true; return; }
-            Coat = coat; Stiff = stiff; Broken = broken; if (broken != 0) mGives = gives; if (crushed != null && crushed.Length > 0) mCrushed = crushed;
+            Coat = coat; Stiff = stiff; Broken = broken; if (broken != 0) mGives = gives; if (crushed != null && crushed.Length > 0) { mCrushed = crushed; Might = might; }
         }
 
         public bool Any => Coat != Coat.None || Stiff || Broken != 0 || Gone || mCrushed != null;
 
-        // ---- In a message: one byte. For one with broken joints two more, and three for each of those. For one who was crushed one more, and ten for each place
+        // ---- In a message: one byte. For one with broken joints two more, and three for each of those. For one who was crushed two more, and ten for each place
 
         const int CoatBits = 3, StiffBit = 4, BrokenBit = 8, GoneBit = 32, CrushedBit = 64;   // 16 was a flat one, until 0.54.0
 
@@ -42,7 +43,7 @@ namespace ShipCoop
         {
             w.Write((byte)((int)Coat | (Stiff ? StiffBit : 0) | (Broken != 0 ? BrokenBit : 0) | (Gone ? GoneBit : 0) | (mCrushed != null ? CrushedBit : 0)));
             if (Broken != 0) w.Write((ushort)Broken); for (var i = 0; i < Limbs.Count; i++) if (Limbs.Has(Broken, i)) { var to = Gives(i); foreach (var turn in new[] { to.X, to.Y, to.Z }) w.Write((sbyte)Math.Round(Math.Max(-Furthest, Math.Min(Furthest, turn)) / Step)); }
-            if (mCrushed != null) { w.Write((byte)mCrushed.Length); foreach (var met in mCrushed) met.Write(w); }
+            if (mCrushed != null) { w.Write((byte)mCrushed.Length); foreach (var met in mCrushed) met.Write(w); w.Write(Might); }
         }
 
         public static Fate Read(BinaryReader r)
@@ -51,11 +52,11 @@ namespace ShipCoop
             if (bits == GoneBit) return new Fate(gone: true);
             var broken = 0; P3[] gives = null; if ((bits & BrokenBit) != 0) { broken = r.ReadUInt16(); if (broken == 0 || (broken & ~Fates.AllJoints) != 0) throw new InvalidDataException("Bad joints"); }
             if (broken != 0) { gives = new P3[Limbs.Count]; for (var i = 0; i < Limbs.Count; i++) if (Limbs.Has(broken, i)) { gives[i] = new P3(r.ReadSByte() * Step, r.ReadSByte() * Step, r.ReadSByte() * Step); if (gives[i].Length > Furthest * 1.01f) throw new InvalidDataException("Bad bend"); } }
-            Met[] crushed = null; if ((bits & CrushedBit) != 0) { var many = r.ReadByte(); if (many == 0 || many > Crush.Most) throw new InvalidDataException("Bad places"); crushed = new Met[many]; for (var i = 0; i < many; i++) crushed[i] = Met.Read(r); }
-            return new Fate(coat, (bits & StiffBit) != 0, broken, gives: gives, crushed: crushed);
+            Met[] crushed = null; byte might = 0; if ((bits & CrushedBit) != 0) { var many = r.ReadByte(); if (many == 0 || many > Crush.Most) throw new InvalidDataException("Bad places"); crushed = new Met[many]; for (var i = 0; i < many; i++) crushed[i] = Met.Read(r); might = r.ReadByte(); }
+            return new Fate(coat, (bits & StiffBit) != 0, broken, gives: gives, crushed: crushed, might: might);
         }
 
-        public override string ToString() => !Any ? "whole" : Gone ? "gone" : string.Join(", ", new[] { Coat == Coat.None ? null : Coat.ToString().ToLowerInvariant(), Stiff ? "stiff" : null, Broken == 0 ? null : "broken at " + string.Join(" and ", Enumerable.Range(0, Limbs.Count).Where(i => Limbs.Has(Broken, i)).Select(i => Bones.Names[Limbs.Bone[i]])), mCrushed == null ? null : "crushed at " + string.Join(" and ", mCrushed) }.Where(s => s != null));
+        public override string ToString() => !Any ? "whole" : Gone ? "gone" : string.Join(", ", new[] { Coat == Coat.None ? null : Coat.ToString().ToLowerInvariant(), Stiff ? "stiff" : null, Broken == 0 ? null : "broken at " + string.Join(" and ", Enumerable.Range(0, Limbs.Count).Where(i => Limbs.Has(Broken, i)).Select(i => Bones.Names[Limbs.Bone[i]])), mCrushed == null ? null : "crushed at " + string.Join(" and ", mCrushed) + ", " + Math.Round(ShipCoop.Might.Share(Might) * 100) + "% hard" }.Where(s => s != null));
     }
 
     public static class Fates
@@ -86,17 +87,18 @@ namespace ShipCoop
 
         const float Within = 0.25f;   // metres: a joint further from the place than this holds
 
-        // On top of what the cause alone leaves: the suit is broken where the one and the other thing met it, and the limb that was met gives way, as after a blow. way: of the first one; the other one comes the other way. speed: of the faster one.
-        public static Fate Crushed(Fate fate, BodyShape suit, Joints pose, P3 one, P3 other, P3 way, float speed)
+        // On top of what the cause alone leaves: what is hard on the suit gives way on both sides, by how hard they met, and the limb that is nearest to the one and to the other thing bends, as after a blow.
+        // one, other: the nearest place of each thing. way: from the one to the other, as both are far larger than a body, and so faces to it. speed: of the faster one. might: as Might.Of has it.
+        public static Fate Crushed(Fate fate, BodyShape suit, Joints pose, P3 one, P3 other, P3 way, float speed, byte might)
         {
-            if (fate.Gone || !(way.Length > 0.5f)) return fate; var broken = 0; var gives = new P3[Limbs.Count]; var all = new System.Collections.Generic.List<Met>();
+            if (fate.Gone || !(way.Length > 0.5f)) return fate; var broken = 0; var gives = new P3[Limbs.Count];
             foreach (var (point, push) in new[] { (one, way.Unit), (other, way.Unit * -1) })
             {
-                if (!(Crush.Where(suit, pose, point, push) is Met met)) continue; all.Add(met); if (fate.Stiff) continue;
+                if (fate.Stiff || !(Crush.Where(suit, pose, point, push) is Met met)) continue;
                 var at = pose.At(met.Bone) + pose.Turned(met.Bone) * met.At; var joint = Breaks(pose, at, 1); var limb = Enumerable.Range(1, Limbs.Count - 1).First(i => Limbs.Has(joint, i)); if (Limbs.Has(broken, limb) || (pose.At(Limbs.Bone[limb]) - at).Length > Within) continue;
                 broken |= joint; gives[limb] = Gives(pose, joint, at, push, OneBreaks + speed)[limb];
             }
-            return new Fate(fate.Coat, fate.Stiff, broken, gives: gives, crushed: all.ToArray());
+            return new Fate(fate.Coat, fate.Stiff, broken, gives: gives, crushed: Crush.Meets(pose.Body, suit, pose, way.Unit, Might.Share(might)), might: might);
         }
 
         const float Least = 20, Free = 60;   // degrees: so far past its limit a joint is bent at least; and what bends further than this by itself isn't broken by bending more that way

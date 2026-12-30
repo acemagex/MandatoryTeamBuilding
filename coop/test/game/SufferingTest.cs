@@ -115,10 +115,10 @@ namespace ShipCoop
             sCoop.Dead.Remove(dead); yield return null; yield return null;
         }
 
-        // This player dies, as the game lets somebody die: by fire, by frost, by a knock at the left knee from the front, at the left shoulder from the left and at the head from behind, between two things twice, and by a blast behind them. What that makes of the body comes from what was noticed just before, so the knock and
-        // what crushes them are put in there, as the game's own would be. How each of them looks from close by is in run 133.
+        // This player dies, as the game lets somebody die: by fire, by frost, by a knock at the left knee from the front, at the left shoulder from the left and at the head from behind, between two things twice, and by a blast behind them. What that makes of the body comes from what was noticed just before, so the knock is
+        // put in there, as the game's own would be, and the two things are put before the game itself. How each of them looks from close by is in run 133.
         // From where somebody who was crushed is looked at, as the body has it: from each side that was met. Of all others one picture is enough, from where there is room.
-        static (string From, Vector3 Wish)[] Sides(string named) => named == "Crushed" ? new[] { ("", new Vector3(0.2f, 0.1f, -1)), ("-front", new Vector3(-0.2f, 0.1f, 1)) } : named == "Crushed-side" ? new[] { ("", new Vector3(-0.8f, 0.2f, 0.6f)), ("-right", new Vector3(0.8f, 0, 0.6f)) } : new[] { ("", Vector3.zero) };
+        static (string From, Vector3 Wish)[] Sides(string named) => named == "Crushed" ? new[] { ("", new Vector3(0.2f, 0.1f, -1)), ("-front", new Vector3(-0.2f, 0.1f, 1)), ("-left", new Vector3(-1, 0.1f, 0.2f)) } : named == "Crushed-side" ? new[] { ("", new Vector3(-0.8f, 0.2f, 0.6f)), ("-right", new Vector3(0.8f, 0, 0.6f)) } : new[] { ("", Vector3.zero) };
 
         // Near enough that the body fills the picture, and as near to that side as nothing stands in between.
         static Vector3 Free(LimpBody piece, Vector3 wish, Rigidbody me)
@@ -132,23 +132,32 @@ namespace ShipCoop
         {
             BeamTest.Ready(); var body = BeamTest.Body(); var manager = World.DefaultGameObjectInjectionWorld.EntityManager;
             void Knock(int bone, float speed, Vector3 way) => Noticing.Past.Hit(new Past.Knock { Speed = speed, By = Hurt.Nobody, On = Vectors.V(body.transform.InverseTransformPoint(sCoop.Own.Body.Bone(bone).position)), Way = Vectors.V(way) }, Session.Now);
-            // As the game says it: the nearest place of each of the two things, half a metre from the bones that they met.
-            void Press(int one, int other, Vector3 way, float up = 0) { Vec At(int bone, float off, float up_ = 0) => Vectors.V(body.transform.InverseTransformPoint(sCoop.Own.Body.Bone(bone).position - way * off + body.transform.up * up_)); Noticing.Past.Squeezed(new Past.Knock { Speed = 5, By = Hurt.Nobody, On = At(one, up > 0 ? 0.3f : 0.5f, up), Against = At(other, -0.5f), Way = Vectors.V(way) }, Session.Now); }
+            // By the game's own way: it is told of two things that come from opposite sides, as it would find them itself, and kills by that. What they weigh and how fast they come is known here, so how hard it is is known too. slants: so many degrees beside the player the second one flies, and only the rest of its speed counts.
+            byte Hard(float heavy, float comes, float otherHeavy, float otherComes) => Might.Of(Might.Push(heavy, comes, otherHeavy, otherComes), Dials.Deaths.CrushHard);
+            void Press(Vector3 way, float heavy, float comes, float otherHeavy, float otherComes, float slants = 0)
+            {
+                CrushingThreat Of(Vector3 to, float weighs, float speed, float aside)
+                {
+                    var thing = new GameObject("ShipCoop test thing"); thing.transform.position = body.position - to * 0.6f; var its = thing.AddComponent<Rigidbody>(); its.useGravity = false; its.mass = weighs; UnityEngine.Object.Destroy(thing, 3);
+                    return new CrushingThreat { Transform = thing.transform, Parent = its, Mass = weighs, Speed = speed / Mathf.Cos(aside * Mathf.Deg2Rad), VelocityDir = Quaternion.AngleAxis(aside, Vector3.Cross(to, Vector3.up).normalized) * to, PointToPlayer = to, LocalOffset = Vector3.zero, DistSqr = 0.36f, RequiredSpeed = 0 };
+                }
+                HarmonyLib.AccessTools.Method(typeof(PlayerMotion), "SetCrushState").Invoke(body.GetComponent<PlayerMotion>(), new object[] { new CrushingThreatPair { State = CrushState.Death, ThreatA = Of(way, heavy, comes, 0), ThreatB = Of(-way, otherHeavy, otherComes, slants) } });
+            }
             foreach (var (named, hopes, first) in new (string, Func<Fate, bool>, Action)[]
             {
                 ("Heat", f => f.ToString() == "charred", () => { }), ("Cold", f => f.ToString() == "frosted, stiff", () => { }),
                 ("Impact", f => f.Coat == Coat.None && Limbs.Has(f.Broken, Limbs.LeftShin), () => Knock(Bones.LeftKnee, 15, -body.transform.forward)),
                 ("Impact-side", f => Limbs.Has(f.Broken, Limbs.LeftArm), () => Knock(Bones.LeftShoulder, 15, body.transform.right)),
                 ("Impact-head", f => Limbs.Has(f.Broken, Limbs.Head), () => Knock(Bones.Head, 22, body.transform.forward)),
-                ("Crushed", f => f.Crushed != null && f.Crushed.Length == 2, () => Press(Bones.Spine3, Bones.Spine3, -body.transform.forward)),
-                ("Crushed-side", f => f.Crushed != null && f.Crushed.Length == 2 && Bones.Limb(f.Crushed[0].Bone) == 5, () => Press(Bones.Head, Bones.RightKnee, body.transform.right, 0.2f)),   // from a little above, or the shoulder is nearer than the helmet
+                ("Crushed", f => f.Crushed != null && f.Might == Hard(1200, 4, 9000, 0.75f) && f.Might > 110 && f.Might < 145, () => Press(-body.transform.forward, 1200, 4, 9000, 0.75f, 60)),
+                ("Crushed-side", f => f.Crushed != null && f.Might == 255, () => Press(body.transform.right, 12000, 1, 30000, 0.75f)),
                 ("Explosion", f => f.ToString() == "charred", () => { Noticing.Past.Blast(HurtCause.Explosion, Hurt.Nobody, true, Session.Now); sCoop.Dead.Hears(body.position - body.transform.forward * 1.5f, 500, 5, 60); })
             })
             {
                 var kind = named.Split('-')[0]; yield return Wait(() => sCoop.Own.Body != null && Injury.Living() && !sCoop.Dead.Watching, 30); Player.SetGodMode(Injury.Me(), manager, false);   // in Free Play nobody can die
                 var blown = Gusts.Blown; first(); Injury.Take(Injury.Me(), kind, 1000); yield return Wait(() => sCoop.Dead.Watching, 5); var dead = sCoop.Dead.Own; if (dead == null) { say("SUFFERING, dead by " + kind + ": no body. RESULT FAIL"); break; }
                 var flies = Enumerable.Range(0, Limbs.Count).Where(i => dead.Pieces[0].Limb(i) != null).Select(i => dead.Pieces[0].Limb(i).velocity.magnitude).DefaultIfEmpty(0).Average();
-                yield return Steps.Seconds(2); var piece = dead.Pieces[0]; var fate = piece.Fate; var goes = Suffering.On(dead); yield return Shot("own-" + named.ToLowerInvariant() + "-eyes"); var missed = WoundTest.Missed(piece, sCoop.Kit.Body); blown = Gusts.Blown - blown; var torn = BodyPictures.Torn(piece); var bends = WoundTest.Bent(piece, sCoop.Kit.Body); var aired = AirAt.Is(piece.Middle());
+                yield return Steps.Seconds(2); var piece = dead.Pieces[0]; var fate = piece.Fate; var goes = Suffering.On(dead); yield return Shot("own-" + named.ToLowerInvariant() + "-eyes"); var missed = WoundTest.Missed(piece, sCoop.Kit.Body); blown = Gusts.Blown - blown; var torn = BodyPictures.Torn(piece); var dark = BodyPictures.Dark(piece); var bends = WoundTest.Bent(piece, sCoop.Kit.Body); var aired = AirAt.Is(piece.Middle());
                 yield return Again();
                 foreach (var (from, wish) in Sides(named))
                 {
@@ -156,9 +165,10 @@ namespace ShipCoop
                     for (var end = Time.time + 0.7f; Time.time < end; ) { var there = piece.Middle(); BeamTest.Aim(body, there + way, there); yield return null; }
                     yield return Shot("own-" + named.ToLowerInvariant() + from);
                 }
-                var after = fate.Broken == 0 ? "" : ", each broken joint within " + missed.ToString("F0") + " degrees of where the blow bends it: " + bends; if (kind == "Crushed") after += ", the suit is " + (torn ? "" : "NOT ") + "broken, and " + blown + " puffs of air came out of it" + (aired ? ", as there is air around it" : "");
+                var over = new[] { "Open", "Edge", "Cracked", "Shattered", "mist" }.Where(Suffering.On(dead).Contains).ToArray();   // not before others look at it: whoever looks out of a helmet sees none of that
+                var after = fate.Broken == 0 ? "" : ", each broken joint within " + missed.ToString("F0") + " degrees of where the blow bends it: " + bends; if (kind == "Crushed") after += ", the suit is " + (torn ? "" : "NOT ") + "broken, and " + blown + " puffs of air came out of it" + (aired ? ", as there is air around it" : "") + ", over its visor lies " + (over.Length == 0 ? "nothing" : string.Join(" and ", over)) + ", and " + dark.ToString("F1") + " cm2 of the dark inside lie before its plates";
                 var bent = 0f; if (fate.Stiff) { var froze = piece.Pose(out _, out _); yield return Steps.Seconds(3); bent = piece.Pose(out _, out _).Far(froze); after = ", and 3 s later its joints have moved by at most " + bent.ToString("F1") + " degrees"; }
-                say("SUFFERING, dead by " + named + ": the body is " + fate + after + ", its limbs flew at " + flies.ToString("F1") + " m/s; on it: " + goes.Trim() + Passed(hopes(fate) && (kind != "Heat" && kind != "Explosion" || goes.Contains("smoke")) && (kind != "Explosion" || flies > 5 && flies < 15) && bent < 1 && missed < WoundTest.Near && torn == (kind == "Crushed") && (kind != "Crushed" || aired || blown > 20))); sCoop.Dead.Remove(dead); yield return null; yield return null;
+                say("SUFFERING, dead by " + named + ": the body is " + fate + after + ", its limbs flew at " + flies.ToString("F1") + " m/s; on it: " + goes.Trim() + Passed(hopes(fate) && (kind != "Heat" && kind != "Explosion" || goes.Contains("smoke")) && (kind != "Explosion" || flies > 5 && flies < 15) && bent < 1 && missed < WoundTest.Near && torn == (kind == "Crushed") && (kind != "Crushed" || over.Length == 0 && dark < Darkness.Most && (aired || blown > 20)))); sCoop.Dead.Remove(dead); yield return null; yield return null;
             }
 
             // And once beside a reactor: a burnt body is left, and doesn't vanish (the owner, 2026-12-28).

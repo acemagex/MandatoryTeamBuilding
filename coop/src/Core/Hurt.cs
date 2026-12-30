@@ -51,7 +51,7 @@ namespace ShipCoop
         public bool Placed; public Vec At;    // where on the player, in the world
         public Vec On;                        // of what they hit: the same place as their own body sees it, as that has moved on by the time they die
         public Vec Way;                       // which way it pushes them, one long, or 0 0 0
-        public Vec Against; public float Fast; // of what crushed them: On is where the one thing met them and this is where the other one did, and how fast the faster one was, in m/s
+        public Vec Against; public float Fast, Push;   // of what crushed them: On is where the one thing met them and this is where the other one did, how fast the faster one was, in m/s, and how hard the two met, in kg m/s (Might.cs)
         public bool Came;                     // the part came at them, and not they at it
         public float Strength;                // m/s for what hit them, else the health that it takes
         public float Lost; public int Pips;   // of the health, before upgrades make it less, and of the suit
@@ -62,7 +62,7 @@ namespace ShipCoop
 
         public override string ToString()
         {
-            return Cause + (Last != Cause ? " by way of " + Last : "") + (Cause == HurtCause.Impact || Last == HurtCause.Impact ? " at " + Strength.ToString("F1") + " m/s" : "") + ", health -" + Lost.ToString("F1") + (Pips > 0 ? ", suit -" + Pips : "") + (Deadly ? ", DEADLY" : "");
+            return Cause + (Last != Cause ? " by way of " + Last : "") + (Cause == HurtCause.Impact || Last == HurtCause.Impact ? " at " + Strength.ToString("F1") + " m/s" : "") + (Push > 0 ? " with " + Push.ToString("F0") + " kg m/s" : "") + ", health -" + Lost.ToString("F1") + (Pips > 0 ? ", suit -" + Pips : "") + (Deadly ? ", DEADLY" : "");
         }
     }
 

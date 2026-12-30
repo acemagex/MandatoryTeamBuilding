@@ -99,8 +99,9 @@ namespace ShipCoop
                 foreach (var dead in all)
                 {
                     if (dead.Number <= sLooked) continue; newest = Math.Max(newest, dead.Number); if (dead.Limb || dead.Again || dead.Player < 0 || dead.Player >= sLast.Length) continue;
-                    var last = sLast[dead.Player]; var burst = dead.Crushed != null && Array.Exists(dead.Crushed, m => Bones.Limb(m.Bone) == 5); if (burst) { if (now - last.At > AfterDeath.Fresh) last.Is = new PlayerState(); last.Is.Visor = HelmetState.Gone; last.At = now; } sLast[dead.Player] = new Last { At = double.MinValue };
-                    var one = new OnDead { Of = dead, Goes = new AfterDeath(last.Is, now - last.At, dead.Number, dead.Charred), Since = now }; if (dead.Crushed != null) Bursts(one, burst); if (one.Goes.Was.Packed != 0 || one.Goes.Smokes || one.Air != null) sDead.Add(one);
+                    var last = sLast[dead.Player]; if (dead.Crushed != null && Array.Exists(dead.Crushed, m => Crush.Glass(Coop.Kit.Body, m))) { last.Is.Visor = HelmetState.Whole; last.Is.Fog = false; }   // the glass itself has broken and gone in with the helmet. What we lay on one that still stands would hang above it
+                    sLast[dead.Player] = new Last { At = double.MinValue };
+                    var one = new OnDead { Of = dead, Goes = new AfterDeath(last.Is, now - last.At, dead.Number, dead.Charred), Since = now }; if (dead.Crushed != null) Bursts(one); if (one.Goes.Was.Packed != 0 || one.Goes.Smokes || one.Air != null) sDead.Add(one);
                 }
                 sLooked = newest;
                 for (var i = sDead.Count - 1; i >= 0; i--) if (all.Contains(sDead[i].Of)) Step(sDead[i], now - sDead[i].Since); else { var gone = sDead[i]; sDead.RemoveAt(i); gone.Remove(); }
@@ -150,15 +151,16 @@ namespace ShipCoop
             place = on.position + on.rotation * BodyMeshes.V(met.At); way = on.rotation * -BodyMeshes.V(met.Way.Unit); var limb = piece.Limb(piece.Plan.Limb[met.Bone]); if (limb != null) moving = limb.GetPointVelocity(place); return true;
         }
 
-        // The moment in which somebody was crushed: bits of the suit, and of the helmet if that was met. Blood, which goes to all sides between the two things, only as the gore level has it.
-        static void Bursts(OnDead one, bool helmet)
+        // The moment in which somebody was crushed: bits of the suit, and of the visor if that was met, more of them the harder it was. Blood, which goes to all sides between the two things, only as the gore level has it.
+        static void Bursts(OnDead one)
         {
-            var dead = one.Of; var seed = (uint)dead.Number * 7919 + 5; one.Air = new SuitAir(); one.Jets = new Gust[dead.Crushed.Length];
+            var dead = one.Of; var seed = (uint)dead.Number * 7919 + 5; var glass = false; one.Air = new SuitAir(); one.Jets = new Gust[Math.Min(2, dead.Crushed.Length)]; var much = 0.4f + 0.6f * dead.Hard;   // the first two places are the two sides: air, cloth and blood come out there, once each
             for (var i = 0; i < dead.Crushed.Length; i++)
             {
-                one.Jets[i] = new Gust(); if (!Stands(dead, dead.Crushed[i], out var place, out var way, out var moving)) continue; var air = AirAt.Is(place);
-                OurBlood.Make(Spill.Shreds, place, way, 1, air, seed + (uint)i, moving, dead.Player); if (i == 0) OurBlood.Make(Spill.Crushed, place, way, 1, air, seed + 2, moving);
-                if (helmet && Bones.Limb(dead.Crushed[i].Bone) == 5 && !dead.Watched) OurBlood.Make(Spill.Glass, place, way, 1, air, seed + 3, moving, dead.Player);
+                if (i < one.Jets.Length) one.Jets[i] = new Gust(); if (!Stands(dead, dead.Crushed[i], out var place, out var way, out var moving)) continue; var air = AirAt.Is(place);
+                if (i < one.Jets.Length) OurBlood.Make(Spill.Shreds, place, way, much, air, seed + (uint)i, moving, dead.Player); if (i == 0) OurBlood.Make(Spill.Crushed, place, way, much, air, seed + 2, moving);
+                if (glass || dead.Watched || !Crush.Glass(Coop.Kit.Body, dead.Crushed[i])) continue; glass = true;
+                var on = Coop.Dead.With(dead, dead.Crushed[i].Bone, dead.Crushed[i].At).Figure.Bone(Bones.Head); OurBlood.Make(Spill.Glass, on.TransformPoint(Visor), on.forward, dead.Hard, air, seed + 3, moving, dead.Player);
             }
         }
 

@@ -36,7 +36,7 @@ namespace ShipCoop
         // For making it again (BodiesStay.cs): how it stood when it went limp, what their life had done to it up to this wound, and what was done to it since.
         internal BodyPose Stood; internal Vector3 Place; internal Quaternion Facing; internal List<Scar> Before = new List<Scar>(); internal int Wound = int.MaxValue; internal readonly List<Scar> Scars = new List<Scar>();
         internal bool Again;   // it was made again here
-        internal Met[] Crushed;                 // where two things met them, or null: air shoots out there for a while (SufferingDead.cs)
+        internal Met[] Crushed; internal float Hard;   // where two things met them, or null, and how hard, from 0 to 1: air shoots out there for a while (SufferingDead.cs)
         internal bool Charred;                  // by its death, so it smokes. How each piece looks is LimpBody.Fate
         public DeadBody(int player, Remains remains, bool limb = false) { Player = player; Remains = remains; Limb = limb; }
     }
@@ -156,7 +156,7 @@ namespace ShipCoop
         {
             var fate = death.Fate; if (fate == null || !fate.Any) return; if (death.Pose == null) fate = new Fate(fate.Coat, gone: fate.Gone);
             var body = dead.Pieces[0]; if (fate.Gone) { mCoop.Wounds.Cuts.Then(() => Vanishes(dead, body)); return; }   // not before the holes that somebody is still at
-            dead.Charred = fate.Coat == Coat.Charred; dead.Crushed = fate.Crushed; Become(dead, body, fate, fate.Stiff ? death.Pose : null);
+            dead.Charred = fate.Coat == Coat.Charred; dead.Crushed = fate.Crushed; dead.Hard = Might.Share(fate.Might); Become(dead, body, fate, fate.Stiff ? death.Pose : null);
         }
 
         // Every PC does it by itself, by what the death said. A limb that they had lost before lies elsewhere, and stays.
@@ -372,11 +372,10 @@ namespace ShipCoop
             });
         }
 
-        // Where two things met them the suit is broken (Crush.cs), at every gore level: each place on the piece that has it now, so also on a body that was cut, or made again. Does nothing for anybody else. only: just those of its pieces.
-        internal void Breaks(DeadBody dead, List<LimpBody> only = null)
+        // What is hard on the suit of somebody whom two things have crushed gives way (Crush.cs), at every gore level, on each of these pieces that has some of it. Does nothing for anybody else. One that is made again: BodiesStay.cs.
+        void Breaks(DeadBody dead, List<LimpBody> pieces)
         {
-            var places = (only ?? dead.Pieces).FirstOrDefault()?.Fate.Crushed; if (places == null) return;
-            foreach (var its in places.GroupBy(m => With(dead, m.Bone, m.At))) { var piece = its.Key; if (piece != null && (only == null || only.Contains(piece))) mCoop.Wounds.Cuts.Broken(() => Still(dead, piece), its.ToArray(), Dials.Deaths.CrushTears / 100); }
+            foreach (var piece in pieces) if (piece.Fate.Crushed != null) mCoop.Wounds.Cuts.Broken(() => Still(dead, piece), piece.Fate);
         }
 
         // What waits for its turn. Whatever comes off a piece until then gets the same: a splitsaw that kills somebody cuts them in two first, and both halves are charred.

@@ -34,7 +34,7 @@ namespace ShipCoop
             public static readonly Dial Breaks = Dial.Rule("A blow bends a joint by", 4, 0, 15, "\u00b0 per m/s", "Past what the joint can do. 20\u00b0 from 8.5 m/s on, where the first one breaks, and so much more for each m/s.");
             public static readonly Dial BreaksMost = Dial.Rule("A broken joint, at most", 70, 0, 120, "\u00b0", "No blow bends it further past what it can do.");
             public static readonly Dial BreaksHold = Dial.Rule("A broken joint holds", 40, 0, 100, "%", "How strongly it stays where the blow has bent it, next to a whole suit's stiffness. 0: it dangles.");
-            public static readonly Dial CrushTears = Dial.Rule("A crushed suit tears open over", 25, 0, 60, "cm", "The longest tear at each of the two places. Plates crack around it. 0: the suit stays whole.");
+            public static readonly Dial CrushHard = Dial.Rule("Crushed the hardest from", 20, 2, 100, "times", "The least push that kills between two things leaves the least of it on the suit, and so many times that push the most.").By(1).Next();
             public static readonly Dial CrushAir = Dial.Rule("Air leaves a crushed suit for", 6, 0, 30, "s", "At both places, weaker and weaker.");
             public static readonly Dial Cramps = Dial.Rule("Cramps last", 4, 0, 15, "s", "Of whoever died from current. 0: they are limp at once.");
             public static readonly Dial Tense = Dial.Rule("A cramp holds", 0.6f, 0.1f, 2, "s", "So long the joints lock before they let go. The first one a third longer, the last ones shorter.");
