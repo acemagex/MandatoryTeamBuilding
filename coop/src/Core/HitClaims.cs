@@ -78,7 +78,11 @@ namespace ShipCoop
             public readonly List<KeyValuePair<int, double>> Lately = new List<KeyValuePair<int, double>>();   // whom they hit when
         }
         readonly Dictionary<int, One> mAll = new Dictionary<int, One>();
-        int mNumber;
+        int mNumber;                // of the last wound
+
+        // Every PC hears the numbers of all wounds and sales. Whoever becomes the host in the same ship counts on from there: a wound with a number that is known already would count for nothing, and a sale
+        // up to a lower number than the lost limb's would give nothing back.
+        public void Heard(int number) { if (number > mNumber) mNumber = number; }
 
         One Of(int player) { if (!mAll.TryGetValue(player, out var one)) mAll[player] = one = new One(); return one; }
 
@@ -108,6 +112,7 @@ namespace ShipCoop
         }
         public void Back(int player) { Of(player).Heard.Clear(); }                  // connected anew: a restarted game counts its claims from 1 again, and nothing of before is still on its way
         public int LifeOf(int player) => Of(player).Life;
+        public bool Knows(int player, int life) => mAll.TryGetValue(player, out var one) && one.Known && one.Life == life;
 
         // allowed: the crew rule for cutters. has: whether the shooter has that tool. wound: what to tell everyone.
         public Refusal Judge(int shooter, HitClaim claim, bool allowed, bool has, byte wide, int seed, double now, out WoundNews wound)
@@ -154,12 +159,14 @@ namespace ShipCoop
 
         // They buy a new limb for themselves. Whoever cut it off pays, as with a clone, if they are in the ship. Else they do so themselves. Once: the second press finds the limb there. All wounds of the old one go with it.
         // LimbThere with an answer: they have bought it and don't know, as their connection was gone. Then they are told once more, and nobody pays again.
+        // Of whoever has come back under another number nothing is known here, and of nobody when another PC has become the host. The kiosk offers only what is missing on the buyer's own PC, so they get it, and pay themselves.
         public Refusal Sells(int player, LimbAsk ask, int price, out LimbBack back)
         {
             back = null; var one = Of(player);
             if (!one.Here || !one.Known) return Refusal.NobodyThere;
             if (one.Dead || one.Deadly != null || one.Life != ask.Life) return Refusal.Dead;
-            if (!one.Lost.TryGetValue(ask.Limb, out var off)) { one.Sold.TryGetValue(ask.Limb, out back); return Refusal.LimbThere; }
+            if (!mLasting) return Refusal.LimbThere;
+            if (!one.Lost.TryGetValue(ask.Limb, out var off)) { if (one.Sold.TryGetValue(ask.Limb, out back)) return Refusal.LimbThere; off.By = Killed.Nobody; }
             one.Lost.Remove(ask.Limb); one.Wounds.RemoveAll(w => Bones.Limb(w.Bone) == ask.Limb);
             back = new LimbBack { Visit = ask.Visit, Life = one.Life, Last = mNumber, Price = price, Player = (byte)player, Limb = ask.Limb, Payer = off.By != Killed.Nobody && Of(off.By).Here ? off.By : (byte)player };
             one.Sold[ask.Limb] = new LimbBack { Visit = back.Visit, Life = back.Life, Last = back.Last, Price = 0, Player = back.Player, Limb = back.Limb, Payer = back.Player };

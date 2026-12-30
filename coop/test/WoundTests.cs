@@ -181,6 +181,14 @@ namespace ShipCoop
             var late = new WoundBook(); Check(late.NewLimb(Back(5)).Length == 0 && !late.Add(Made(2, bone: Bones.RightElbow)) && late.Add(Made(3, does: HitDoes.Hole, bone: Bones.Spine2)), "on a PC that didn't know of it");
         }
 
+        // Player 1 is player 0 from now on.
+        static void BookMoves()
+        {
+            var b = new WoundBook(); var me = new object(); b.Lives(1, 100); b.Add(Made(1, bone: Bones.RightElbow)); b.Add(Made(2)); Check(b.ToShow(1, me).Length == 2, "both arms are off");
+            b.Moves(1, 1); b.Moves(3, 2); b.Moves(1, 0); Check(b.ToShow(0, me).Length == 0 && !b.Lives(0, 100), "nothing of it is new"); Check(b.Lives(1, 100) && b.ToShow(1, new object()).Length == 0, "whoever has the old number now is whole");
+            Check(string.Join(" ", b.NewLimb(new LimbBack { Player = 0, Life = 100, Limb = (byte)OpenWounds.ToolArm, Last = 2 })) == "1", "a new tool arm"); var left = b.ToShow(0, me).Single(); Check(left.News.Number == 2 && left.News.Victim == 0 && left.Again, "and the other one is still off, on the same player");
+        }
+
         static void FreeClock()
         {
             var w = new OpenWounds(); w.Add(1, 0, 0); Check(!w.BledOut(1000), "a hole is only looks"); w.Add(2, 1, 100); w.Add(3, 2, 110); Check(!w.BledOut(114.9) && w.BledOut(115), "a second limb doesn't start it again");

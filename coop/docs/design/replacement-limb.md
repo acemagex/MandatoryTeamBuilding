@@ -43,6 +43,7 @@ What it says about the game was read in its code and settings (version 1.3.0). *
 | a team-mate's splitsaw | **that team-mate** |
 | a blast, or anything else that nobody aimed | whoever lost it, who is the one who buys |
 | a team-mate who has left, or isn't in the ship right now | whoever lost it. A clone goes back on one's own bill in the same way |
+| somebody of whom the host doesn't know: the buyer has come back under another number, or another player hosts since then | whoever lost it |
 
 The money goes at once, and not on the bill at the end of the shift. **Otherwise nobody would buy one:** whoever bleeds to death from a team-mate's cut pays nothing, as the team-mate pays for that spare.
 
@@ -97,10 +98,10 @@ The money goes at once, and not on the bill at the end of the shift. **Otherwise
 | Step | Where |
 |---|---|
 | The press asks the host: this limb, in this life. The line waits for the answer, for at most 2 s\* | buyer |
-| Do they live, in that life, and is the limb gone? Then it is given, once. A second press gets a no and costs nothing | host |
+| Do they live, in that life? Then the limb is given, once. A second press gets a no and costs nothing | host |
 | **"The limb is back"** goes to all: whose, which limb, up to which wound, who pays, how much | host |
 | The hand works again: tools, grabbing, buttons. That stump bleeds no more | the buyer's PC |
-| The money goes, with a line on the screen | the payer's PC |
+| The money goes, with a line on the screen. Whoever pays for their own limb pays only when they got it | the payer's PC |
 | The figure is whole there. All other wounds stay | every PC |
 
 - **No PC's window plays a part.** Whoever pays can be in a menu or without the focus.
@@ -112,7 +113,10 @@ The money goes at once, and not on the bill at the end of the shift. **Otherwise
 - **Whose connection breaks in that moment** hears of it as soon as they are back: the host says all sales again to whoever comes into the ship, and to a buyer who asks for a limb that they have already. That costs nothing. It does so only while that limb is still on, or an old sale would give a new loss back for nothing.
 - **When the one who missed it is the one who pays,** nobody pays. The host doesn't know who heard of the bill, and twice would be worse.
 - **Whose connection breaks shortly before, or who has just gone to the Hab,** can still be named as the one who pays, for up to 4.5 s, as the host takes them for present that long. Then nobody pays, and the buyer still reads "BILLED TO: SAM". Known, and left so (planning, 28 December).
-- **Whoever dies in the same moment** can have paid for nothing, when the host says yes before it hears of the death. That is a tenth of a second, and nothing is done about it.
+- **When the buyer dies in the same moment,** a team-mate can have paid for nothing, when the host says yes before it hears of the death. That is a tenth of a second, and nothing is done about it. Buyers who pay themselves keep their money.
+- **The kiosk goes by what is missing on the buyer's own PC, and the host believes it.** The host forgets what it knew of a player who comes back under another number, and a new host knows nothing of anybody. Until 0.54.0 it said no then, at every press until the next life.
+- **When another player becomes the host in the same ship,** their PC counts the wounds on from the last one that it has heard of. Every PC listens for that. If its connection was gone when that limb came off, it can count from too low a number. Then the limb isn't given, and the buyer doesn't pay.
+- **Alone, without a session,** the line stays and says what to do, as nobody is there to decide the sale. Whoever hosts gets the limb at the next press, also with nobody else there.
 
 **Texts**
 
@@ -124,6 +128,7 @@ The money goes at once, and not on the bill at the end of the shift. **Otherwise
 | Bought, and a team-mate pays | buyer | NEW TOOL ARM. BILLED TO: SAM |
 | | the one who pays, in red | LIMB BILLED TO YOU: ANN. $100,000 |
 | The host says no, or nothing | buyer | NO LIMB DELIVERED. TRY AGAIN |
+| A press without a session | they | NO LIMBS WITHOUT CO-OP. HOST OR JOIN, THEN TRY AGAIN |
 
 ## What has to be built
 

@@ -26,6 +26,8 @@ namespace ShipCoop
             Test("a new limb is sold once, and whoever cut it off pays", LimbSold);
             Test("a sale is said again to whoever missed it", SoldAgain);
             Test("who pays when they aren't there", LimbUnpaid);
+            Test("back under another number: the host knows of no loss, and sells", LimbUnknown);
+            Test("a guest who becomes the host counts on, and no limb costs nothing", LimbElsewhere);
             Test("without an answer the figure is whole again", Unanswered);
             Test("a hit counts by when it was made, however late the host reads it", ReadLate);
             Test("a deadly hit is said again until the death is heard, or that there was none", DeadlyAgain);
@@ -205,15 +207,15 @@ namespace ShipCoop
         static void LimbSold()
         {
             int tool = OpenWounds.ToolArm, other = OpenWounds.OtherArm;
-            var j = Crew(); Check(Sold(j, 1, tool, out var back) == ShipCoop.Refusal.LimbThere && back == null, "nothing is missing");
+            var j = Crew(); LimbBack back;
             Ask(j, 0, Shot(1, 9, bone: Bones.RightShoulder)); Ask(j, 0, Shot(1, 9.5, number: 2)); Ask(j, 0, Off(1, 10, Bones.RightElbow, 3)); Ask(j, 2, Off(1, 11, Bones.LeftElbow)); Check(j.Old().Length == 4, "a hole in the arm, one in the chest, and both arms off");
-            Check(Sold(j, 1, tool, out back, 99) == ShipCoop.Refusal.Dead && Sold(j, 1, Bones.Limb(Bones.LeftHip), out _) == ShipCoop.Refusal.LimbThere && j.Old().Length == 4, "in another life, or one that is there");
+            Check(Sold(j, 1, tool, out back, 99) == ShipCoop.Refusal.Dead && back == null && j.Old().Length == 4, "in another life");
             Check(Sold(j, 1, tool, out back) == ShipCoop.Refusal.None && back.Player == 1 && back.Life == 100 && back.Limb == tool && back.Last == 4 && back.Price == 100000 && back.Payer == 0 && back.Visit == 7, "the tool arm, and player 0 pays");
             Check(string.Join(" ", j.Old().Select(w => w.Number + "")) == "2 4", "its hole went with it, and the others stay: " + string.Join(" ", j.Old().Select(w => w.Number + "")));
             Check(Sold(j, 1, tool, out _) == ShipCoop.Refusal.LimbThere, "the second press"); Check(Sold(j, 1, other, out back) == ShipCoop.Refusal.None && back.Payer == 2, "and player 2 pays for theirs");
             Check(Ask(j, 2, Off(1, 12, Bones.RightElbow, 2)) == ShipCoop.Refusal.None && Sold(j, 1, tool, out back) == ShipCoop.Refusal.None && back.Payer == 2 && back.Last == 5, "the new one comes off too, by somebody else");
             Ask(j, 0, Off(1, 13, Bones.RightElbow, 4)); Ask(j, 0, Shot(1, 14, HitDoes.Deadly, 5, Bones.Head)); Check(Sold(j, 1, tool, out _) == ShipCoop.Refusal.Dead, "the host has counted a deadly hit"); j.Died(1, 100, 14); Check(Sold(j, 1, tool, out _) == ShipCoop.Refusal.Dead, "dead");
-            j.Lives(1, 101, 20); Check(Sold(j, 1, tool, out _, 101) == ShipCoop.Refusal.LimbThere, "a new clone has all of them"); Check(Sold(j, 3, tool, out _) == ShipCoop.Refusal.NobodyThere, "nobody");
+            j.Lives(1, 101, 20); Check(Sold(j, 1, tool, out back, 101) == ShipCoop.Refusal.None && back.Payer == 1, "a new clone's: nobody pays for what came off the one before"); Check(Sold(j, 3, tool, out _) == ShipCoop.Refusal.NobodyThere, "nobody");
         }
 
         // Whoever's connection was gone in that moment hears of it later, and nobody pays twice.
@@ -222,9 +224,9 @@ namespace ShipCoop
             int tool = OpenWounds.ToolArm, other = OpenWounds.OtherArm; string Said(HitJudge of) => string.Join(" ", of.Sales().Select(b => b.Player + ":" + b.Limb + " up to " + b.Last));
             var j = Crew(); Ask(j, 0, Off(1, 10, Bones.RightElbow)); Ask(j, 2, Off(1, 11, Bones.LeftElbow)); Check(j.Sales().Length == 0, "nothing is sold yet"); Sold(j, 1, tool, out _);
             Check(Said(j) == "1:" + tool + " up to 2" && j.Sales()[0].Price == 0 && j.Sales()[0].Payer == 1 && j.Sales()[0].Life == 100 && j.Sales()[0].Visit == 7, "it is said again as it was, but nobody pays: " + Said(j));
-            Check(Sold(j, 1, tool, out var back) == ShipCoop.Refusal.LimbThere && back != null && back.Price == 0 && back.Limb == tool && back.Last == 2, "the buyer asks once more, as they never heard of it"); Check(Sold(j, 1, Bones.Limb(Bones.LeftHip), out back) == ShipCoop.Refusal.LimbThere && back == null, "but not for a limb that was never sold");
+            Check(Sold(j, 1, tool, out var back) == ShipCoop.Refusal.LimbThere && back != null && back.Price == 0 && back.Limb == tool && back.Last == 2, "the buyer asks once more, as they never heard of it");
             Ask(j, 0, Off(1, 12, Bones.RightElbow, 2)); Check(j.Sales().Length == 0, "that arm is off again: nobody gets it back by the old sale"); Check(Sold(j, 1, tool, out back) == ShipCoop.Refusal.None && back.Price == 100000 && back.Last == 3 && Said(j) == "1:" + tool + " up to 3", "a new one costs again");
-            Sold(j, 1, other, out _); Check(j.Sales().Length == 2, "both arms: " + Said(j)); j.Died(1, 100, 13); Check(j.Sales().Length == 0, "nothing for the dead"); j.Lives(1, 101, 20); Check(j.Sales().Length == 0 && Sold(j, 1, tool, out back, 101) == ShipCoop.Refusal.LimbThere && back == null, "nor in the next life");
+            Sold(j, 1, other, out _); Check(j.Sales().Length == 2, "both arms: " + Said(j)); j.Died(1, 100, 13); Check(j.Sales().Length == 0, "nothing for the dead"); j.Lives(1, 101, 20); Check(j.Sales().Length == 0 && Sold(j, 1, tool, out back, 101) == ShipCoop.Refusal.None && back.Price == 100000, "nor in the next life");
             j = Crew(); Ask(j, 0, Off(1, 10, Bones.RightElbow)); Sold(j, 1, tool, out _); j.Whole(); Check(j.Sales().Length == 0, "nor in the next ship");
             // Whoever comes back knew that player without the arm. Said twice, it changes nothing more.
             j = Crew(); Ask(j, 0, Off(1, 10, Bones.RightElbow)); Ask(j, 2, Off(1, 11, Bones.LeftElbow)); var book = new WoundBook(); foreach (var known in j.Old()) book.Add(known); Sold(j, 1, tool, out _); back = j.Sales().Single();
@@ -239,8 +241,33 @@ namespace ShipCoop
             j = Lost(); j.Died(0, 0, 11); Check(Sold(j, 1, arm, out back) == ShipCoop.Refusal.None && back.Payer == 0, "being dead is no way out");
             j = Lost(); j.Gone(0); j.Here(0, true); j.Lives(0, 5, 12); Check(Sold(j, 1, arm, out back) == ShipCoop.Refusal.None && back.Payer == 1, "somebody else has their number");
             j = Crew(); Ask(j, 1, Off(1, 10, Bones.RightElbow, 1, HitTool.Blast)); Check(Sold(j, 1, arm, out back) == ShipCoop.Refusal.None && back.Payer == 1, "a blast took it");
-            j = Lost(); j.Here(1, false); Check(Sold(j, 1, arm, out _) == ShipCoop.Refusal.NobodyThere, "not in the ship"); j.Whole(); j.Here(1, true); Check(Sold(j, 1, arm, out _) == ShipCoop.Refusal.LimbThere, "in the next ship all are there");
+            j = Lost(); j.Here(1, false); Check(Sold(j, 1, arm, out _) == ShipCoop.Refusal.NobodyThere, "not in the ship"); j.Whole(); j.Here(1, true); Check(Sold(j, 1, arm, out back) == ShipCoop.Refusal.None && back.Payer == 1, "in the next ship nobody pays for what came off in this one");
             j = Crew(lasting: false); Ask(j, 0, Off(1, 10, Bones.RightElbow)); Check(Sold(j, 1, arm, out _) == ShipCoop.Refusal.LimbThere, "nothing comes off where nothing lasts");
+        }
+
+        // Player 1 has left, and player 2, who misses an arm, comes back as 1. The kiosk on their own PC knows what is missing.
+        static void LimbUnknown()
+        {
+            int tool = OpenWounds.ToolArm; var j = Crew(); var mine = new OpenWounds(); Ask(j, 0, Off(2, 10, Bones.RightElbow)); mine.Add(1, tool, 10, tool);
+            j.Here(2, false); j.Back(1); j.Gone(1); j.Here(1, true); Check(Sold(j, 1, tool, out var back, 200) == ShipCoop.Refusal.NobodyThere, "before they have said that they live"); j.Lives(1, 200, 0);
+            Check(Sold(j, 1, tool, out back, 200) == ShipCoop.Refusal.None && back.Player == 1 && back.Payer == 1 && back.Price == 100000, "they get it, and pay themselves"); Check(mine.NewLimb(tool, back.Last) && NewLimbs.Pays(back, 1, true), "and it is there");
+            Check(Sold(j, 1, tool, out back, 200) == ShipCoop.Refusal.LimbThere && back.Price == 0 && j.Sales().Length == 1, "the second press costs nothing");
+            Ask(j, 0, Off(1, 20, Bones.RightElbow, 2)); Check(Sold(j, 1, tool, out back, 200) == ShipCoop.Refusal.None && back.Payer == 0, "that one comes off too, and now it is known by whom");
+        }
+
+        // Player 0 has hosted and is gone. Player 1, who misses an arm, hosts now, as player 0.
+        static void LimbElsewhere()
+        {
+            int tool = OpenWounds.ToolArm, other = OpenWounds.OtherArm; var j = Crew(); Ask(j, 0, Shot(2, 10)); Ask(j, 2, Shot(1, 11)); Ask(j, 0, Off(1, 12, Bones.RightElbow, 2));
+            OpenWounds Armless() { var made = new OpenWounds(); foreach (var w in j.Old().Where(w => w.Victim == 1)) made.Add(w.Number, w.Does == HitDoes.Limb ? Bones.Limb(w.Bone) : 0, 12, Bones.Limb(w.Bone)); return made; }
+            HitJudge Hosts() { var made = new HitJudge(true); made.Here(0, true); Check(!made.Knows(0, 100), "it knows of nobody"); made.Lives(0, 100, 0); Check(made.Knows(0, 100) && !made.Knows(0, 99), "now it does"); return made; }
+            var next = Hosts(); foreach (var w in j.Old()) next.Heard(w.Number); next.Heard(1); var mine = Armless();
+            Check(Sold(next, 0, tool, out var back) == ShipCoop.Refusal.None && back.Last == 3 && back.Payer == 0 && mine.NewLimb(tool, back.Last), "sold up to the last wound that it has heard of: " + back.Last);
+            next.Here(1, true); next.Lives(1, 200, 0); next.Judge(1, Off(0, 20, Bones.LeftElbow), true, true, 50, 1, 20, out var news); Check(news.Number == 4 && mine.Add(news.Number, other, 20, other) && mine.Lost(other), "and the next wound isn't taken for an old one");
+
+            // One whose connection was gone when the arm came off hasn't heard of it.
+            next = Hosts(); mine = Armless(); Sold(next, 0, tool, out back); var got = mine.NewLimb(tool, back.Last); Check(!got && mine.Lost(tool) && !NewLimbs.Pays(back, 0, got), "no limb, and no bill");
+            back = new LimbBack { Player = 1, Payer = 0, Price = 100000 }; Check(NewLimbs.Pays(back, 0, false) && !NewLimbs.Pays(back, 1, true) && !NewLimbs.Pays(back, 2, false), "somebody else's is paid by whoever cut it off, and by nobody else"); back.Price = 0; Check(!NewLimbs.Pays(back, 0, false), "said again");
         }
 
         static void Unanswered()
