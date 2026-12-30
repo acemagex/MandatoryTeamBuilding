@@ -242,7 +242,7 @@ namespace ShipCoop
         {
             foreach (var a in bent) a.Hide();
             var tools = new[] { Tool.Cutter, Tool.Grapple, Tool.Charge }; var view = Quaternion.Euler(0, 180, 0);
-            yield return For(2.5f, gone => { for (var i = 0; i < 3; i++) Step(bent[i], sStage + new Vector3((i - 1) * 1.4f, 0, 0), view, tools[i]); });
+            yield return For(3.2f, gone => { for (var i = 0; i < 3; i++) Step(bent[i], sStage + new Vector3((i - 1) * 1.4f, 0, 0), view, tools[i]); });
             for (var i = 0; i < 3; i++)
             {
                 var a = bent[i]; var hand = a.Body.Bone(Bones.RightHand).position; var held = a.Held;
@@ -327,20 +327,47 @@ namespace ShipCoop
 
         // ---- Our own animations
 
+        // A row of pictures of a move. every: how many steps of 1/60 s lie between two. While it is taken the game counts each frame as such a step, as writing a picture takes longer.
+        static IEnumerator Film(string name, float from, float to, int every, Action step, params (string Side, Vector3 From)[] views)
+        {
+            Time.captureDeltaTime = 1 / 60f; yield return null;
+            try
+            {
+                for (var n = 0; n <= Mathf.RoundToInt(to * 60); n++)
+                {
+                    step(); sTime += 1 / 60f;
+                    if (n >= Mathf.RoundToInt(from * 60) && n % every == 0) foreach (var (side, at) in views) { Look(sStage + at, sStage + new Vector3(0, -0.75f, 0)); yield return Shot(name + "-" + side + "-" + (n * 1000 / 60).ToString("D4")); }
+                    yield return null;
+                }
+            }
+            finally { Time.captureDeltaTime = 0; }
+        }
+
         static IEnumerator Clips(Avatar a)
         {
             a.Hide(); yield return null; var clips = a.Body.Clips; var view = Quaternion.Euler(0, 180, 0); var seen = new List<string>();
             Func<string, string> now = what => what + ": " + (clips.Playing ?? "nothing") + (clips.Over == null ? "" : " + " + clips.Over) + (clips.Added == null ? "" : " + " + clips.Added);
             Look(sStage + new Vector3(-2, -0.4f, -2.8f), sStage + new Vector3(0, -0.7f, 0));
-            yield return For(1, gone => Step(a, sStage, view)); seen.Add(now("still")); var drifts = clips.Playing == "drift"; yield return Shot("clip-drift");
+            yield return For(1.5f, gone => Step(a, sStage, view)); seen.Add(now("still")); var drifts = clips.Playing == "drift" && clips.Over == null; yield return Shot("clip-drift");
             yield return For(1, gone => Step(a, sStage + view * Vector3.forward * gone, view, Tool.None, Push.Forward)); seen.Add(now("thrusting")); var thrusts = clips.Playing != null && clips.Playing.StartsWith("thrust_") && !clips.Playing.StartsWith("thrust_back"); yield return Shot("clip-thrust");
             yield return For(1.5f, gone => Step(a, sStage, view));
 
-            // The tool changes in the middle of the move for it: at frame 22 of 30 a second.
+            // The tool changes in the middle of the move for it: at frame 13 of 30 a second.
             yield return For(2, gone => Step(a, sStage, view, Tool.Cutter)); var before = a.Holding; var changed = -1f;
             yield return For(2, gone => { Step(a, sStage, view, Tool.Grapple); if (changed < 0 && a.Holding == Tool.Grapple) changed = gone; }); seen.Add(now("holding a grapple")); yield return Shot("clip-grapple");
+            // On its way each tool hangs beside the right leg: seen from two sides, and how deep it goes into the suit. Long enough for the code to have the arm again at the end.
+            var room = new ToolRoom(sCoop.Kit.Girth);
+            foreach (var tool in new[] { Tool.Cutter, Tool.Charge, Tool.Grapple })
+            {
+                Action<float> looks = gone => { Step(a, sStage, view, tool); room.Keep(a, view, tool, gone); }; room.Starts();
+                Look(sStage + new Vector3(-2, -0.4f, -2.8f), sStage + new Vector3(0, -0.7f, 0)); yield return For(0.45f, looks); yield return Shot("clip-switch-" + tool);
+                Look(sStage + new Vector3(-0.3f, -0.8f, -2.4f), sStage + new Vector3(-0.2f, -0.8f, 0)); yield return Shot("clip-switch-" + tool + "-front"); yield return For(0.8f, gone => looks(gone + 0.45f)); yield return Shot("clip-switch-" + tool + "-up"); yield return For(2.2f, gone => looks(gone + 1.25f));
+            }
+            yield return room.Say(sFolder, sSay);
+            // The thumb lets go within one frame, and the tool passes the leg: only a row of pictures shows that. Then back to the grapple.
+            yield return Film("switch-film", 0.3f, 0.6f, 2, () => Step(a, sStage, view, Tool.Cutter), ("right", new Vector3(-2.2f, -0.6f, 0)), ("behind", new Vector3(0, -0.6f, 2.2f))); yield return For(2.5f, gone => Step(a, sStage, view, Tool.Grapple));
             // In use, it has to be the right one at once.
-            Step(a, sStage, view, Tool.Cutter, Push.None, null, Beam.Air); var atOnce = a.Holding == Tool.Cutter; yield return For(1.5f, gone => Step(a, sStage, view, Tool.Cutter));
+            Step(a, sStage, view, Tool.Cutter, Push.None, null, Beam.Air); var atOnce = a.Holding == Tool.Cutter && clips.Over != BodyClips.SwitchTool; yield return For(1.5f, gone => Step(a, sStage, view, Tool.Cutter));
 
             // Braking looks like the push against the way one goes.
             var at = sStage; var speed = 4f; var brakes = "";
@@ -350,15 +377,21 @@ namespace ShipCoop
 
             yield return For(1, gone => Step(a, sStage, view)); var hit = clips.Struck(Bones.Spine2); yield return For(0.3f, gone => Step(a, sStage, view)); seen.Add(now("hit in the belly")); Look(sStage + new Vector3(-2, -0.4f, -2.8f), sStage + new Vector3(0, -0.7f, 0)); yield return Shot("clip-hit");
             sSay("CLIPS: " + string.Join("; ", seen) + ". The tool was " + before + " and changed after " + changed.ToString("F2") + " s" + (atOnce ? "" : ", BUT NOT AT ONCE when it was used") +
-                Passed(drifts && thrusts && hit && atOnce && before == Tool.Cutter && changed > 0.5f && changed < 1 && brakes != null && brakes.StartsWith("thrust_back")));
+                Passed(drifts && thrusts && hit && atOnce && before == Tool.Cutter && changed > 0.35f && changed < 0.6f && brakes != null && brakes.StartsWith("thrust_back")));
 
             // What lasts, one after the other.
-            foreach (var lasts in new[] { BodyState.Choking, BodyState.Burning, BodyState.Bracing })
+            foreach (var (lasts, move) in new[] { (BodyState.Choking, "choke"), (BodyState.Burning, "burn"), (BodyState.Bracing, "brace") })
             {
-                a.Body.Is = lasts; yield return For(2.5f, gone => Step(a, sStage, view)); var plays = clips.Playing; yield return Shot("lasts-" + lasts.ToString().ToLowerInvariant());
-                a.Body.Is = BodyState.Nothing; yield return For(2.5f, gone => Step(a, sStage, view));   // the longest way out of it takes 1.8 s
+                Func<string, float> takes = part => sCoop.Moves[move + part]?.Seconds ?? 0;
+                a.Body.Is = lasts; yield return For(takes("_start") + 1.5f, gone => Step(a, sStage, view)); var plays = clips.Playing; yield return Shot("lasts-" + lasts.ToString().ToLowerInvariant());
+                a.Body.Is = BodyState.Nothing; yield return For(takes("_stop") + 1, gone => Step(a, sStage, view));
                 sSay("LASTS " + lasts + ": " + plays + ", afterwards " + clips.Playing + Passed(plays != null && plays.EndsWith("_hold") && clips.Playing == "drift"));
             }
+
+            // From the idle into a thrust, and from its last move back into the idle.
+            var right = ("right", new Vector3(-2.6f, -0.5f, 0)); var stops = sCoop.Moves["thrust_stop"]?.Seconds ?? 1; yield return For(1, gone => Step(a, sStage, view));
+            yield return Film("drift-film-out", 0, 0.6f, 3, () => Step(a, sStage, view, Tool.None, Push.Forward), right); yield return For(1.5f, gone => Step(a, sStage, view, Tool.None, Push.Forward));
+            yield return Film("drift-film-back", stops - 0.1f, stops + 0.5f, 3, () => Step(a, sStage, view), right);
             a.Hide();
         }
 

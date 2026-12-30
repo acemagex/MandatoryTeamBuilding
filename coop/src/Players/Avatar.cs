@@ -112,7 +112,7 @@ namespace ShipCoop
         // part: what this player has in their hands, or null. walls: what counts as one, or 0.
         public void Move(Pose pose, double time, GameObject part, int walls)
         {
-            mUses = pose.Beam != Beam.None || pose.Rope != Rope.None;
+            mUses = pose.Beam != Beam.None || pose.Rope != Rope.None || Beams.Swings;
             if (mBody == null) return;
             try
             {
@@ -126,9 +126,9 @@ namespace ShipCoop
                 };
                 mSteppedAt = time;
                 mSenses.Walls(ref now, mBody, walls);
-                mSenses.Holds(ref now, part, mBody);
+                mSenses.Holds(ref now, part, mBody); if ((Suffering.Acted & BodyState.Bracing) != 0) mSenses.Braces(mBody, pose.Push, time);
                 mSenses.Holds(ref now, Coop.Instance.Grasp, mPlayer, mBody, Coop.Instance.Kit.Girth);
-                mBody.Step(now, pose.Push, pose.Tool);
+                mBody.Step(now, pose.Push, pose.Tool, mUses || (part != null && pose.Tool == Tool.None));   // the hand that had the tool is on the part
             }
             catch (Exception e)   // the next frame puts the stiff suit on
             {

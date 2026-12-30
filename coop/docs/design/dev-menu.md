@@ -232,7 +232,7 @@ Its code is a class of its own, `Ui/DevMenu.cs`, from the first day. `CoopMenu.c
 ### How it looks
 
 ```
-COMP. HSSB CO-OP                                              VERSION 0.51.0 · F8 TO CLOSE
+MANDATORY TEAM BUILDING                                               0.51.0 · F8 TO CLOSE
  SESSION     SETTINGS     CHAT     VALUES
  3 VALUES ARE CHANGED, SINCE 3 JANUARY.                          [ SHOW ]   [ RESET ALL ]
  [ search ______________ ]   [ ONLY CHANGED ]         Changes reach the others at once.
@@ -668,7 +668,7 @@ B11. All looks, made on each PC. Each is also a cost, so the limits are where a 
 
 B2 to B4. `src/Core/Body/BodyFeel.cs` and `BodyMotion.cs`. Looks at first. **From N6a on they are rules:** a hit is judged by the figure as it is shown.
 
-- **The legs' swing** (`swing...`, `foldUp`, `leg...`) shows only while no move has the legs. All thrusts, rolls, bracing and the pull of air have them. So look at it when somebody is pulled, thrown or bumped.
+- **The legs' swing** (`swing...`, `foldUp`, `leg...`) shows only while no move has the legs. All thrusts, bracing and the pull of air have them. So look at it when somebody is pulled, thrown or bumped.
 - **The leaning** (`lean...`) shows only on others. One's own body never leans, as the eyes have to stay where the game has them. To try it takes a second player.
 
 | Dial | Usual | Limits | What |
@@ -681,7 +681,7 @@ B2 to B4. `src/Core/Body/BodyFeel.cs` and `BodyMotion.cs`. Looks at first. **Fro
 | `body.spineShare` | 60% | 0 to 100 | Of the turn; the neck has the rest |
 | `body.pullAhead` | 80° | 0 to 100 ! | How far air that pulls turns the body, with the boots ahead of the player |
 | `body.pullAside` | 60° | 0 to 90 | and to the side or behind |
-| `body.pullEase` | 0.7 s | 0.05 to 3 | The way there and back |
+| `body.pullEase` | 1.4 s | 0.05 to 3 | The way there and back |
 | `body.swingAhead`, `swingSide`, `foldUp` | 9, 6, 8° per m/s | 0 to 30 | How far the legs trail |
 | `body.swingTurn` | 0.1 | 0 to 1 | The same when the hips turn: degrees for each degree a second |
 | `body.swingMost` | 32° | 0 to 60 ! | at most. It adds up with `tuckThigh` and the clip's own bend, and a thigh has no stop in the code |
@@ -703,6 +703,12 @@ B2 to B4. `src/Core/Body/BodyFeel.cs` and `BodyMotion.cs`. Looks at first. **Fro
 | `body.turnedAside` | 60° | 20 to 90 | The head turns so far, then the chest comes along |
 | `body.fade`, `fadeFast` | 0.3, 0.12 s | 0.02 to 0.7 ! | From one move to the next. The shortest clip that begins a move takes 0.7 s, and only four can fade at a time |
 | `body.fadeTurn` | 270° per s | 100 ! to 2,000 | A fade takes longer where a joint has far to go |
+| `body.holeJerk` | 6° | 0 to 30 | [A hole in a living body](player-body.md#a-hole-alive): how far what was hit gives way, for a moment |
+| `body.holeFold` | 100% | 0 to 130 | How far the body bends round the hole, or over [a stump](player-body.md#a-stump-held-by-the-code-alone). 100: as in the approved poses |
+| `body.holeSide`, `holeBack` | 80, 50% | 0 to 130 | How much of that for a hole in the side, and in the back |
+| `body.holeSpeed` | 100% | 40 to 200 | The tempo of it all. At 100 it is over after 7.7 s |
+| `body.holeHand` | 0.75 s | 0.2 to 3 | A hand's way to the hole or the stump and back |
+| `body.holeBow`, `holeBowFor` | 25°, 2.5 s | 0 to 40, 0.5 to 6 | How far the head hangs, and how long. Only on others |
 | `body.blowFrom`, `blowFull` | 2, 20 m/s | 0 to 10, 12 to 40 | [A blow](player-body.md#a-blow): slower does nothing, and faster is no worse. Bits and blood go by the same |
 | `body.blowBend` | 100% | 0 to 130 | How far the body closes round the place that was struck |
 | `body.blowLean` | 25° | 0 to 60 | How far the whole body tips away from what struck it, about the head. 0: not at all |
@@ -711,6 +717,7 @@ B2 to B4. `src/Core/Body/BodyFeel.cs` and `BodyMotion.cs`. Looks at first. **Fro
 | `body.blowHead` | 28° | 0 to 40 | How far the head goes on, at most. Only on others |
 | `body.busyArms` | 25% | 0 to 100 | How much of a blow the arms show while a clip needs the hands |
 | `body.thrustAfter` | 0.15 s | 0 to 1 | A push must last so long to be shown, and is shown for so long after it ends |
+| `moves.fire` | 0 | 0 to 2 | Which of burning's two moves plays. 0: by chance, once for each fire. 1: always the first. 2: always the second. From the next fire on |
 
 **Built,** in [`Core/Dials.Body.cs`](../../src/Core/Dials.Body.cs), all of this table. `BodyFeel` takes them from there.
 
@@ -810,6 +817,8 @@ V5 for what is there, otherwise with the step named. **Not in V5:** `join.quiet`
 | `pings.inAir` | 25 m | 2 to 200 | L | A ping at nothing | 13 |
 | `pings.sameSpot` | 3° | 0.5 to 20 | L | A second one there takes it away | 14 |
 | `pings.danger` | 50 m | 0 to 250 | L | The alarm of a danger ping | R17b |
+| `visorLight.lasts` | 1.2 s | 0.2 to 10 | L | The rim of a visor lights up for so long when its owner writes or pings | `RimLight.cs` |
+| `visorLight.strength` | 100% | 0 to 500 | L | How bright it is. 0 is none | `VisorLook.cs` |
 | `gas.much` | 55 per s | 5 to 110 ! | L | Puffs from each nozzle. A player's gas holds 160 (`Gear.cs:213`), and with four nozzles that is used up at 110 | `Gear.cs:191` |
 | `gas.speed` | 3.2 m/s | 0.5 to 15 | L | | 191 |
 | `ropes.redFrom`, `redAll` | 35, 75% | 0 to 95, 5 to 100 | L | The strain at which a line turns red | `RopeLines.cs:228` |

@@ -343,7 +343,7 @@ The test list (F7) stays visible ([decided](../../../docs/goals.md#decisions-202
 
 All extra, and behind the setting for effects where they cost time.
 
-- The visor of others lights up in the colour of their suit when they get a ping or a message.
+- The rim of a team-mate's visor lights up in the colour of their suit when they write or ping, so one sees who is speaking (`src/Core/RimLight.cs`, `src/Damage/VisorLook.cs`). **Built,** for 1.2 s. The face and the cracks stay free. Not on the dead, and not where the glass is gone. How long and how bright are in the dev menu.
 - A flash on the visor of others from a cut close by.
 - Sparks where a splitsaw hits a suit, before the blood.
 - A burn mark on suits after fire, frost after cold, both fading in a minute. Thin meshes, as for [stains](player-rig.md#8-effects).

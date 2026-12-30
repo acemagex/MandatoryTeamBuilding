@@ -9,10 +9,11 @@
 param([double]$Most = 4, [switch]$OnlyCheck, [string]$Game = 'C:\Program Files (x86)\Steam\steamapps\common\Hardspace Shipbreaker',
       # The rest is for run-test.ps1, which puts stand-ins here.
       [string]$GameProcess = 'Shipbreaker', [string]$Launcher = '', [string]$SteamApps = 'HKCU:\Software\Valve\Steam\Apps',
-      [string]$SlotTool = "$env:APPDATA\PrismLauncher\instances\Faetouched\tools\headless-test.js", [string[]]$HeavyNames = @('java', 'javaw'), [double]$HeavyGB = 2, [double]$NeedGB = 8)
+      [string]$SlotTool = '', [string[]]$HeavyNames = @('java', 'javaw'), [double]$HeavyGB = 2, [double]$NeedGB = 8)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
 . "$root\tools\quiet-pc.ps1"
+if (-not $SlotTool) { $SlotTool = $SlotToolHere }
 $spare = 1.5   # minutes at the end of the gap, to close the game and put everything back
 $mod = "$Game\BepInEx"; $dll = "$mod\plugins\ShipCoop.dll"
 function Say([string]$text) { "$(Get-Date -Format 'HH:mm:ss')  $text" }

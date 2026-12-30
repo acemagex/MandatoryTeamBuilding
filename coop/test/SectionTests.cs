@@ -20,6 +20,8 @@ namespace ShipCoop
             Test("an end is plain at once and gets its inside once, also when the body is cut again before", FilledLater);
             Test("an end that has its inside is closed by a kit and cut again like a plain one", FilledFirst);
             Test("arms without a body around them have only their own bones", OneLimb);
+            Test("sides between neighbours don't share a place in a table", SpreadKeys);
+            Test("the second half takes over every end of the first one, also when there are many", ManyEnds);
         }
 
         static Anatomy sInside;
@@ -193,6 +195,24 @@ namespace ShipCoop
             // Both halves of a cut ask the same plane, and get what the section gives.
             var own = body.SkinTurned[bone].Back; var normal = way.Unit; var middle = a + way * 0.5f; var two = Wound.Off(body, Handed(), bone, own * normal, P3.Dot(way * 0.5f, normal)); var plane = new CutPlane(normal, P3.Dot(middle, normal), body.SkinAt, body.SkinTurned, null);
             foreach (var half in two) { var s = half.Shape; var part = s.Parts.Length - 1; var anew = AtRest().Into(s, part, normal, P3.Dot(middle, normal), null).Parts[part].Count; Near(plane.Into(Inside(), s, part).Parts[part].Count, anew, anew * 0.1, "as many corners as from the section"); }
+        }
+
+        // Two points that share a side mostly have nearly the same number. As plain keys that made a cut lengthwise take five times as long, and nothing but the time showed it.
+        static void SpreadKeys()
+        {
+            Func<Func<long, long>, double> apart = of => { var hashes = new HashSet<int>(); var n = 0; for (var i = 0; i < 20000; i++) for (var d = 1; d < 5; d++, n++) hashes.Add(of((long)i << 32 | (uint)(i + d)).GetHashCode()); return hashes.Count / (double)n; };
+            Check(apart(k => k) < 0.5, "plain keys do share theirs, so this test can fail: " + apart(k => k).ToString("P0")); Check(apart(Section.Spread) > 0.95, "sides: " + apart(Section.Spread).ToString("P0"));
+            var squares = new HashSet<int>(); for (var i = -20; i < 20; i++) for (var j = -20; j < 20; j++) squares.Add(Section.Spread((long)i << 32 | (uint)j).GetHashCode()); Check(squares.Count > 1500, "squares: " + squares.Count + " of 1600");
+        }
+
+        // A cut lengthwise goes through many pieces of a suit that don't hang together. Here twenty tubes stand around the waist.
+        static void ManyEnds()
+        {
+            var body = Person(); var waist = body.SkinAt[Bones.Spine1] + P3.Up * 0.08f; var parts = new List<BodyShape> { Handed() };
+            for (var i = 0; i < 20; i++) { var at = waist + Q4.About(P3.Up, i * 18) * P3.Ahead * 0.6f; parts.Add(Tube(SuitPart.Cloth, new[] { at - P3.Up * 0.05f, at + P3.Up * 0.05f }, 0.02f, (p, k, n) => { k.Bone[n * 4] = p.Y < waist.Y ? Bones.Pelvis : Bones.Spine2; k.Weight[n * 4] = 1; })); }
+            var halves = Wound.InTwo(body, BodyShape.Join(parts), body.Standing, P3.Up, waist.Y); Check(halves != null, "in two"); var joints = new Joints(body); joints.Set(body.Standing); joints.All(out var stands, out var turned); var by = new Section(Inside(), stands, turned); var bend = new Bend(joints); var made = new int[2];
+            for (var h = 0; h < 2; h++) { var s = halves[h].Shape; LooksTrue(s, by, P3.Up, waist.Y, bend, "half " + h); made[h] = by.Anew; }
+            Check(made[0] > 20, "the first half has " + made[0] + " ends"); Check(made[1] == made[0], "the second one divided " + (made[1] - made[0]) + " of them anew");
         }
 
         static BodyShape LooksTrue(BodyShape s, Section by, P3 normal, float away, Bend bend, string what)

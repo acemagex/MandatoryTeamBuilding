@@ -106,7 +106,8 @@ namespace ShipCoop
 
         static void Press()
         {
-            var limb = NewLimbs.Next(OwnWounds.Mine); if (limb == 0 || sAsked >= 0 || Coop.Session == null) { Sounds(false); return; }
+            var limb = NewLimbs.Next(OwnWounds.Mine);
+            if (limb == 0 || sAsked >= 0 || Coop.Session == null) { Sounds(false); if (limb > 0 && Coop.Session == null) Coop.Tell(NewLimbs.Alone, 6); return; }
             sAsked = Session.Now; Hitting.Buys(limb);
         }
 
@@ -116,8 +117,13 @@ namespace ShipCoop
             var me = Coop.Session.Me; string who = Coop.NameOf(back.Player), pays = Coop.NameOf(back.Payer);
             Coop.Log.LogInfo("New limbs: " + (back.Player == me ? "this player" : who) + " has limb " + back.Limb + " again, without the wounds up to " + back.Last + " in it. " + (back.Payer == me ? "This player" : pays) + " pays $" + back.Price);
             var then = back.Player == me && back.Life == Noticing.Past.Life ? OwnWounds.NewLimb(back.Limb, back.Last) : null; if (then == null && back.Price == 0) return;
-            if (back.Payer == me) Pay(back.Price);
-            if (back.Player == me)
+            if (NewLimbs.Pays(back, me, then != null)) Pay(back.Price);
+            if (back.Player == me && then == null)   // they have died meanwhile, or a new host hasn't heard of all their wounds
+            {
+                sAsked = -1; Coop.Log.LogInfo("New limbs: this player doesn't get it" + (back.Payer == me ? ", and doesn't pay" : ""));
+                if (OwnWounds.Mine.Lost(back.Limb)) { Sounds(false); Coop.Tell(NewLimbs.None, 5); }
+            }
+            else if (back.Player == me)
             {
                 sAsked = -1; Sold++; if (Line != null) Sounds(true);
                 Coop.Tell(NewLimbs.Bought(back.Limb, back.Price, back.Payer == me ? null : pays) + then, 8);

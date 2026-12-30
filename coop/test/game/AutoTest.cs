@@ -24,6 +24,7 @@ namespace ShipCoop
         string mFolder;
         Dictionary<string, string> mPlan;
         Steps mSteps;
+        readonly FrameCount mFrames = new FrameCount();
 
         public void Begin(Coop coop, ManualLogSource log, string folder)
         {
@@ -43,6 +44,7 @@ namespace ShipCoop
         void Update()
         {
             if (mSteps == null) return;
+            mFrames.Frame();
             try
             {
                 if (Time.realtimeSinceStartup > (mPlan.ContainsKey("limit") ? int.Parse(mPlan["limit"]) : mPlan.ContainsKey("ships") || mPlan.ContainsKey("checks") ? 3000 : mPlan.ContainsKey("career") && mPlan["career"] == "1" ? 900 : mPlan.ContainsKey("lobby") ? (Get("role", "host") == "host" ? 1800 : 600) : Limit + float.Parse(Get("stayout", "0"), System.Globalization.CultureInfo.InvariantCulture))) throw new TimeoutException("Test took too long. " + mCoop.Note);
@@ -55,6 +57,8 @@ namespace ShipCoop
         void Finish(string result)
         {
             mSteps = null;
+            Say(mFrames.Line());
+            if (HiddenRun.On) Say(HiddenRun.Line());
             Say(result);
             File.WriteAllText(Path.Combine(mFolder, "autotest-result.txt"), result);
             Application.Quit();
@@ -453,7 +457,7 @@ namespace ShipCoop
                 if (turns.Contains("7")) yield return AwayTest.Run(mCoop, mFolder, Say);   // 7: in the menu, in the shop and in another window, and a PC that hangs (-Hurts)
                 if (turns.Contains("5")) yield return PastTest.Run(mCoop, mFolder, Say);   // 5: that stand-in drifts past, and the stinger follows it (-Hurts)
                 if (turns.Contains("6")) yield return ReticleTest.Run(mCoop, mFolder, Say);   // 6: the same, and the reticle of each tool turns red on it (-Hurts)
-                if (turns.Contains("8")) yield return GraspTest.Run(mCoop, mFolder, Say);   // 8: Z and X take hold of it, it takes hold of this player, and its dead body in the hand (-Hurts)
+                if (turns.Contains("8")) yield return GraspTest.Run(mCoop, mFolder, Say);   // 8: Z and X take hold of it, it takes hold of this player, and its dead body in the hand. Then its own hand on a hole and on a stump (-Hurts)
                 if (turns.Contains("J")) yield return ViewTest.Run(mCoop, Say);   // J: whether jumps of the view are seen, and told apart from turns the player asked for
                 if (turns.Contains("T")) yield return StickerTest(Say);   // T: stickers from and to the stand-in player
                 if (turns.Contains("u")) UseTest.Survey(Say);   // u: list what can be used

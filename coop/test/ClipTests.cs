@@ -23,6 +23,9 @@ namespace ShipCoop
             Test("thrusting starts, holds, stops and drifts", ClipThrusts);
             Test("a short push doesn't stretch the body out", ClipTap);
             Test("the tool changes in the middle of the move for it", ClipSwaps);
+            Test("a hand that is still down only takes the newest tool", ClipSwapsAgain);
+            Test("whoever uses the tool has it in front of them", ClipSwapEnds);
+            Test("a hand that has put its tool away doesn't come up empty", ClipPutsAway);
             Test("a move once, over what the thrusters do", ClipActs);
             Test("what lasts is held until it ends, and goes before a push", ClipLasts);
             Test("a stump is held by the upper body, and a lost tool arm switches nothing", ClipStumps);
@@ -30,6 +33,7 @@ namespace ShipCoop
             Test("a blow goes on top of whatever plays", ClipAdded);
             Test("a blow doesn't push a hand into the chest", ClipSpares);
             Test("nor a leg into a hand that lies on it", ClipSparesLeg);
+            Test("holding on to something heavy, and pushing off from it", ClipHoldsOn);
             Test("our clips are known by their names", ClipKnown);
             Test("every clip in the mod can be read, and something plays it", ClipsOfTheMod);
             Test("without any clip the body still hangs well", ClipNone);
@@ -39,8 +43,18 @@ namespace ShipCoop
         static void ClipsOfTheMod()
         {
             var wrong = new List<string>(); var own = ClipStore.Own(wrong.Add); Check(wrong.Count == 0, string.Join("; ", wrong));
-            foreach (var name in BodyClips.Approved) Check(name.StartsWith("hit_", StringComparison.Ordinal) && own[name] != null, "the owner approved " + name + ", and it isn't there");
-            foreach (var name in new[] { BodyClips.Drift, BodyClips.SwitchTool, "thrust_hold" }) Check(own[name] != null, "there is a clip " + name);
+            foreach (var name in new[] { BodyClips.Drift, BodyClips.SwitchTool, "thrust_hold", Flinch.Poses }) Check(own[name] != null, "there is a clip " + name);
+            foreach (var name in new[] { "burn_hold", "burn_b_hold" }) Check(own[name].Events.Any(e => e.Name == BodyClips.Hit), name + " says when a hand hits the suit");
+            Check(own[BodyClips.PushOff].Events.Count(e => e.Name == BodyClips.LetGo) == 1, "pushing off says when the hands leave the wall");
+            Check(string.Join(" ", own[BodyClips.SwitchTool].Events.Select(e => e.Name)) == "swap up", "changing the tool says when that is, and when the hand comes up");
+            // The code takes the right arm over where the move for changing the tool ends. It once held the tool 6 cm lower and 7 cm further back, and there it slid to after every change.
+            // With the suit's own arm, elbow and wrist from the joint before them in the resting pose: the arm of these tests' stand-in has the same length but another shape, and is 5 cm off.
+            P3 upper = new P3(0.3153f, -0.0161f, -0.0753f), fore = new P3(0.2070f, 0.0225f, 0.0780f);
+            foreach (var (name, when) in new[] { (BodyClips.SwitchTool, 0f), (BodyClips.SwitchTool, own[BodyClips.SwitchTool].Seconds), (BodyClips.ToolReady, 0f) })
+            {
+                var pose = new BodyPose(); own[name].At(when, pose); var j = new Joints(Person()); j.Set(pose); var elbow = j.Turned(Bones.RightShoulder) * upper;
+                Close(elbow + j.Turned(Bones.RightElbow) * fore, BodyMotion.ToolHand, 0.01, name + " has the hand with a tool where the code holds it, after " + when + " s"); Close(elbow, BodyMotion.ToolElbow, 0.02, "and the elbow");
+            }
             foreach (var name in own.Names)
             {
                 var clip = own[name]; Check(clip.Seconds > 0.1f && clip.Seconds < 20, name + " takes " + clip.Seconds + " s"); var pose = new BodyPose(); clip.At(clip.Seconds / 2, pose);
@@ -160,9 +174,9 @@ namespace ShipCoop
 
         static ClipStore Stored(params MadeMove[] moves) { var store = new ClipStore(); foreach (var m in moves) store.Add(m); return store; }
         static BodyClips Chosen(params MadeMove[] moves) { return new BodyClips(Stored(moves), Person()); }
-        static void Play(BodyClips clips, float seconds, Push push, Tool tool = Tool.None, List<string> names = null)
+        static void Play(BodyClips clips, float seconds, Push push, Tool tool = Tool.None, List<string> names = null, bool busy = false)
         {
-            for (var i = 0; i < Math.Round(seconds * 60); i++) { clips.Step(new BodyFeel(), 1 / 60f, push, tool); if (names != null && names.LastOrDefault() != clips.Playing) names.Add(clips.Playing); }
+            for (var i = 0; i < Math.Round(seconds * 60); i++) { clips.Step(new BodyFeel(), 1 / 60f, push, tool, busy); if (names != null && names.LastOrDefault() != clips.Playing) names.Add(clips.Playing); }
         }
 
         static void ClipThrusts()
@@ -190,6 +204,32 @@ namespace ShipCoop
             Play(clips, 2, Push.None, Tool.Scanner); Check(clips.Over == null, "and it ends"); Near(clips.Hands, 0, 1e-4, "the hands are free"); var without = Chosen(MakeMove("drift", 4, true)); Play(without, 0.1f, Push.None, Tool.Grapple); Play(without, 1 / 60f, Push.None, Tool.Cutter); Check(without.Shown == Tool.Cutter, "without a move for it at once");
         }
 
+        static void ClipSwapsAgain()
+        {
+            var clips = Chosen(MakeMove("drift", 4, true), MakeMove("switch_tool", 2.5f, false, ClipKeeps.UpperBody | ClipKeeps.Hands, new ClipEvent { Seconds = 0.43f, Name = "swap" }, new ClipEvent { Seconds = 0.8f, Name = "up" })); Play(clips, 0.5f, Push.None, Tool.Grapple); Play(clips, 0.3f, Push.None, Tool.Cutter); Play(clips, 0.05f, Push.None, Tool.Scanner); Check(clips.Shown == Tool.Grapple, "before the swap it waits for that");
+            Play(clips, 0.15f, Push.None, Tool.Scanner); Check(clips.Shown == Tool.Scanner, "the newest"); Play(clips, 1 / 60f, Push.None, Tool.Cutter); Check(clips.Shown == Tool.Cutter && clips.Over == "switch_tool", "after it at once, as the hand is down"); Play(clips, 1.9f, Push.None, Tool.Cutter); Check(clips.Over == "switch_tool", "not over yet");
+            Play(clips, 0.2f, Push.None, Tool.Cutter); Check(clips.Over == null, "and it hasn't begun again");
+            Play(clips, 1, Push.None, Tool.Grapple); Check(clips.Shown == Tool.Grapple, "once more"); Play(clips, 0.3f, Push.None, Tool.Scanner); Check(clips.Shown == Tool.Grapple, "with the hand up it goes down again first"); Play(clips, 0.2f, Push.None, Tool.Scanner); Check(clips.Shown == Tool.Scanner, "and then it changes");
+            Play(clips, 1.9f, Push.None, Tool.Scanner); Check(clips.Over == "switch_tool", "from the beginning"); Play(clips, 0.3f, Push.None, Tool.Scanner); Check(clips.Over == null, "to its end");
+        }
+
+        static void ClipSwapEnds()
+        {
+            var clips = Chosen(MakeMove("drift", 4, true), MakeMove("tool_ready", 4, true, ClipKeeps.UpperBody), MakeMove("switch_tool", 2.5f, false, ClipKeeps.UpperBody | ClipKeeps.Hands, new ClipEvent { Seconds = 0.43f, Name = "swap" }, new ClipEvent { Seconds = 0.8f, Name = "up" })); Play(clips, 0.5f, Push.None, Tool.Grapple); Play(clips, 0.2f, Push.None, Tool.Cutter); Check(clips.Shown == Tool.Grapple && clips.Over == "switch_tool", "on the way");
+            Near(clips.Hands, 1, 1e-4, "the hands belong to the move"); Near(clips.LeftFree, 1, 1e-4, "but the left one may hold on"); Play(clips, 1 / 60f, Push.None, Tool.Cutter, null, true); Check(clips.Shown == Tool.Cutter && clips.Over == "tool_ready", "used: it is there at once, and " + clips.Over);
+            Play(clips, 0.5f, Push.None, Tool.Cutter, null, true); Near(clips.Hands, 0, 1e-4, "and code has the hand on it"); Near(clips.LeftFree, 0, 1e-4, "nothing to leave out"); Play(clips, 1, Push.None, Tool.Cutter); Check(clips.Over == "tool_ready", "it doesn't come back afterwards");
+            Play(clips, 1 / 60f, Push.None, Tool.None, null, true); Check(clips.Shown == Tool.None && clips.Over == null, "a hand that takes hold of something puts nothing away first: " + clips.Over); Play(clips, 1, Push.None, Tool.None); Check(clips.Over == null, "nor later");
+            clips.Is = BodyState.Choking; clips = Chosen(MakeMove("drift", 4, true), MakeMove("choke_hold", 4, true, ClipKeeps.Hands | ClipKeeps.Head)); clips.Is = BodyState.Choking; Play(clips, 1, Push.None); Near(clips.Hands, 1, 1e-4, "both hands at the neck"); Near(clips.LeftFree, 0, 1e-4, "also the left one");
+        }
+
+        static void ClipPutsAway()
+        {
+            var clips = Chosen(MakeMove("drift", 4, true), MakeMove("tool_ready", 4, true, ClipKeeps.UpperBody), MakeMove("switch_tool", 2.5f, false, ClipKeeps.UpperBody | ClipKeeps.Hands, new ClipEvent { Seconds = 0.43f, Name = "swap" }, new ClipEvent { Seconds = 0.8f, Name = "up" })); Play(clips, 0.5f, Push.None, Tool.Grapple); Play(clips, 0.3f, Push.None, Tool.None); Check(clips.Shown == Tool.Grapple && clips.Over == "switch_tool", "the hand takes it away");
+            Play(clips, 0.2f, Push.None, Tool.None); Check(clips.Shown == Tool.None && clips.Over == null, "and there it ends: " + clips.Over); Play(clips, 0.5f, Push.None, Tool.None); Near(clips.Hands, 0, 1e-4, "the hands are free");
+            Play(clips, 1, Push.None, Tool.Cutter); Check(clips.Shown == Tool.Cutter && clips.Over == "switch_tool", "on the way up with another"); Play(clips, 0.3f, Push.None, Tool.None); Check(clips.Shown == Tool.Cutter, "that one goes down, too"); Play(clips, 0.2f, Push.None, Tool.None); Check(clips.Shown == Tool.None && clips.Over == null, "and is gone");
+            Play(clips, 3, Push.None, Tool.Grapple); Play(clips, 0.2f, Push.None, Tool.None); Play(clips, 0.3f, Push.None, Tool.Cutter); Check(clips.Shown == Tool.Cutter && clips.Over == "switch_tool", "whoever wants another one before that gets it");
+        }
+
         static void ClipActs()
         {
             var pat = MakeMove("fire_pat_out", 2, false, ClipKeeps.Hands | ClipKeeps.Head, new ClipEvent { Seconds = 1, Name = "hit" }); var clips = Chosen(MakeMove("drift", 4, true), MakeMove("thrust_hold", 2, true), pat); Play(clips, 1, Push.Forward); Check(!clips.Act("sing") && clips.Act("fire_pat_out") && clips.Acts, "only what is there"); var hits = 0;
@@ -208,6 +248,10 @@ namespace ShipCoop
             // Before a push, and then on with that. Of two the first, and one without a clip is passed over.
             clips = make(); names.Clear(); Play(clips, 1, Push.Forward, Tool.None, names); clips.Is = BodyState.Burning | BodyState.Choking | BodyState.LeftLegOff; Play(clips, 2, Push.Forward, Tool.None, names); clips.Is = BodyState.Burning | BodyState.Bracing; Play(clips, 1, Push.Forward, Tool.None, names); Check(clips.Lasts == BodyState.Burning, "which one it is"); clips.Is = BodyState.Bracing; Play(clips, 1, Push.Forward, Tool.None, names);
             Check(names.SequenceEqual(new[] { "drift", "thrust_hold", "choke_start", "choke_hold", "burn_hold", "thrust_hold" }), "the order: " + string.Join(" ", names));
+            // A fire has two moves. Without the second, or without the first, the other one plays.
+            Func<string[], bool, string[]> burns = (moves, second) => { var c = Chosen(new[] { MakeMove("drift", 4, true) }.Concat(moves.SelectMany(m => new[] { MakeMove(m + "_start", 1), MakeMove(m + "_hold", 2, true), MakeMove(m + "_stop", 1) })).ToArray()); var played = new List<string>(); c.Second = second; Play(c, 0.5f, Push.None, Tool.None, played); c.Is = BodyState.Burning; Play(c, 4, Push.None, Tool.None, played); c.Is = BodyState.Nothing; Play(c, 2, Push.None, Tool.None, played); return played.ToArray(); };
+            var both = new[] { "burn", "burn_b" }; Func<string, string[]> whole = m => new[] { "drift", m + "_start", m + "_hold", m + "_stop", "drift" };
+            Check(burns(both, false).SequenceEqual(whole("burn")), "the first: " + string.Join(" ", burns(both, false))); Check(burns(both, true).SequenceEqual(whole("burn_b")), "the second: " + string.Join(" ", burns(both, true))); Check(burns(new[] { "burn" }, true).SequenceEqual(whole("burn")), "there is no second");
             // Air that pulls shows in somebody who holds on to a wall too, with the hands left to the wall. When it is over, the bracing is back.
             clips = Chosen(MakeMove("drift", 4, true), MakeMove("brace_start", 0.9f, false, ClipKeeps.Legs), MakeMove("brace_hold", 4, true, ClipKeeps.Legs), MakeMove("air_pull_start", 0.7f, false, ClipKeeps.Legs), MakeMove("air_pull_hold", 2, true, ClipKeeps.Legs), MakeMove("air_pull_stop", 2.2f, false, ClipKeeps.Legs)); names.Clear(); Play(clips, 0.5f, Push.None, Tool.None, names);
             clips.Is = BodyState.Bracing; Play(clips, 2, Push.None, Tool.None, names); Check(clips.Lasts == BodyState.Bracing, "holding on"); clips.Is |= BodyState.Pulled; Play(clips, 2, Push.None, Tool.None, names); Check(clips.Lasts == BodyState.Pulled, "the pull goes before holding on: " + clips.Playing); Near(clips.Hands, 0, 1e-4, "the hands stay the wall's");
@@ -248,14 +292,6 @@ namespace ShipCoop
                 clips.Struck(Bones.Pelvis); var last = now(Bones.Spine1); for (var i = 0; i < 150; i++) { if (i > 0 && i < 70 && i % 14 == 0) clips.Struck(Bones.Pelvis); Play(clips, 1 / 60f, Push.None); var a = now(Bones.Spine1); Check(a < 42.5f && Math.Abs(a - last) < 6, "many: " + last + " to " + a); last = a; } Near(last, 12, 0.05, "and all is over");
             }
             var none = Chosen(MakeMove("drift", 4, true)); Check(!none.Struck(Bones.LeftHand) && !none.Struck(Bones.Head) && !none.Struck(-1) && !none.Struck(999), "without a clip, or nowhere");
-            // Somebody is hit: only what the owner has approved plays.
-            var kept = BodyClips.Approved.ToArray(); BodyClips.Approved.Clear(); var some = Stored(MakeMove("drift", 4, true), MakeMove("hit_arm_left", 1)); some.Add(blow); var hits = new BodyClips(some, Person());
-            try
-            {
-                Check(!hits.Reacts(Bones.Spine2) && !hits.Reacts(Bones.LeftHand) && hits.Added == null && !hits.Reacts(Bones.Head) && !hits.Reacts(-1), "nothing is approved"); BodyClips.Approved.Add("hit_belly");
-                Check(hits.Reacts(Bones.Spine2) && hits.Added == "hit_belly" && !hits.Reacts(Bones.LeftHand) && !hits.Reacts(Bones.Head), "one is, and only that one plays");
-            }
-            finally { BodyClips.Approved.Clear(); BodyClips.Approved.UnionWith(kept); }
             // About the bone's own axes: a bent elbow bends further, whichever way the arm is held.
             var pose = new BodyPose(); var turned = Q4.About(new P3(0.3f, 0.5f, -0.2f).Unit, 70); pose.Turn[Bones.LeftElbow] = turned * Q4.About(P3.Up, 50); var change = new BodyPose(); change.Turn[Bones.LeftElbow] = Q4.About(P3.Up, 25); pose.Add(change); Near(Q4.Apart(pose.Turn[Bones.LeftElbow], turned * Q4.About(P3.Up, 75)), 0, 0.02, "an elbow");
             foreach (var b in new[] { Bones.LeftKnee, Bones.RightKnee }) { pose.Clear(); pose.Turn[b] = Q4.About(P3.Right, 20); change.Clear(); change.Turn[b] = Q4.About(P3.Right, -50); pose.Add(change); Near(pose.Turn[b].AngleAbout(P3.Right), 2, 0.02, "a knee never bends the other way"); }
@@ -303,14 +339,32 @@ namespace ShipCoop
                 }
         }
 
+        static void ClipHoldsOn()
+        {
+            // faster: how much faster they fly away. late: so long after the push has begun the hands are said to be empty. How often they pushed off, and when after letting go.
+            Func<float, double, bool, int> goes = (faster, late, thrusts) =>
+            {
+                var h = new HoldsOn(); var pushes = 0; P3 drift = new P3(0.3f, 0, 0);
+                for (var i = 0; i < 300; i++) { var t = i / 60.0; var gone = t < 2 ? 0 : Math.Min(1, (t - 2) / 0.25); if (h.Step(t < 2 + late, drift + new P3(0, 0, -faster * (float)gone), thrusts && t > 2, t)) pushes++; Check(h.Holds == t < 2 + late, "holding on"); }
+                return pushes;
+            };
+            foreach (var late in new[] { 0, 0.1, 0.25 }) { Check(goes(3, late, false) == 1, "one push off, " + late + " s late"); Check(goes(0.4f, late, false) == 0, "only let go"); }
+            Check(goes(3, 0, true) == 0, "the jets did it"); var other = new HoldsOn(); Check(!other.Step(false, new P3(0, 0, 9), false, 1), "somebody who flies past held nothing");
+            var clips = Chosen(MakeMove("drift", 4, true), MakeMove("brace_hold", 4, true, ClipKeeps.Legs), MakeMove("push_off", 2, false, ClipKeeps.Legs, new ClipEvent { Seconds = 0.7f, Name = "let_go" })); clips.Is = BodyState.Bracing; Play(clips, 1, Push.None); clips.Is = BodyState.Nothing;
+            Check(clips.PushesOff(), "there is such a clip"); Play(clips, 1.2f, Push.None); Check(clips.Playing == "push_off", "it plays: " + clips.Playing); Play(clips, 0.3f, Push.None); Check(clips.Playing == "drift", "from where the hands have let go: " + clips.Playing);
+            foreach (var lasts in new[] { BodyState.Pulled, BodyState.Burning, BodyState.Choking }) { clips.Is = lasts; Check(!clips.PushesOff(), "nobody pushes off while they are " + lasts); }
+            clips.Is = BodyState.Nothing; Check(!Chosen(MakeMove("drift", 4, true)).PushesOff(), "and without a clip nothing happens");
+        }
+
         static void ClipKnown()
         {
             Func<string, Clip> read = name => { var k = Clip.Read(name, Written(new[] { "rig_pelvis" }, Enumerable.Range(0, 135).Select(i => new BodyPose()).ToArray(), name.EndsWith("_hold"))); BodyClips.Known(k); return k; }; Func<Clip, string> says = k => string.Join(" ", k.Events.Select(e => e.Name + Math.Round(e.Seconds * 30)));
-            foreach (var one in new Dictionary<string, ClipKeeps> { { "drift", ClipKeeps.Nothing }, { "thrust_start", ClipKeeps.Legs }, { "thrust_left_stop", ClipKeeps.Legs }, { "roll_right_hold", ClipKeeps.Legs }, { "air_pull_hold", ClipKeeps.Legs }, { "brace_start", ClipKeeps.Legs }, { "push_off", ClipKeeps.Legs }, { "stump_leg_right_hold", ClipKeeps.Legs }, { "stump_arm_left_start", ClipKeeps.UpperBody }, { "tool_ready", ClipKeeps.UpperBody }, { "switch_tool", ClipKeeps.UpperBody | ClipKeeps.Hands },
+            foreach (var one in new Dictionary<string, ClipKeeps> { { "drift", ClipKeeps.Nothing }, { "thrust_start", ClipKeeps.Legs }, { "thrust_left_stop", ClipKeeps.Legs }, { "air_pull_hold", ClipKeeps.Legs }, { "brace_start", ClipKeeps.Legs }, { "push_off", ClipKeeps.Legs }, { "stump_leg_right_hold", ClipKeeps.Legs }, { "stump_arm_left_start", ClipKeeps.UpperBody }, { "tool_ready", ClipKeeps.UpperBody }, { "switch_tool", ClipKeeps.UpperBody | ClipKeeps.Hands },
                 { "choke_hold", ClipKeeps.Hands | ClipKeeps.Head }, { "burn_stop", ClipKeeps.Hands | ClipKeeps.Head }, { "fire_pat_out", ClipKeeps.Hands | ClipKeeps.Head }, { "hit_leg_left", ClipKeeps.Added } }) Check(read(one.Key).Keeps == one.Value, one.Key + " keeps " + read(one.Key).Keeps);
-            Check(says(read("fire_pat_out")) == "hit18 hit28 hit37 hit55 hit61 hit67 hit73 hit79 hit86", "the slaps: " + says(read("fire_pat_out"))); Check(says(read("burn_hold")) == "hit4 hit14 hit36 hit42 hit48" && says(read("burn_start")) == "", "and while it burns"); Check(says(read("push_off")) == "let_go20" && says(read("switch_tool")) == "swap22", "the hands leave the wall");
-            var store = Stored(new[] { "stump_arm_right", "stump_arm_left", "stump_leg_right", "stump_leg_left", "choke", "burn", "brace", "air_pull", "thrust", "thrust_back", "thrust_up", "thrust_down", "thrust_left", "thrust_right", "roll_left", "roll_right" }.SelectMany(m => new[] { MakeMove(m + "_start", 1), MakeMove(m + "_hold", 2, true), MakeMove(m + "_stop", 1) })
+            Check(says(read("fire_pat_out")) == "hit18 hit28 hit37 hit55 hit61 hit67 hit73 hit79 hit86", "the slaps: " + says(read("fire_pat_out"))); Check(says(read("burn_hold")) == "", "the clips for a fire say it themselves"); Check(says(read("push_off")) == "" && says(read("switch_tool")) == "swap22", "and so does the one for a push off a wall");
+            var store = Stored(new[] { "stump_arm_right", "stump_arm_left", "stump_leg_right", "stump_leg_left", "choke", "burn", "burn_b", "brace", "air_pull", "thrust", "thrust_back", "thrust_up", "thrust_down", "thrust_left", "thrust_right" }.SelectMany(m => new[] { MakeMove(m + "_start", 1), MakeMove(m + "_hold", 2, true), MakeMove(m + "_stop", 1) })
                 .Concat(new[] { "drift", "tool_ready", "switch_tool", "fire_pat_out", "push_off", "hit_belly", "hit_arm_left", "hit_arm_right", "hit_leg_left", "hit_leg_right" }.Select(m => MakeMove(m, 1))).ToArray()); Check(BodyClips.Unused(store).Count == 0, "every move of the animation page has its place: " + string.Join(" ", BodyClips.Unused(store)));
+            var rolls = Stored(MakeMove("drift", 4, true), MakeMove("roll_left_hold", 2, true)); Check(BodyClips.Unused(rolls).SequenceEqual(new[] { "roll_left_hold" }), "no clip plays for a roll any more, as the code works it out");
         }
 
         static void ClipNone()

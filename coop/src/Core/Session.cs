@@ -240,10 +240,11 @@ namespace ShipCoop
 
         // Host only: ends the session and tells everyone why. Unlike after a goodbye, they don't wait for the host to come back.
         // They leave as soon as they have read it, so this waits for that: closing earlier can lose the message on a slow connection.
-        public void End(string why)
+        // atMost: for so many seconds, for those who don't hang up.
+        public void End(string why, double atMost = 1.5)
         {
             lock (mGate) { mEnding = why; Send(Msg.Reject, Wire.Write(w => w.Write(why))); }
-            for (var until = Now + 1.5; Now < until; Thread.Sleep(10)) lock (mGate) if (mStreams.Count == 0) break;   // also those logging in
+            for (var until = Now + atMost; Now < until; Thread.Sleep(10)) lock (mGate) if (mStreams.Count == 0) break;   // also those logging in
             Leave(0.1);
             Dispose();
         }

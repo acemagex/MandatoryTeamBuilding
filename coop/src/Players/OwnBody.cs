@@ -98,7 +98,7 @@ namespace ShipCoop
                     Used = BodyInput.Uses(mDoing.Push), Busy = Holds || BodyInput.Aims(mDoing.Tool, mDoing.Beam, mDoing.Rope)
                 };
                 mSenses.Walls(ref now, mBody, mDoing.Walls);
-                mBody.Step(now, mDoing.Push, mDoing.Tool);
+                mBody.Step(now, mDoing.Push, mDoing.Tool, mDoing.Beam != Beam.None || mDoing.Rope != Rope.None);
             }
             catch (Exception e) { Broken(e); }
             finally { Timing.Stop("mod: posing your own body", start); }

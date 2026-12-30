@@ -19,7 +19,7 @@ Each is a DLL of its own for [BepInEx 5](https://github.com/BepInEx/BepInEx). Yo
 
 - These are fan-made mods. They have nothing to do with the makers of the game, and you need your own copy of it.
 - Nothing of the game is in here. The mods read its models and sounds from your copy.
-- Co-op was called "ShipCoop" or "Comp. HSSB Co-Op" until now, and the game's menu, its files and its settings still say so.
+- Co-op was called "Comp. HSSB Co-Op" or "ShipCoop" before. Its files and settings keep the old name, so that nobody loses anything.
 
 ## Licences
 

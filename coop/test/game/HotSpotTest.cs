@@ -24,14 +24,17 @@ namespace ShipCoop
             for (var end = Time.realtimeSinceStartup + 60; coop.Own.Body == null && Time.realtimeSinceStartup < end;) yield return null;
             var kind = HotSpots.Kind(coop.Kit); Check("a material of the suit can glow", kind != null, kind == null ? "" : kind.name); if (kind == null) yield break;
 
-            var eyes = LynxCameraController.MainCameraTransform; var at = eyes.position + eyes.forward * 1.5f + eyes.up * 0.35f; var view = Quaternion.LookRotation(-eyes.forward, eyes.up);
+            // A little to the right: the game's crosshair has the colour of something hot, and lay just on the chest
+            var eyes = LynxCameraController.MainCameraTransform; var at = eyes.position + eyes.forward * 1.5f + eyes.up * 0.35f + eyes.right * 0.2f; var view = Quaternion.LookRotation(-eyes.forward, eyes.up);
             yield return OurBloodTest.Stands(coop, at, view); var figure = OurBloodTest.sFigure;
             Check("a body to heat", figure != null && coop.Own.Body != null, "a figure " + (figure != null) + ", the player's own " + (coop.Own.Body != null));
             if (figure == null || coop.Own.Body == null) { if (figure != null) figure.Destroy(); yield break; }
             var dead = coop.Dead.Add(figure, 1, Vector3.zero, Vector3.zero, false); var piece = dead.Pieces[0]; yield return Steps.Seconds(0.3f);
+            for (var until = Time.realtimeSinceStartup + 10; Time.realtimeSinceStartup < until;) { UnderAim.First(coop, eyes.position, figure.Bone(Bones.Spine2).position, out _); if (UnderAim.Wrong == null) break; yield return null; }   // the suit is got ready on another thread
 
             // Off, as nothing here has to do with blood. Four places, from cold to hot
             Ends.Level = Gore.Off; var spots = new[] { Bones.Spine2, Bones.LeftElbow, Bones.RightHip, Bones.Head }.Select((bone, i) => Aim(coop, figure, bone, i)).ToList();
+            Check("the beam meets the suit at each of them", spots.All(s => s.Met), string.Join(", ", spots.Select(s => Bones.Names[s.Bone] + (s.Met ? "" : " not"))) + (UnderAim.Wrong == null ? "" : ", " + UnderAim.Wrong));
             HotSpots.Longest = 0; yield return Look(coop, figure, spots, 0, "none"); var none = sHot; Check("nothing glows when it is cold", HotSpots.Shown == 0, HotSpots.Shown + " spots, " + none + " bright points"); var cold = sEach;
             var last = none;
             foreach (var heat in new[] { 0.3f, 0.6f, 1 })
@@ -60,10 +63,11 @@ namespace ShipCoop
 
             // Burned through: the edge of the hole glows on, and cools
             Ends.Level = Gore.Full; var chest = spots[0]; for (var end = Time.time + 0.5f; Time.time < end;) { Show(figure, chest, 1); yield return null; }
-            coop.Dead.Hole(dead, piece, chest.Bone, chest.Start, chest.Along); yield return Steps.Seconds(0.6f); OurBlood.Now.Clear(); yield return Picture(coop, "edge");
+            coop.Dead.Hole(dead, piece, chest.Bone, chest.Start, chest.Along); yield return Steps.Seconds(0.6f); OurBlood.Now.Clear(); yield return Picture(coop, "edge", figure, chest); var ring = sEach[0];
             Check("the hole's edge glows", HotSpots.Shown == 1, HotSpots.Says + ", " + sHot + " bright points");
             yield return Steps.Seconds(1); OurBlood.Now.Clear(); yield return Picture(coop, "edge-later"); yield return Steps.Seconds(Set.Cools);
             Check("until it has cooled", HotSpots.Shown == 0, HotSpots.Shown + " spots");
+            OurBlood.Now.Clear(); yield return Picture(coop, "edge-cold", figure, chest); Check("and that edge can be seen", ring >= sEach[0] + 50, ring + " bright points, cold " + sEach[0]);   // 160 more on 26 December, and none in run 152 of 30 December, where it was under the plate
 
             Longest("one that creeps, and the edge of a hole");
 
@@ -98,12 +102,17 @@ namespace ShipCoop
             Ends.Level = level;
         }
 
-        sealed class Spot { public int Id, Bone; public bool Own; public Vector3 At, Out; public P3 Start, Along; }
+        sealed class Spot { public int Id, Bone; public bool Own, Met; public Vector3 At, Out; public P3 Start, Along; }
 
-        // From the player's eyes to a bit beyond that bone, as a beam would go.
+        // From the player's eyes to a bit beyond that bone, as a beam would go. On somebody else it is what the stinger does (Damage\Hitting.cs): it takes what one sees there, whichever bone that hangs on, and its claim begins half a
+        // metre before that. A claim that begins at the eyes finds no suit, and what it gets from the rounded shapes can lie on the cloth under the plate.
         static Spot Aim(Coop coop, PlayerBody body, int bone, int id)
         {
             var eyes = LynxCameraController.MainCameraTransform; var t = body.Bone(bone); var to = Bones.IsArm(bone) ? Vector3.Lerp(t.position, body.Bone(bone + 1).position, 0.5f) : t.position + eyes.up * 0.05f;
+            if (!body.Own && UnderAim.First(coop, eyes.position, to + (to - eyes.position).normalized * 0.5f, out var on) && on.Body == body && UnderAim.Wrong == null)
+            {
+                var way = on.Along(on.Bone); return new Spot { Id = id, Bone = on.Bone, Met = true, Start = HitRules.Before(on.At, way), Along = way, At = BodyMeshes.V(on.At), Out = -BodyMeshes.V(way) };
+            }
             var from = !body.Own ? eyes.position : Bones.IsArm(bone) ? to + eyes.up * 0.5f - eyes.forward * 0.2f : to + eyes.forward * 0.5f; var back = Quaternion.Inverse(t.rotation); P3 start = BodyMeshes.P(back * (from - t.position)), along = BodyMeshes.P(back * (to - from).normalized);
             return new Spot { Id = id, Bone = bone, Start = start, Along = along, At = BodyMeshes.V(coop.Wounds.Enters(body, bone, start, along)), Out = -BodyMeshes.V(along) };
         }
@@ -151,6 +160,9 @@ namespace ShipCoop
             sBody = body; sSpots = spots; var job = Picture(coop, name); while (job.MoveNext()) { foreach (var s in spots) Show(body, s, heat); yield return null; }
             sSpots = null; foreach (var s in spots) Show(body, s, heat);   // whoever asks right after this asks about this frame
         }
+
+        // The same of one spot that nothing heats any more.
+        static IEnumerator Picture(Coop coop, string name, PlayerBody body, Spot of) { sBody = body; sSpots = new List<Spot> { of }; yield return Picture(coop, name); sSpots = null; }
 
         static IEnumerator Picture(Coop coop, string name)
         {

@@ -16,7 +16,9 @@ param([ValidateSet('', 'check', 'build', 'deploy', 'release', 'run')][string]$On
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $repo = Split-Path $root -Parent
-$temp = Join-Path ([IO.Path]::GetTempPath()) ('shipcoop-tools-' + [Guid]::NewGuid().ToString('N'))
+$ownTemp = & "$repo\tools\own-temp.ps1"
+try {
+$temp = "$env:TEMP\t$PID"   # short, as whole copies of the repository go in there, and Windows' limit for a path is 260 characters
 $script:wrong = 0
 $script:right = 0
 function Assert([bool]$ok, [string]$name, [string]$said = '') {
@@ -46,7 +48,7 @@ function Add-Case([string]$name, [scriptblock]$spoil, [string]$command, [int]$ex
 }
 . "$PSScriptRoot\quiet-pc.ps1"
 if (-not $SlotTool) { $SlotTool = $SlotToolHere }
-if (-not $CaseMinutes) { $CaseMinutes = if ($SlotTool -eq $SlotToolHere) { 1e6 } else { 10 } }   # with the list, a build in a case may wait for hours, and rightly
+if (-not $CaseMinutes) { $CaseMinutes = if ($SlotTool -and $SlotTool -eq $SlotToolHere) { 1e6 } else { 10 } }   # with the list, a build in a case may wait for hours, and rightly
 $script:looked = [DateTime]::MinValue
 # Reports the cases that are done, and starts the next ones. Called often, so that they run while others are prepared.
 # Four at once, as the PC has 8 cores and other sessions work on it too.
@@ -84,6 +86,7 @@ function Add-Text([string]$file, [string]$text) {
     New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null
     [IO.File]::AppendAllText($path, $text)
 }
+function Remove-List { & git config --local --unset-all mtb.slotList; $global:LASTEXITCODE = 0 }   # the copy is then like a clone on any other PC. 5 means that it had none
 function Get-Both { (Get-FileHash ShipCoop.dll, ShipCoop.Tests.dll | ForEach-Object { $_.Hash }) -join ' ' }   # as game-run.ps1 writes down what made a run
 function Add-Bytes([string]$file, [byte[]]$bytes) { Add-Text $file ''; [IO.File]::WriteAllBytes((Join-Path (Get-Location).Path $file), $bytes) }
 
@@ -98,10 +101,21 @@ try {
         Copy-Item -LiteralPath $from $to
     }
     Push-Location $clean
-    if ($SlotTool -ne $SlotToolHere) { Edit-File 'tools\quiet-pc.ps1' '$SlotToolHere = "$env:APPDATA\PrismLauncher\instances\Faetouched\tools\headless-test.js"' "`$SlotToolHere = '$SlotTool'" }   # for the builds in the cases
-    try { Invoke-Git init -q -b main; Invoke-Git add -A; Invoke-Git commit -q -m clean } finally { Pop-Location }
+    try {
+        Invoke-Git init -q -b main $copy
+        # What a clone's own settings say about its PC. The copies have none by themselves, and the builds in the cases have to wait for others too.
+        if ($SlotTool) { Invoke-Git config --local mtb.slotList $SlotTool }
+        foreach ($n in $GameNames) { if ($n) { Invoke-Git config --local --add mtb.gameName $n } }
+        Invoke-Git add -A; Invoke-Git commit -q -m clean } finally { Pop-Location }
 
     $quick = '..\tools\check.ps1 -Quick'
+    # For what scripts write only for the moment. TEMP leads to a folder that isn't there, so a script that writes in it after all makes it, or stops.
+    # A PowerShell that starts makes it too, before the first line of its script. So these call theirs without another one.
+    $theirs = @'
+$at = Split-Path $PWD; $tool = "$at\tools\own-temp.ps1"; $all = "$at\local\temp"; $env:MTB_TEMP = ''; $env:TEMP = $env:TMP = "$at\theirs"
+function Get-Left { "theirs $(Test-Path "$at\theirs"), ours: $((Get-ChildItem $all -ErrorAction SilentlyContinue).Name -join ' ')." }
+
+'@
     $version = [regex]::Match([IO.File]::ReadAllText("$root\src\Plugin.cs"), 'const string Version = "([^"]+)"').Groups[1].Value
     $protocol = [regex]::Match([IO.File]::ReadAllText("$root\src\Core\Protocol.cs"), 'const int Protocol = (\d+)').Groups[1].Value
 
@@ -111,7 +125,7 @@ try {
         $packed = (@('BepInEx/plugins/ShipCoop.dll', 'README.md') + (Get-ChildItem -LiteralPath "$root\tools\release" -File).Name | Sort-Object) -join '|'
         $pushed = { Invoke-Git remote add origin (Split-Path (Get-Location).Path) }   # each copy is its own GitHub, so what is committed on main there is pushed as well
         Add-Case 'a release has the texts and the DLL, with version and build' $pushed (".\tools\release.ps1 -Game '$Game'; Add-Type -AssemblyName System.IO.Compression.FileSystem; `$f = Get-Item dist\*.zip; `$z = [IO.Compression.ZipFile]::OpenRead(`$f.FullName); (`$z.Entries.FullName | Sort-Object) -join '|'; " +
-            "`$t = (New-Object IO.StreamReader(`$z.GetEntry('START HERE.txt').Open())).ReadToEnd(); `$b = & .\tools\build-id.ps1 ShipCoop.dll; if (`$f.Name -ne ('ShipCoop-$version-' + `$b + '-for-friends.zip') -or -not `$t.StartsWith('Comp. HSSB Co-Op $version (build ' + `$b + ')') -or `$t -match '[{}]') { exit 5 }; exit 0") 0 ([regex]::Escape($packed))
+            "`$t = (New-Object IO.StreamReader(`$z.GetEntry('START HERE.txt').Open())).ReadToEnd(); `$b = & .\tools\build-id.ps1 ShipCoop.dll; if (`$f.Name -ne ('MandatoryTeamBuilding-$version-' + `$b + '-for-friends.zip') -or -not `$t.StartsWith('Mandatory Team Building $version (build ' + `$b + ')') -or `$t -match '[{}]') { exit 5 }; exit 0") 0 ([regex]::Escape($packed))
         Add-Case 'texts written for another version stop a release' { & $pushed; Edit-File 'tools\release\START HERE.txt' "{written for $version}" '{written for 0.1}' } '.\tools\release.ps1' 1 'START HERE\.txt is for another version'
         Add-Case 'a failed check stops a release' { & $pushed; Add-Text 'docs\new.md' '[a](gone.md)' } ".\tools\release.ps1 -Game C:\none; if (Test-Path dist) { exit 5 }" 1 'The check failed, so there is no release'
         $refused = ".\tools\release.ps1 -Game '$Game'; if (Test-Path dist, ShipCoop.dll) { exit 5 }"   # and nothing was built for it
@@ -200,6 +214,7 @@ class P {
         }
         if (does == "the player plays" || name.StartsWith("Client")) Thread.Sleep(a.Length > 2 ? int.Parse(a[2]) * 1000 : 60000);
         if (name.StartsWith("Client")) { if (does == "plays beside a client, and gets another mod") File.WriteAllText(Path.Combine(here, "BepInEx\\plugins\\ShipBuilder.dll"), "the player's"); return; }
+        File.WriteAllText(Path.Combine(here, "temp.txt"), Path.GetTempPath());
         var mod = Path.Combine(here, "BepInEx"); var folder = Path.Combine(mod, "ShipCoop");
         // Like the mod: a plan does nothing without the tests' DLL. So every rehearsal of a test that ends with DONE shows that it was there.
         if (!File.Exists(Path.Combine(folder, "autotest.txt")) || !File.Exists(Path.Combine(folder, "ShipCoop.Tests.dll"))) { AsPlayer(here, mod, folder, does); return; }
@@ -207,6 +222,13 @@ class P {
         if (OtherPlan(here, mod, does)) return;
         if (does == "starts late") Thread.Sleep(180000);
         File.Delete(Path.Combine(folder, "autotest.txt"));
+        // The game has a window. Hidden, it is on another desktop, and beside every screen in any case. This one can also hold the mouse, in all but the last
+        // column of the last screen, so that whoever is there doesn't feel it.
+        if (plan.Contains("hidden=1")) {
+            var shows = new Thread(() => Application.Run(new Window())); shows.SetApartmentState(ApartmentState.STA); shows.IsBackground = true; shows.Start();
+            if (does == "holds the mouse") { var all = SystemInformation.VirtualScreen; for (var i = 0; i < 20; i++) { Cursor.Clip = new System.Drawing.Rectangle(all.X, all.Y, all.Width - 1, all.Height); Thread.Sleep(100); } Cursor.Clip = System.Drawing.Rectangle.Empty; }
+            if (does == "is ended by hand") Thread.Sleep(180000);
+        }
         var found = string.Join(" ", new[] { "career", "career-counted.txt", "ship-host.txt" }.Where(f => File.Exists(Path.Combine(folder, f)) || Directory.Exists(Path.Combine(folder, f))));
         found = "had " + (found == "" ? "nothing" : found) + (File.ReadAllText(Path.Combine(mod, "config\\BepInEx.cfg")).Contains("LogChannels = Warn, Error, Info") ? ", patches in the log" : "") + (File.ReadAllText(Path.Combine(mod, "config\\local.shipcoop.cfg")).Contains("SkipIntro = true") ? ", without videos" : ", with videos");
         if (does == "changes the player's settings") File.AppendAllText(Path.Combine(mod, "config\\local.shipcoop.cfg"), "a new setting");   // the mod doesn't, in a test
@@ -269,18 +291,19 @@ class P {
         File.WriteAllText(Path.Combine(folder, "shot-1.png"), "a picture"); File.WriteAllText(Path.Combine(folder, "autotest-result.txt"), does == "fails" ? "FAILED" : "DONE");
         // A line in the game's log, which run-local.ps1 shows. Outside the mod's folder, as what is in there goes away with each run.
         var before = Path.Combine(here, "played-before.txt");
-        if (does == "says FAIL" || (does == "says FAIL twice, and then somebody comes" && File.ReadAllText(starts).Length < 3) || does == "says FAIL at first" && !File.Exists(before)) File.WriteAllText(own + "Player.log", "[Info   :Comp. HSSB Co-Op] [coop] 5s Something moved RESULT FAIL\r\n");
-        else if (does == "passes with an error of ours") File.WriteAllText(own + "Player.log", "[Info   :Comp. HSSB Co-Op] [coop] 5s A click RESULT PASS\r\n[Error  :Comp. HSSB Co-Op] The page of CO-OP is off\r\n");
-        else if (does == "passes with errors that are harmless") File.WriteAllText(own + "Player.log", "[Error  :Comp. HSSB Co-Op] Off until the next ship: pings: System.InvalidOperationException: a test asked for this\r\n[Error  : Unity Log] NullReferenceException: ShipCoop is only in its stack\r\n");
-        else if (does == "says a FAIL that is known") File.WriteAllText(own + "Player.log", "[Info   :Comp. HSSB Co-Op] [coop] 5s Value counted here 1,473,508, by the host 1,475,051 FAIL\r\n[Info   :Comp. HSSB Co-Op] [coop] 5s Joined pieces counted here 5 and 3, by the host 6 and 7 FAIL\r\n");
-        else if (does == "says that too much value is missing") File.WriteAllText(own + "Player.log", "[Info   :Comp. HSSB Co-Op] [coop] 5s Value counted here 1,470,000, by the host 1,475,051 FAIL\r\n");
-        else if (does == "says that there is too much value") File.WriteAllText(own + "Player.log", "[Info   :Comp. HSSB Co-Op] [coop] 5s Value counted here 1,475,052, by the host 1,475,051 FAIL\r\n");
-        else if (does == "says that too many pieces are missing") File.WriteAllText(own + "Player.log", "[Info   :Comp. HSSB Co-Op] [coop] 5s Joined pieces counted here 6 and 1, by the host 6 and 6 FAIL\r\n");
-        else if (does == "says that nobody counted any") File.WriteAllText(own + "Player.log", "[Info   :Comp. HSSB Co-Op] [coop] 5s Joined pieces counted here 0 and 0, by the host 0 and 0 FAIL: the host had none\r\n");
-        else if (does.StartsWith("says that the guest counted")) File.WriteAllText(own + "Player.log", "[Info   :Comp. HSSB Co-Op] [coop] 5s Joined pieces counted here 6 and 1, by the host " + (does.EndsWith("and the host none") ? "0 and 0 FAIL: the host had none" : "6 and 5 FAIL") + "\r\n");
+        if (does == "says FAIL" || (does == "says FAIL twice, and then somebody comes" && File.ReadAllText(starts).Length < 3) || does == "says FAIL at first" && !File.Exists(before)) File.WriteAllText(own + "Player.log", "[Info   :Mandatory Team Building] [coop] 5s Something moved RESULT FAIL\r\n");
+        else if (does == "passes with an error of ours") File.WriteAllText(own + "Player.log", "[Info   :Mandatory Team Building] [coop] 5s A click RESULT PASS\r\n[Error  :Mandatory Team Building] The page of CO-OP is off\r\n");
+        else if (does == "passes with errors that are harmless") File.WriteAllText(own + "Player.log", "[Error  :Mandatory Team Building] Off until the next ship: pings: System.InvalidOperationException: a test asked for this\r\n[Error  : Unity Log] NullReferenceException: ShipCoop is only in its stack\r\n");
+        else if (does == "says a FAIL that is known") File.WriteAllText(own + "Player.log", "[Info   :Mandatory Team Building] [coop] 5s Value counted here 1,473,508, by the host 1,475,051 FAIL\r\n[Info   :Mandatory Team Building] [coop] 5s Joined pieces counted here 5 and 3, by the host 6 and 7 FAIL\r\n");
+        else if (does == "says that too much value is missing") File.WriteAllText(own + "Player.log", "[Info   :Mandatory Team Building] [coop] 5s Value counted here 1,470,000, by the host 1,475,051 FAIL\r\n");
+        else if (does == "says that there is too much value") File.WriteAllText(own + "Player.log", "[Info   :Mandatory Team Building] [coop] 5s Value counted here 1,475,052, by the host 1,475,051 FAIL\r\n");
+        else if (does == "says that too many pieces are missing") File.WriteAllText(own + "Player.log", "[Info   :Mandatory Team Building] [coop] 5s Joined pieces counted here 6 and 1, by the host 6 and 6 FAIL\r\n");
+        else if (does == "says that nobody counted any") File.WriteAllText(own + "Player.log", "[Info   :Mandatory Team Building] [coop] 5s Joined pieces counted here 0 and 0, by the host 0 and 0 FAIL: the host had none\r\n");
+        else if (does.StartsWith("says that the guest counted")) File.WriteAllText(own + "Player.log", "[Info   :Mandatory Team Building] [coop] 5s Joined pieces counted here 6 and 1, by the host " + (does.EndsWith("and the host none") ? "0 and 0 FAIL: the host had none" : "6 and 5 FAIL") + "\r\n");
+        else if (does == "says how fast it was drawn") File.WriteAllText(own + "Player.log", "[Info   :Mandatory Team Building] [coop] 5s FRAMES: 100 a second. The run is " + (plan.Contains("hidden=1") ? "hidden" : "seen") + "\r\n");
         else File.Delete(own + "Player.log");
         File.WriteAllText(before, "once");
-        File.WriteAllText(Path.Combine(folder, "played.txt"), (new FileInfo(Path.Combine(mod, "plugins\\ShipCoop.dll")).Length > 100 ? "with the new build" : "with the old build") + (plan.Contains("ship=873261597") ? ", that ship" : "") + (plan.Contains("fails=1") ? ", things that break" : "") + (plan.Contains("career=1") && plan.Contains("torn=1") ? ", only a torn suit" : "") + (plan.Contains("kept=hostpay") ? " with the host's pay" : "") + (plan.Contains("tomenu=1") ? ", over the main menu" : "") + (plan.Contains("rejoin=1") ? ", after joining again" : "") + string.Concat(plan.Where(l => l.StartsWith("story=")).Select(l => ", the story of a " + l.Substring(6))) + string.Concat(plan.Where(l => l.StartsWith("values=")).Select(l => ", " + l.Substring(7))));
+        File.WriteAllText(Path.Combine(folder, "played.txt"), (new FileInfo(Path.Combine(mod, "plugins\\ShipCoop.dll")).Length > 100 ? "with the new build" : "with the old build") + (plan.Contains("ship=873261597") ? ", that ship" : "") + (plan.Contains("fails=1") ? ", things that break" : "") + (plan.Contains("career=1") && plan.Contains("torn=1") ? ", only a torn suit" : "") + (plan.Contains("kept=hostpay") ? " with the host's pay" : "") + (plan.Contains("tomenu=1") ? ", over the main menu" : "") + (plan.Contains("rejoin=1") ? ", after joining again" : "") + (File.Exists(Path.Combine(mod, "plugins\\ShipBuilder.dll")) ? ", beside another mod" : "") + string.Concat(plan.Where(l => l.StartsWith("story=")).Select(l => ", the story of a " + l.Substring(6))) + string.Concat(plan.Where(l => l.StartsWith("values=")).Select(l => ", " + l.Substring(7))));
         if (does == "leaves no ship" && plan.Contains("role=host")) File.Delete(Path.Combine(folder, "ship-host.txt"));
         if (does == "ends with a fault") Fault();
     }
@@ -349,6 +372,7 @@ Get-Process "Client$Process" -ErrorAction SilentlyContinue | Stop-Process -Force
 if (Get-Process FakePeer -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$PWD\*" }) { $wrong += 'a stand-in player still runs' }
 if (Get-ChildItem local\game-run -Recurse -Filter autotest.txt -ErrorAction SilentlyContinue) { $wrong += 'run-local.ps1 left a test behind' }   # game-run.ps1 found it and took it away
 if (Test-Path local\game-run\*\run-*\ShipCoop.Tests.dll) { $wrong += 'run-local.ps1 left the tests'' DLL behind' }   # the same. Not in left\: there it is from a run that was killed
+if ("$(Get-Content game\temp.txt -ErrorAction SilentlyContinue)" -like '*\local\temp\*') { $wrong += 'the game got our temp folder' }
 if ($wrong) { "CHANGED: $($wrong -join ', ')" } else { 'AS BEFORE' }
 "the player has $([IO.File]::ReadAllText("$PWD\own\Saves\Profiles\me.lpw")), $([IO.File]::ReadAllText("$PWD\own\user_config.ini"))"
 Get-ChildItem local\game-run -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -in 'played.txt', 'found.txt', 'builder.txt', 'settings.txt', 'host-has.txt', 'me.csv', 'host-menu-settings.png' -or $_.Name -like 'bodies-*.png' -or $_.Name -like 'away-*.png' -or $_.Name -like 'board-*.png' -or $_.Name -like 'evening-*.png' -or $_.Name -like 'leaving-*.png' -or $_.Name -like '*stand-in.csv' } | ForEach-Object { "$([regex]::Match($_.FullName, 'run-\d+').Value)/$($_.Name -replace '^\d+-\d+-', ''): $([IO.File]::ReadAllText($_.FullName))" }
@@ -360,7 +384,7 @@ foreach ($s in 'ship', 'ship-measured') { if (Test-Path local\game-run\$s) { "ke
 Get-ChildItem local\game-run\*\run-*.txt -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name): $((Get-Content $_.FullName | Where-Object { $_ -match '^(THE GAME|Result|broken|The other player heard)' }) -join '. ')" }
 '@
         $script:stands = 0
-        function Test-Run([string]$name, [string]$piece, [int]$exit, [string]$says, [string]$does = 'plays', [double]$age = 0, [int]$closes = 3600, [double]$scale = 0.1, [string]$until = 'AddHours(1)', [scriptblock]$more = { }, [switch]$beside, [switch]$flaky, [switch]$noCopy, [string]$list = '', [string]$before = '', [string]$then = '') {
+        function Test-Run([string]$name, [string]$piece, [int]$exit, [string]$says, [string]$does = 'plays', [double]$age = 0, [int]$closes = 3600, [double]$scale = 0.1, [string]$until = 'AddHours(1)', [scriptblock]$more = { }, [switch]$beside, [switch]$flaky, [switch]$noCopy, [switch]$noList, [string]$list = '', [string]$before = '', [string]$then = '') {
             $process = 'ShipCoopTest' + $script:stands++ + 'x' + $PID
             $spoil = {
                 $here = (Get-Location).Path
@@ -375,10 +399,11 @@ Get-ChildItem local\game-run\*\run-*.txt -ErrorAction SilentlyContinue | ForEach
                 [IO.File]::WriteAllText("$here\used.txt", ''); (Get-Item "$here\used.txt").LastWriteTime = (Get-Date).AddDays(-1)   # its time is when somebody last used the PC
                 [IO.File]::WriteAllText("$here\gap.json", "{ `"age`": $($age.ToString([Globalization.CultureInfo]::InvariantCulture)), `"closes`": $closes$(if ($beside) { ', "beside": true' })$(if ($flaky) { ', "flaky": true' })$(if ($list) { ", $list" }) }")
                 if ($does -in 'hangs while someone opens Minecraft', 'plays beside a client', 'plays beside a client, and gets another mod') { Copy-Item $stand "$here\game\Client$process.exe" }
+                if ($noList) { Remove-List }
                 & $more
             }.GetNewClosure()
             # $before and $then: what else to do, with {run} for the same call, {how} for all of it but the piece, and {game} for the name of the game's program.
-            $how = "$(if ($until) { "-Until (Get-Date).$until" }) -Scale $($scale.ToString([Globalization.CultureInfo]::InvariantCulture)) -Game `"`$PWD\game`" -GameProcess $process -Launcher `"`$PWD\game\Steam.exe`" -SlotTool .\slots.js -HeavyNames Client$process -HeavyGB 0 -NeedGB 0 -SteamApps HKCU:\Software\nothing-like-this -PlayerFolder `"`$PWD\own`" -UsedFile `"`$PWD\used.txt`""
+            $how = "$(if ($until) { "-Until (Get-Date).$until" }) -Scale $($scale.ToString([Globalization.CultureInfo]::InvariantCulture)) -Game `"`$PWD\game`" -GameProcess $process -Launcher `"`$PWD\game\Steam.exe`" $(if ($noList) { '-MaxBusy 100' } else { '-SlotTool .\slots.js' }) -HeavyNames Client$process -HeavyGB 0 -NeedGB 0 -SteamApps HKCU:\Software\nothing-like-this -PlayerFolder `"`$PWD\own`" -UsedFile `"`$PWD\used.txt`""
             $call = ".\test\game-run.ps1 $piece $how"
             $before, $then = $before, $then | ForEach-Object { $_.Replace('{run}', $call).Replace('{how}', $how).Replace('{game}', $process) }
             if (-not $noCopy) { $before = ".\test\game-run.ps1 -KeepSaves copy $how`n$before" }
@@ -450,6 +475,9 @@ Get-ChildItem local\game-run\*\run-*.txt -ErrorAction SilentlyContinue | ForEach
         Test-Run 'what is left of its runs goes on with what it has made' 'Builder -Continue -OtherMod (Get-Item local\game-run\*\with).FullName' 0 '2 of 2 runs(?s:.*)3 of 3 runs(?s:.*)AS BEFORE(?=(?s:.*)run-231/builder\.txt: there with 1 picture and 1 ships)(?=(?s:.*)run-232/builder\.txt: there with 1 picture and 1 ships)(?s:.*)run-233/builder\.txt: there with 1 picture and 1 ships' -more $anotherMod -before '.\test\game-run.ps1 Builder -Only 229,230 -OtherMod other {how}'
         Test-Run 'and so it does by itself in the next place, when somebody came back to the PC' 'Builder -Only 229,230,231 -OtherMod other -Place' 0 'Somebody uses the PC, so our game closes(?s:.*)2 of 3 runs(?s:.*)Run 231 ended .*DONE(?s:.*)1 of 1 runs(?s:.*)AS BEFORE(?s:.*)run-231/builder\.txt: there with 1 picture and 1 ships' -does 'somebody comes in the second run' -beside -until '' -list '"lined": true' -more $anotherMod
         Test-Run 'one that the player puts in while a run waits is theirs too' 'Builder -Only 229 -OtherMod other' 2 'Waiting for the end of Client(?s:.*)It is gone, going on(?s:.*)NOT STARTED: the game has this already, and it is the player''s: \S*ShipBuilder\.dll\s(?s:.*)CHANGED: the files: BepInEx\.cfg checklist\.txt local\.shipcoop\.cfg old\.txt ShipBuilder\.dll ShipCoop\.dll\s' -does 'plays beside a client, and gets another mod' -beside -more $anotherMod -before 'Start-Process game\Client{game}.exe "--assetIndex 17 25" -WindowStyle Hidden'
+        $theirMod = { [IO.File]::WriteAllText("$(Get-Location)\game\BepInEx\plugins\ShipBuilder.dll", 'the player''s') }
+        $theirsBack = 'CHANGED: the files: BepInEx\.cfg checklist\.txt local\.shipcoop\.cfg old\.txt ShipBuilder\.dll ShipCoop\.dll\s'   # one file more than without it, and nothing else
+        Test-Run 'the player''s own other mod is away for a run that isn''t about it, and then it is back' 'A -Only 7' 0 "1 of 1 runs(?s:.*)$theirsBack(?s:.*)run-7/played\.txt: with the new build\s" -more $theirMod
         Test-Run 'one that the player has already is theirs, and stays' 'Builder -OtherMod other' 2 'NOT STARTED: the game has this already, and it is the player''s: \S*ShipBuilder\.dll\s(?s:.*)CHANGED: the files: BepInEx\.cfg checklist\.txt local\.shipcoop\.cfg old\.txt ShipBuilder\.dll ShipCoop\.dll\s' -more { & $anotherMod; [IO.File]::WriteAllText("$(Get-Location)\game\BepInEx\plugins\ShipBuilder.dll", 'the player''s') }.GetNewClosure()
         Test-Run 'a run whose recording another piece makes says so' 'K -Only 49' 2 'run 49 plays the ship that run 46 of piece J records'
         Test-Run 'several pieces in one gap, and a run that plays what another piece recorded' 'A,B -Only 1,4' 0 'Pieces A, B starts with(?s:.*)2 of 2 runs(?s:.*)AS BEFORE(?s:.*)the host had 1 ship, compared with run 1'
@@ -500,7 +528,8 @@ class Hum {
 $ErrorActionPreference = 'Stop'
 if ((Add-Type -PassThru -Name Outputs -MemberDefinition '[System.Runtime.InteropServices.DllImport("winmm.dll")] public static extern int waveOutGetNumDevs();')::waveOutGetNumDevs() -eq 0) { 'This PC has no sound output, so there is nothing to mute'; exit 0 }
 . .\test\silent.ps1
-$folder = "$([Environment]::GetFolderPath('LocalApplicationData'))\Temp\shipcoop-hum"   # a slot has a TEMP of its own each time
+# Windows keeps a mute for the path of a program. So this one is in the same place each time, beside the folders of the scripts, and one at a time makes it.
+$folder = "$(Split-Path $env:TEMP)\hum"; $turn = New-Object Threading.Mutex $false, 'ShipCoopHum'; try { [void]$turn.WaitOne(120000) } catch { }   # an error: the one before was stopped, and it is our turn
 New-Item -ItemType Directory -Force $folder | Out-Null; $exe = "$folder\ShipCoopHum.exe"
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe "/out:$exe" Hum.cs
 function Open-Hum([string]$how) { $p = Start-Process $exe "`"$how`"" -PassThru; [void]$p.Handle; $p }
@@ -514,6 +543,7 @@ foreach ($how in 'ends', 'crashes', 'is killed') {
     $p = Open-Hum 'ends'; for ($i = 0; $i -lt 50 -and $null -eq ($next = [Silence]::IsMuted('ShipCoopHum')); $i++) { Start-Sleep -Milliseconds 50 }; $p.WaitForExit()
     "${how}: muted $during, the next one muted $next. $said"
 }
+Remove-Item $folder -Recurse; $turn.ReleaseMutex()
 '@ 0 'no sound output|(?:(?:ends|crashes|is killed): muted True, the next one muted False\. muted \d+\.\d s after the start, and made audible again, kept on [1-9]\d* then 0 outputs\s+){3}' -Loose
         Test-Run 'a run says what became of the sound' 'A -Only 7' 0 '1 of 1 runs(?s:.*)The game''s sound: the game opened none(?s:.*)AS BEFORE' -then 'Get-Content local\game-run\*\run-7.txt | Select-String "sound:"'
         Test-Run 'a run to listen to is left on' 'A -Only 7 -Sound' 0 '1 of 1 runs(?s:.*)The game''s sound: left on(?s:.*)AS BEFORE' -then 'Get-Content local\game-run\*\run-7.txt | Select-String "sound:"'
@@ -582,6 +612,8 @@ if (-not (Test-Path game\BepInEx\ShipCoop-open.txt)) { 'NOTHING TO PUT BACK'; ex
         foreach ($off in @{ Run = 102; What = 'our mod'; File = 'BepInEx\plugins\ShipCoop.dll' }, @{ Run = 103; What = 'BepInEx'; File = 'winhttp.dll' }) {
             Test-Run "after a run without $($off.What) that was killed, it comes back" 'A -Only 7' 0 'so that comes first(?s:.*)The DLL from before is back(?s:.*)1 of 1 runs(?s:.*)AS BEFORE' -does 'never shows its menu' -scale 1 -before ($kill.Replace('A -Only 7', "Y -Only $($off.Run)") + "`nif ((Test-Path game\$($off.File)) -or -not (Test-Path game\$($off.File).off)) { 'IT WAS NOT AWAY'; exit 5 }")
         }
+        Test-Run 'after a run that was killed, the player''s own other mod comes back too' '-PutBack' 0 "The DLL from before is back(?s:.*)$theirsBack" -does 'hangs' -scale 1 -more $theirMod -before ($kill + "`nif ((Test-Path game\BepInEx\plugins\ShipBuilder.dll) -or -not (Test-Path game\BepInEx\plugins\ShipBuilder.dll.off)) { 'IT WAS NOT AWAY'; exit 5 }")
+        Test-Run 'and when the player has put in another one since, that one stays, and theirs from before is kept' '-PutBack' 0 'That one stays, and the one from before is kept as(?s:.*)The DLL from before is back(?s:.*)the new one is there: True(?s:.*)CHANGED: the files: BepInEx\.cfg checklist\.txt local\.shipcoop\.cfg old\.txt ShipBuilder\.dll ShipBuilder\.dll\.before-[-\d]+ ShipCoop\.dll\s' -does 'hangs' -scale 1 -more $theirMod -before ($kill + "`n[IO.File]::WriteAllText(`"`$PWD\game\BepInEx\plugins\ShipBuilder.dll`", 'a newer one')") -then '"the new one is there: $([IO.File]::ReadAllText("$PWD\game\BepInEx\plugins\ShipBuilder.dll") -eq "a newer one")"'
         Test-Run 'after a run with another mod that was killed, that one is taken out too' '-PutBack' 0 'The DLL from before is back(?s:.*)AS BEFORE' -does 'hangs' -scale 1 -more $startedMod -before ($kill.Replace('A -Only 7', 'Builder -Only 230 -OtherMod other') + "`nif (-not (Test-Path game\BepInEx\plugins\ShipBuilder.dll)) { 'IT WAS NOT THERE'; exit 5 }")
         Test-Run 'and what the player has made with it since is theirs, until -PutBack, which keeps a copy' 'A -Only 7' 0 'somebody changed this since: [^\r\n]*mine\.ship\.txt\. Look at it(?s:.*)exit code 2, THEIR SHIP is still in the game: True(?s:.*)The DLL from before is back[^\r\n]*, the other mod in \\with\s(?s:.*)THE COPY of it: True(?s:.*)AS BEFORE' -does 'hangs' -scale 1 -more $startedMod -before ($kill.Replace('A -Only 7', 'Builder -Only 230 -OtherMod other') + "`nNew-Item -ItemType Directory -Force 'game\BepInEx\ShipBuilder\my ships' | Out-Null; `$m = ""`$PWD\game\BepInEx\ShipBuilder\my ships\mine.ship.txt""; [IO.File]::WriteAllText(`$m, 'built by the player'); (Get-Item `$m).CreationTime = (Get-Item `$m).LastWriteTime = (Get-Date).AddHours(1)") -then '"exit code $LASTEXITCODE, THEIR SHIP is still in the game: $(Test-Path ''game\BepInEx\ShipBuilder\my ships\mine.ship.txt'')"; .\test\game-run.ps1 -PutBack {how}; "THE COPY of it: $(Test-Path ''local\game-run\*\with\BepInEx\ShipBuilder\my ships\mine.ship.txt'')"'
         Test-Run 'only the script was killed: the next one closes the game that it left' 'A -Only 7' 0 'so that comes first(?s:.*)The DLL from before is back(?s:.*)1 of 1 runs(?s:.*)AS BEFORE' -does 'hangs' -scale 1 -before ($kill.Replace('taskkill /T', 'taskkill').Replace('Get-Process {game} | Stop-Process -Force', ''))
@@ -591,7 +623,7 @@ Get-Process {game} | Stop-Process -Force; Start-Sleep 1; [IO.File]::WriteAllText
         Test-Run 'a DLL of the owner''s that came after a restore by hand stays' '-PutBack' 0 'Somebody put another DLL in the game since, so that one stays\. Back are the mod''s folder and settings(?s:.*)CHANGED: the DLL\s' -does 'hangs' -scale 1 -before "$kill`n.\tools\deploy.ps1 restore -Game .\game -GameProcess {game}; [IO.File]::WriteAllText(`"`$PWD\game\BepInEx\plugins\ShipCoop.dll`", 'a newer DLL')"
         Test-Run 'a killed run is also put back when nothing is left to do' 'A -Only 7 -Continue' 0 'so that comes first(?s:.*)The DLL from before is back(?s:.*)this build has made 1 of these 1 runs(?s:.*)AS BEFORE' -does 'hangs' -scale 1 -before $kill -more {
             Add-Text 'local\game-run\made.csv' "`"Run`",`"Piece`",`"Result`",`"Build`",`"Args`",`"When`",`"Folder`"`r`n`"7`",`"A`",`"DONE`",`"$(Get-Both)`",`"-Role steam`",`"`",`"`"`r`n" }
-        Test-Run '-PutBack does only that, also from another worktree' '-PutBack' 0 'The DLL from before is back(?s:.*)There is nothing to put back(?s:.*)AS BEFORE' -does 'hangs' -scale 1 -before "$kill`nNew-Item -ItemType Directory other | Out-Null; Copy-Item test, tools other -Recurse; .\other\test\game-run.ps1 -PutBack {how}"
+        Test-Run '-PutBack does only that, also from another worktree' '-PutBack' 0 'The DLL from before is back(?s:.*)There is nothing to put back(?s:.*)AS BEFORE' -does 'hangs' -scale 1 -before "$kill`nNew-Item -ItemType Directory other | Out-Null; Copy-Item test, tools, src other -Recurse; .\other\test\game-run.ps1 -PutBack {how}"
         Test-Run 'what somebody changed after a run was killed stays, until -PutBack' '-PutBack' 0 'somebody changed this since: (?=.*plugins\\ShipCoop\.dll)(?=.*new\.txt)(?s:.*)exit code 2, a newer DLL(?s:.*)The DLL from before is back[^\r\n]*, and a DLL in the game''s BepInEx\\ShipCoop-deploy\s(?s:.*)CHANGED: the files: BepInEx\.cfg checklist\.txt local\.shipcoop\.cfg old\.txt replaced-\w+\.dll ShipCoop\.dll\s' -does 'hangs' -scale 1 -before ($kill + @'
 
 (Get-Item game\BepInEx\ShipCoop-open.txt).LastWriteTime = (Get-Date).AddHours(-2)
@@ -670,18 +702,67 @@ if ($was | Where-Object { -not $text.Contains($_) }) { 'run-lobby.ps1 has change
         Test-Run 'a game that starts too late is closed' C 3 'AS BEFORE(?s:.*)THE GAME DID NOT START in time\. THE GAME HUNG' -does 'starts late' -scale 0.01
         $opened = '"opened: $((Get-Content game\starts.txt).Length) time"; Get-Content local\game-run\*\run-1.txt | Select-String "itself ended"'
         Test-Run 'somebody closes our game''s window: that is a stop, and nothing more opens' A 6 '(?s)^(?!.*Run 7:).*STOPPED BY THE OWNER: somebody closed the game''s window in run 1, so nothing more starts.*0 of 3 runs.*opened: 1 time.*0xC0000409, stopped by the owner.*AS BEFORE' -does 'somebody closes its window' -then $opened
+        # A hidden run, on a desktop that nobody sees. What is wrong has to show: a window on the user's desktop, and a mouse that is held. Whether the registry is
+        # kept apart depends on where this is started from, so here it is given. The PC has one mouse, also for the cases beside this one and for whoever sits there:
+        # so only the case that is about it looks at it.
+        $ownCopy = { Edit-File 'test\hidden.ps1' 'function Test-OwnRegistry {' 'function Test-OwnRegistry { return $true' }
+        $apart = { Edit-File 'test\hidden.ps1' 'function Test-OwnRegistry {' 'function Test-OwnRegistry { return $true'; Edit-File 'test\hidden.ps1' 'static bool Holds(Rect r) {' 'static bool Holds(Rect r) { if (r.L > int.MinValue) return false;' }
+        # The double-click, a moment after the game is there.
+        $endsIt = @'
+[IO.File]::WriteAllText("$PWD\ends.ps1", 'for ($i = 0; $i -lt 300 -and -not (Get-Process {game} -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 100 }; Start-Sleep 2; & ".\End the test run.cmd" -Game "$PWD\game" -GameProcess {game} *> ended.txt')
+$ends = Start-Process powershell '-NoProfile -ExecutionPolicy Bypass -File ends.ps1' -PassThru -WindowStyle Hidden
+'@
+        $itSaid = '[void]$ends.WaitForExit(60000); Get-Content ended.txt'
+        $never = 'A window of the game there: never\. On its own desktop: yes\. '
+        Test-Run 'a hidden run is on its own desktop, and says how fast it was drawn beside one that was seen' 'A -Only 7 -Hidden' 0 "(?s)HIDDEN: \d+ looks.*$never.*Run 7, FRAMES: 100 a second.*The run is hidden.*The last one that was seen, 1201-seen: FRAMES: 90 a second.*1 of 1 runs.*AS BEFORE.*run-7/played\.txt: with the new build" -more { & $apart; New-Item -ItemType Directory -Force local\game-run\1201-seen | Out-Null; [IO.File]::WriteAllText("$(Get-Location)\local\game-run\1201-seen\run-7.txt", 'FRAMES: 90 a second. The run is seen') }.GetNewClosure() -does 'says how fast it was drawn'
+        Test-Run 'a window of a hidden game on the user''s desktop closes it at once, and that counts as nobody''s stop' 'A -Hidden' 3 '(?s)^(?!.*(Run 7:|STOPPED BY)).*A window of the game showed up on the desktop of whoever uses the PC.*A window of the game there: YES, so it was closed.*RESULT FAIL.*0 of 3 runs.*AS BEFORE' -more { & $apart; Edit-File 'test\hidden.ps1' 'desktop = @"WinSta0\" + Name' 'desktop = @"WinSta0\Default"' }.GetNewClosure() -does 'is ended by hand'
+        Test-Run 'a hidden run that holds the mouse is closed at once' 'A -Hidden' 3 '(?s)^(?!.*(Run 7:|STOPPED BY)).*The mouse was held.*The mouse held [1-9]\d* times, first at .*RESULT FAIL.*0 of 3 runs.*still held: False.*AS BEFORE' -more $ownCopy -does 'holds the mouse' -then 'Add-Type -AssemblyName System.Windows.Forms; "still held: $([Windows.Forms.Cursor]::Clip.Width -lt [Windows.Forms.SystemInformation]::VirtualScreen.Width)"'
+        Test-Run 'a hidden run ends when somebody asks for it, and nothing more starts' 'A -Hidden' 6 '(?s)^(?!.*Run 7:).*STOPPED BY THE OWNER: somebody ended run 1 with -End.*0 of 3 runs.*The test run ends now.*It has ended.*AS BEFORE' -more $apart -does 'is ended by hand' -before $endsIt -then $itSaid
+        # Whoever is at the PC doesn't see it, so they can start the game themselves. That one stays open: only the one that the run started is closed.
+        # It is started here with -Outside, as a player's game has nothing of our temp folder.
+        Test-Run 'the game that a player opens beside a hidden run stays open, ends the run, and everything is put back when they close it' 'A -Hidden' 3 '(?s)^(?!.*(Run 7:|STOPPED BY)).*Someone wants to play, so our game closes: \S+ is open a second time.*Theirs is open, with the build of this run in it.*0 of 3 runs.*open after ours had closed: True.*AS BEFORE' -more $apart -does 'is ended by hand' -before @'
+[IO.File]::WriteAllText("$PWD\opens.ps1", 'for ($i = 0; $i -lt 300 -and -not (Get-Process {game} -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 100 }; Start-Sleep 3; $theirs = & ..\tools\own-temp.ps1 -Outside { Start-Process game\{game}.exe -PassThru }
+for ($i = 0; $i -lt 300 -and @(Get-Process {game} -ErrorAction SilentlyContinue).Count -ne 1; $i++) { Start-Sleep -Milliseconds 100 }; Start-Sleep 3; "open after ours had closed: $(-not $theirs.HasExited)" > theirs.txt; Stop-Process -Id $theirs.Id')
+Start-Process powershell '-NoProfile -ExecutionPolicy Bypass -File opens.ps1' -WindowStyle Hidden
+'@ -then 'Get-Content theirs.txt'
+        # The watch looks only at the start and at the end here, or the case would pass by luck: ours is over within a tenth of a second after it has said so.
+        # Opened by run-local.ps1 itself here, right before it looks for the last time. Without a plan the stand-in is what a player opens, and shows the mod's box.
+        $first = { & $apart; Edit-File 'test\hidden.ps1' 'over.WaitOne(100)' 'over.WaitOne(60000)'; Edit-File 'test\run-local.ps1' '    # Somebody can have opened the game themselves' '    [IO.File]::WriteAllText("$PSScriptRoot\theirs.txt", (& "$PSScriptRoot\..\..\tools\own-temp.ps1" -Outside { Start-Process "$Game\$GameProcess.exe" -PassThru }).Id); Start-Sleep 2 # Somebody can have opened the game themselves' }.GetNewClosure()
+        Test-Run 'a game that a player opens just before the hidden one stays open, and ours never starts' 'A -Hidden' 3 '(?s)^(?!.*(Run 7:|STOPPED BY)).*Someone wants to play, so our game closes: \S+ is open a second time.*Theirs is open, with the build of this run in it.*0 of 3 runs.*open then: 1, and it is theirs True.*AS BEFORE' -does 'is ended by hand' -more $first -before @'
+[IO.File]::WriteAllText("$PWD\opens.ps1", 'for ($i = 0; $i -lt 600 -and -not (Test-Path test\theirs.txt); $i++) { Start-Sleep -Milliseconds 100 }; Start-Sleep 8; $still = @(Get-Process {game} -ErrorAction SilentlyContinue)
+"open then: $($still.Count), and it is theirs $("$($still[0].Id)" -eq (Get-Content test\theirs.txt))" > theirs.txt; $still | Stop-Process')
+Start-Process powershell '-NoProfile -ExecutionPolicy Bypass -File opens.ps1' -WindowStyle Hidden
+'@ -then 'Get-Content theirs.txt; Remove-Item test\theirs.txt'
+        Test-Run 'somebody at the PC is no reason to end a hidden run, or to wait with it' 'Hull -Hidden' 0 '(?s)^(?!.*Somebody uses the PC).*beside others.*1 of 1 runs.*AS BEFORE' -beside -more $apart -then 'Stop-Process -Id $uses.Id' -before '$uses = Start-Process powershell -PassThru "-NoProfile -Command foreach (`$i in 1..90) { (Get-Item -LiteralPath ''$PWD\used.txt'').LastWriteTime = Get-Date; Start-Sleep 1 }" -WindowStyle Hidden; Start-Sleep 2'
+        Test-Run 'nothing is hidden where the registry isn''t kept apart' 'A -Hidden' 2 '(?s)NOT STARTED:.*into the player''s own registry.*AS BEFORE' -more { Edit-File 'test\hidden.ps1' 'function Test-OwnRegistry {' 'function Test-OwnRegistry { return $false' }
+        Test-Run 'a run that opens the game as a player does can''t be hidden' 'Hand -Only 213 -Hidden' 2 '(?s)NOT STARTED:.*run 213: it opens the game as a player does.*AS BEFORE' -more $apart
+        Test-Run 'without a run there is nothing to end' '-End' 2 'No test run of ours is under way(?s:.*)AS BEFORE'
         Test-Run 'and so it is when they end it in the Task Manager, also with -Continue' 'A -Continue' 6 '(?s)^(?!.*Run 7:).*STOPPED BY THE OWNER.*opened: 1 time.*AS BEFORE' -does 'somebody ends it in the Task Manager' -then $opened
         Test-Run 'a game that crashes doesn''t stop the other runs' A 3 'Run 2 skipped: run 1 of piece A left no ship(?s:.*)Run 7 ended(?s:.*)0 of 3 runs(?s:.*)AS BEFORE' -does 'crashes'
         Test-Run 'a run that fails at once doesn''t keep the DLL from coming back' C 3 'Run 6: run-local\.ps1 ended without a word about the player''s saves, so this run counts as not made(?s:.*)exit code 1(?s:.*)Still to make: run 6(?s:.*)0 of 1 runs(?s:.*)AS BEFORE' -more { Edit-File 'test\run-local.ps1' "`$ErrorActionPreference = 'Stop'" "throw 'broken on purpose'" }
         Test-Run 'when the gap closes early, so does the game' A 3 'The gap closed, so the game closes too(?s:.*)0 of 3 runs(?s:.*)AS BEFORE(?s:.*)THE GAME HUNG' -does 'hangs' -closes 20 -scale 0.5
         Test-Run 'when someone opens Minecraft, our game makes room' A 3 'Someone wants to play, so our game closes: Client(?s:.*)0 of 3 runs(?s:.*)AS BEFORE(?s:.*)THE GAME HUNG' -does 'hangs while someone opens Minecraft' -scale 0.5
+        # On any other PC: no list of who uses it, so no gap that could close, and no minutes to count.
+        Add-Case 'without a list of who uses the PC, -List says what there is' { Remove-List } '.\test\game-run.ps1 -List' 0 '(?m)^A  run 1  ' -Loose
+        Test-Run 'and a piece makes its runs' A 0 '(?s)Piece A starts\. .*3 of 3 runs.*AS BEFORE' -noList -until ''
+        Test-Run 'and somebody who opens another game there has the PC' A 3 'Someone wants to play, so our game closes: Client(?s:.*)0 of 3 runs(?s:.*)AS BEFORE(?s:.*)THE GAME HUNG' -does 'hangs while someone opens Minecraft' -scale 0.5 -noList -until '' -before 'Start-Process powershell "-NoProfile -Command foreach (`$i in 1..900) { if (Get-Process {game} -ErrorAction SilentlyContinue) { Start-Process ''$PWD\game\Client{game}.exe''; break }; Start-Sleep -Milliseconds 200 }" -WindowStyle Hidden'
+        Test-Run 'and nobody there can keep a place for us' 'H -Only 35 -Place' 2 'NOT STARTED:\s+this PC has no list of who uses it(?s:.*)AS BEFORE' -noList
+        $busyFor3 = { [IO.File]::WriteAllText("$(Get-Location)\looks.txt", '3'); [IO.File]::AppendAllText("$(Get-Location)\tools\quiet-pc.ps1", @'
+
+function Get-Cores([string[]]$Names) {
+    $looks = [int](Get-Content "$PSScriptRoot\..\looks.txt")
+    if ($looks -le 0 -or -not (Test-Path "$PSScriptRoot\..\local\game-run\*\run-12.txt")) { return 0 }
+    [IO.File]::WriteAllText("$PSScriptRoot\..\looks.txt", "$($looks - 1)"); 100000
+}
+'@) }
+        Test-Run 'and a processor that is busy for a moment between two runs is waited for' 'E,H -Only 12,35' 0 'Run 12 ended .*DONE(?s:.*)Run 35 waits up to \S+ seconds for a quieter processor: the processor is busy(?s:.*)Run 35 ended .*DONE(?s:.*)2 of 2 runs(?s:.*)AS BEFORE' -noList -until '' -more $busyFor3
         # The version to test, which a person plays. There is no gap and no place for it, and it doesn't ask for one.
-        $seen = 'Get-Content seen.txt; "copies of the saves: $((Get-ChildItem local\owner-saves-*\Saves\Profiles\me.lpw | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join ", ")"'
+        $seen = 'Get-Content seen.txt; "copies of the saves: $((Get-ChildItem ..\local\owner-saves-*\Saves\Profiles\me.lpw | ForEach-Object { [IO.File]::ReadAllText($_.FullName) }) -join ", ")"'
         Test-Run 'the version to test: they play with copies, nothing ends their game, everything comes back, and what they set is there the next time' '-Play alone' 0 'Copied the player''s saves(?s:.*)ended as it should, 0(?s:.*)your own saves are untouched(?s:.*)ended as it should, 0(?s:.*)your own saves are untouched(?s:.*)The copy: a career; values: none; settings: settings; the new build\. The copy: a career; values: theirs; settings: their gore; the new build\. \s+copies of the saves: a career, a career(?s:.*)AS BEFORE(?s:.*)the player has a career, quiet' -age -1 -scale 0.01 -noCopy -then "{run}`n$seen"
         Test-Run 'the version to test with a stand-in: it comes again after a session has ended, and goes with the game' '-Play crew' 0 'your own saves are untouched(?s:.*)join as Test-Dummy with LOCALTEST and 9\. join as Test-Dummy with LOCALTEST and 9\. \s(?s:.*)AS BEFORE' -noCopy -then "Get-Content hurts.txt; ''"
         Test-Run 'the version to test with a stand-in that can''t start: it says so once, the game goes on, and everything comes back' '-Play crew' 0 "The stand-in couldn't start(?!(?s:.*)The stand-in couldn't start)(?s:.*)ended as it should, 0(?s:.*)your own saves are untouched(?s:.*)AS BEFORE" -noCopy -more { [IO.File]::WriteAllText("$PWD\test\obj\FakePeer.exe", 'no program') }
         Test-Run 'the version to test, tried once by a run of ours: with copies of the saves, which are gone afterwards' 'Hand' 0 '3 of 3 runs(?s:.*)AS BEFORE(?s:.*)the player has a career, quiet(?s:.*)run-211/found\.txt: had career, patches in the log, without videos(?s:.*)run-212/found\.txt: had career, patches in the log, without videos'
-        $played = '"played: $(Test-Path seen.txt), copies of the saves: $(@(Get-ChildItem local\owner-saves-* -ErrorAction SilentlyContinue).Count), runs: $(@(Get-ChildItem local\game-run -Directory -ErrorAction SilentlyContinue).Count)"'
+        $played = '"played: $(Test-Path seen.txt), copies of the saves: $(@(Get-ChildItem ..\local\owner-saves-* -ErrorAction SilentlyContinue).Count), runs: $(@(Get-ChildItem local\game-run -Directory -ErrorAction SilentlyContinue).Count)"'
         $underWay = @'
 $first = Start-Process powershell ('-NoProfile -ExecutionPolicy Bypass -Command ' + '.\test\game-run.ps1 A -Only 7 {how}'.Replace('"', '\"')) -PassThru -WindowStyle Hidden
 for ($i = 0; $i -lt 900 -and -not (Get-Process {game} -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 100 }
@@ -710,7 +791,7 @@ Get-Process {game} | Stop-Process -Force; Start-Sleep 1
         Test-Run 'the version to test, left in the game: the mod says so before the menu' 'Hand -Only 213' 0 '1 of 1 runs(?s:.*)closes it before its menu: RESULT PASS(?s:.*)AS BEFORE' -then 'Get-Content local\game-run\*\run-213.txt'
         Test-Run 'the version to test, left in the game: a mod that says nothing of it is seen' 'Hand -Only 213' 5 'closes it before its menu: RESULT FAIL(?s:.*)AS BEFORE' -does "says nothing of a test's build" -then 'Get-Content local\game-run\*\run-213.txt'
         # The zip for friends, as tools\release.ps1 names it, with one file in it.
-        $aZip = "New-Item -ItemType Directory dist, z\BepInEx\plugins | Out-Null; Copy-Item {0} z\BepInEx\plugins; Compress-Archive z\BepInEx `"dist\ShipCoop-`$([regex]::Match([IO.File]::ReadAllText('src\Plugin.cs'), 'Version = `"([^`"]+)').Groups[1].Value)-`$(powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-id.ps1 ShipCoop.dll)-for-friends.zip`""
+        $aZip = "New-Item -ItemType Directory dist, z\BepInEx\plugins | Out-Null; Copy-Item {0} z\BepInEx\plugins; Compress-Archive z\BepInEx `"dist\MandatoryTeamBuilding-`$([regex]::Match([IO.File]::ReadAllText('src\Plugin.cs'), 'Version = `"([^`"]+)').Groups[1].Value)-`$(powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-id.ps1 ShipCoop.dll)-for-friends.zip`""
         Test-Run 'the zip for friends is what the game starts with, and no test' 'Zip' 0 '1 of 1 runs(?s:.*)The zip for friends, unpacked into the game: version [\d.]+, build \w{8}, at the main menu, Patched 5 of 5 places: RESULT PASS(?s:.*)AS BEFORE(?s:.*)with BepInEx, with our mod' -before ($aZip -f 'ShipCoop.dll') -then 'Get-Content local\game-run\*\run-214.txt'
         Test-Run 'a zip for friends without the mod is seen, as the old mod isn''t left there, and nothing else gets into the game' 'Zip' 5 'NOT COPIED, as the zip has more or less than the mod: BepInEx\\plugins\\README\.md(?s:.*)nothing patched: RESULT FAIL(?s:.*)AS BEFORE(?s:.*)without our mod' -before ($aZip -f 'README.md') -then 'Get-Content local\game-run\*\run-214.txt'
         Test-Run 'a kept DLL that was damaged is reported, loudly' C 1 'NOT AS IT WAS BEFORE(?s:.*)missing or damaged(?s:.*)CHANGED: the DLL' -does 'damages the kept DLL'
@@ -801,7 +882,7 @@ namespace ShipCoop
         Add-Case 'the same source has the same build number in every folder' {
             foreach ($n in 1..12) { Add-Text "src\Part$n\Deep\New$n.cs" "namespace ShipCoop { class New$n { } }"; Add-Text "src\Part$n\Old$n.cs" "namespace ShipCoop { class Old$n { } }" }
             $files = Get-ChildItem -Force | Where-Object Name -ne '.git'
-            foreach ($there in 'other\a b', 'other\deeper\still\c') { New-Item -ItemType Directory $there | Out-Null; $files | Copy-Item -Destination $there -Recurse }
+            foreach ($there in 'other\a b', 'other\deeper\still\c') { New-Item -ItemType Directory $there | Out-Null; $files | Copy-Item -Destination $there -Recurse; Copy-Item ..\tools (Split-Path $there) -Recurse }
         } "foreach (`$f in '.', 'other\a b', 'other\deeper\still\c') { & `"`$f\build.ps1`" -Game '$Game' -NoTests; `$ids += @(powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-id.ps1 `"`$f\ShipCoop.dll`") }; `"numbers: `$ids`"; if (@(`$ids | Select-Object -Unique).Count -ne 1) { exit 1 }; exit 0" 0 'numbers: ([0-9a-f]{8}) \1 \1'
         # The third look at the list is the first one that finds the PC free.
         $wholeFirst = 'const fs = require("fs"), f = __dirname + "/asked.txt", n = fs.existsSync(f) ? +fs.readFileSync(f, "utf8") : 0; fs.writeFileSync(f, String(n + 1)); for (const s of ["pack-1 ", "bare   ", "build-1"]) console.log(`  ${s} ${n < 2 ? "whole by pid 5 since 05:34 UTC (a timed run (up to 30 min))" : "free"}`); console.log("  waiting for the whole computer: pid 9 (another)")'
@@ -813,17 +894,20 @@ namespace ShipCoop
         $stillFirst = 'const fs = require("fs"), f = __dirname + "/asked.txt"; if (!fs.existsSync(f)) { fs.writeFileSync(f, "1"); console.log("EVERYTHING STANDS STILL: the author\u0027s game closed at 05:34: nothing starts before 05:39, in case it is started again"); } console.log("  pack-1  free\n  bare    free\n  build-1 free")'
         Add-Case 'a build waits while the modpack stands still for its player' { [IO.File]::WriteAllText("$PWD\slots.js", $stillFirst) } '.\build.ps1 -Test hits -SlotTool .\slots.js' 0 'Waiting, as the modpack''s list says: EVERYTHING STANDS STILL: the author''s game closed at 05:34(?s:.*)Going on(?s:.*)== hits(?s:.*)passed'
         Add-Case 'a build doesn''t take a broken slot list for a free PC' { [IO.File]::WriteAllText("$PWD\slots.js", 'process.exit(1)') } '.\build.ps1 -Test hits -SlotTool .\slots.js' 1 'Can''t tell whether someone has the whole PC'
+        Add-Case 'nor a list that isn''t where the setting says' { Invoke-Git config --local mtb.slotList "$(Get-Location)\moved.js" } '.\build.ps1 -Test hits' 1 'Can''t tell whether someone has the whole PC: the list isn''t at\s'
+        Add-Case 'without a list a build has nobody to wait for' { Remove-List } '.\build.ps1 -Test hits' 0 '(?s)^(?!.*Waiting).*== hits.*passed'
         Add-Case 'a build that is stopped while it waits leaves no old DLL' { [IO.File]::WriteAllText("$PWD\slots.js", 'process.exit(1)'); Add-Text 'ShipCoop.dll' 'old'; Add-Text 'ShipCoop.Tests.dll' 'old' } "try { $build -NoTests -SlotTool .\slots.js } catch { `"`$_`" }; if (Test-Path ShipCoop*.dll) { exit 5 }; exit 1" 1 'Can''t tell whether someone has the whole PC'
         Add-Case 'a build leaves the DLL alone while runs in the game take it from there' { Add-Text 'ShipCoop.dll' 'in use'; Add-Text 'game\BepInEx\ShipCoop-open.txt' "1`r`n$((Get-Location).Path)\local\game-run\x`r`n" } "try { .\build.ps1 -Game .\game } catch { `"`$_`" }; if (-not (Test-Path ShipCoop.dll)) { exit 5 }; exit 1" 1 'Runs in the game are under way with this folder''s DLL'
         # In a slot of ours. The list that these copies find says that somebody has the whole PC, for ever, and writes down that it was asked.
         $forEver = 'require("fs").writeFileSync(__dirname + "/asked.txt", "1"); for (const s of ["pack-1 ", "bare   ", "build-1"]) console.log(`  ${s} whole by pid 5 since 05:34 UTC (a timed run (up to 30 min))`)'
-        $inSlot = { Copy-Item "$root\tools\quiet-pc.ps1" tools -Force; Add-Text 'theirs\PrismLauncher\instances\Faetouched\tools\headless-test.js' $forEver }
-        $inner = "`$env:APPDATA = `"`$PWD\theirs`"; `$env:TEMP = `$env:TMP = `"`$env:TEMP\sc`$PID`"; New-Item -ItemType Directory `$env:TEMP | Out-Null
-            powershell -NoProfile -ExecutionPolicy Bypass -File tools\test-tools.ps1 -Only release -AtOnce 1 -Game '$Game' -SlotTool none {0}; `$code = `$LASTEXITCODE
-            `"asked: `$(Test-Path theirs\PrismLauncher\instances\Faetouched\tools\asked.txt)`"; `"left over: `$(@(Get-CimInstance Win32_Process | Where-Object { `$_.ProcessId -ne `$PID -and `$_.CommandLine -match `"\\sc`$PID\\`" }).Count)`"
-            Remove-Item `$env:TEMP -Recurse -Force; cmd /c exit `$code"
-        Add-Case 'in a slot of ours, the rehearsals and their builds never look at the slot list' $inSlot $inner.Replace('{0}', '') 0 'All 6 proofs hold\s+asked: False\s+left over: 0'
-        Add-Case 'a case that hangs is ended, with all that it started' $inSlot $inner.Replace('{0}', '-CaseMinutes 0.05') 1 'WRONG a release has the texts(?s:.*)still not done after 0\.05 minutes(?s:.*)of 6 are WRONG(?s:.*)left over: 0'
+        $inSlot = { Add-Text 'theirs\list.js' $forEver; Invoke-Git config --local mtb.slotList "$(Get-Location)\theirs\list.js" }
+        $inner = "$theirs
+            .\tools\test-tools.ps1 -Only release -AtOnce 1 -Game '$Game' -SlotTool none {0}; `$code = `$LASTEXITCODE
+            `"asked: `$(Test-Path theirs\asked.txt)`"; `"left over: `$(@(Get-CimInstance Win32_Process | Where-Object { `$_.ProcessId -ne `$PID -and `$_.CommandLine -match [regex]::Escape(`$all) }).Count)`"
+            Get-Left; cmd /c exit `$code"
+        Add-Case 'in a slot of ours, the rehearsals and their builds never look at the slot list' $inSlot $inner.Replace('{0}', '') 0 'All 6 proofs hold\s+asked: False\s+left over: 0\s+theirs False, ours: \.'
+        Add-Case 'a case that hangs is ended, with all that it started' $inSlot $inner.Replace('{0}', '-CaseMinutes 0.05') 1 'WRONG a release has the texts(?s:.*)still not done after 0\.05 minutes(?s:.*)of 6 are WRONG(?s:.*)left over: 0\s+theirs False, ours: \.'
+        Add-Case 'a build and its tests write for the moment only in their own clone, and leave nothing there' { } "$theirs`n.\build.ps1 -Test crew,kept,small; Get-Left" 0 'crew(?s:.*)theirs False, ours: \.'
         # The check of the names: each kind of mistake, and each way for a name to get there.
         Add-Case 'a patch on a method that the game doesn''t have fails the build, and leaves no DLL' { Edit-File 'src\Barge.cs' '"SalvageObject"' '"SalvageObjectt"'; Add-Text 'ShipCoop.dll' 'old' } "try { $build -NoTests } catch { `"`$_`" }; if (Test-Path ShipCoop.dll) { exit 5 }; exit 1" 1 'Barge\.Patch: the game has no method BargeSystem\.SalvageObjectt'
         # The tests that run in the game: checked as the mod is, and in a DLL of their own.
@@ -970,6 +1054,27 @@ namespace ShipCoop
         Add-Case 'a link differs in upper and lower case' { Add-Text 'docs\new.md' '[a](../../docs/Goals.md)' } $quick 1 "Goals\.md doesn't exist"
         Add-Case 'a link leads to a heading that is gone' { Add-Text 'docs\new.md' '[a](../../docs/goals.md#gone)' } $quick 1 'docs/goals\.md has no heading #gone'
         Add-Case 'links that work, and links in code, are fine' { Add-Text 'docs\new.md' "[a](../../docs/goals.md#the-aim) [b](../tools/release/START%20HERE.txt) [c](<../tools/release/START HERE.txt>) [d](https://x.example/y.md) ``[e](gone.md)```n``````text`n[f](gone.md)`n```````n[g](../src)" } $quick 0 'Quick checks passed'
+        Add-Case 'a script that writes into the system''s temp folder is named' { Add-Text 'tools\new.ps1' '$x = [IO.Path]::GetTempFileName()'; Add-Text 'tools\ours.ps1' '$t = & "$PSScriptRoot\..\..\tools\own-temp.ps1"; $env:TEMP' } $quick 1 "FAIL  temporary files\s+coop/tools/new\.ps1: with 'GetTempFileName' (?!(?s:.*)ours\.ps1)"
+        Add-Case 'the quick check writes for the moment only in its own clone, and leaves nothing there' { } ($theirs + '..\tools\check.ps1 -Quick; $code = $LASTEXITCODE; Get-Left; "as before: $($env:TEMP -eq "$at\theirs"), $env:MTB_TEMP."; exit $code') 0 'Quick checks passed\s+theirs False, ours: \.\s+as before: True, \.'
+        Add-Case 'what a stopped script left in local\temp goes at the next start, and nothing else does' { } ($theirs + @'
+foreach ($n in "$PID-01000000", 'keep-me', '12') { [void](New-Item -ItemType Directory "$all\$n\x"); [IO.File]::WriteAllText("$all\$n\x\f", 'x'); (Get-Item "$all\$n\x\f").IsReadOnly = $true }
+function Get-Others { Get-ChildItem $all -Directory | Where-Object Name -match "^(?!$(Split-Path $own -Leaf))\d+-\d{8}$" | ForEach-Object Name }
+$own = & $tool; "an old one with our number: $(@(Get-Others).Count) left"
+$other = Start-Process powershell "-NoProfile -ExecutionPolicy Bypass -Command `"`$env:MTB_TEMP = ''; [void](& '$tool'); Start-Sleep 100`"" -PassThru -WindowStyle Hidden
+for ($i = 0; $i -lt 300 -and -not (Get-Others); $i++) { Start-Sleep -Milliseconds 100 }
+"beside each other: $(Test-Path $own), $((Get-Others) -like "$($other.Id)-*")"
+Stop-Process $other -Force; $other.WaitForExit(); & $tool -Back $own; "stopped: $(@(Get-Others).Count) left"; $own = & $tool; "the next: $(@(Get-Others).Count) left"; & $tool -Back $own; Get-Left
+'@) 0 'an old one with our number: 0 left\s+beside each other: True, True\s+stopped: 1 left\s+the next: 0 left\s+theirs False, ours: 12 keep-me\.'
+        # A path that is too long for most programs, and a link out of the folder, whose other end has to stay.
+        Add-Case 'a script''s temp folder is also for those that it starts, is no part of the repository, and goes as a whole' { } ($theirs + @'
+$env:GIT_CEILING_DIRECTORIES = 'C:/before'; cmd /c exit 7; $own = & $tool; "code $LASTEXITCODE, set $($env:TEMP -eq $own -and $env:TMP -eq $own)"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "`$x = & '$tool'; 'in it ' + (`$null -eq `$x) + ' ' + (`$env:TEMP -eq '$own'); & '$tool' -Back `$x"
+[void](New-Item -ItemType Directory "$own\copy", "$at\precious"); [IO.File]::WriteAllText("$at\precious\p", 'x')
+"git: $(git -C "$own\copy" rev-parse --show-toplevel 2>&1), and here $((git rev-parse --show-toplevel) -eq $at.Replace('\', '/'))"
+& $tool -Outside { "outside: $($env:TEMP -eq "$at\theirs"), $env:MTB_TEMP, $env:GIT_CEILING_DIRECTORIES." }; "again: $($env:TEMP -eq $own)"
+$deep = $own + ('\' + 'd' * 60) * 4; cmd /c "mkdir `"\\?\$deep`" & mklink /J `"$own\link`" `"$at\precious`" >nul"
+& $tool -Back $own; "the link's end: $(Test-Path "$at\precious\p"), as before: $($env:TEMP -eq "$at\theirs"), $env:MTB_TEMP."; Get-Left
+'@) 0 'code 7, set True\s+in it True True\s+git: fatal: not a git repository.*, and here True\s+outside: True, , C:/before\.\s+again: True\s+the link''s end: True, as before: True, \.\s+theirs False, ours: \.'
         Add-Case 'a token is committed' { Add-Text 'docs\new.md' ('gh' + 'p_' + ('aB3dE6gH9j' * 4)) } $quick 1 'credential format' -Staged
         Add-Case 'the check reads what is staged, not a repaired file on disk' { Add-Text 'docs\new.md' '[a](gone.md)'; Invoke-Git add -A; [IO.File]::WriteAllText("$((Get-Location).Path)\docs\new.md", 'fine') } $quick 1 "gone\.md doesn't exist" -Loose
         Add-Case 'the full check finds uncommitted work' { Add-Text 'docs\new.md' 'x' } '..\tools\check.ps1 -Game C:\none' 1 'FAIL  everything is committed\s+\?\? coop/docs/new\.md(?s:.*)FAIL  build' -Loose
@@ -1031,6 +1136,11 @@ namespace ShipCoop
         Set-Game ''
         [void](Invoke-Deploy $deploy 'install'); $r = Invoke-Deploy $deploy 'restore'; Assert ($r.Code -eq 0 -and (Get-Game) -eq 'none') 'restore removes the mod where there was none' $r.Said
 
+        # The PC went down in the middle of a run: what that had taken out comes back with the DLL, as the page says to do.
+        Set-Game 'before'; $theirs = "$plugins\ShipBuilder.dll"
+        [void](Invoke-Deploy $deploy 'install'); [IO.File]::WriteAllText("$theirs.off", 'the player''s')
+        $r = Invoke-Deploy $deploy 'restore'; Assert ($r.Code -eq 0 -and (Get-Game) -eq 'before' -and -not (Test-Path "$theirs.off") -and (Test-Path $theirs) -and [IO.File]::ReadAllText($theirs) -eq 'the player''s') 'restore brings back another mod that a run had taken out' $r.Said
+
         # The PC-free check, against slot lists of our own.
         $calm = "pack slots: 2 of 3`n  pack-1  free`n  bare    free`nmemory: 20 GB free of 31.1 GB"
         function Test-Free([string]$name, [int]$code, [string]$says, [string]$slots, [string]$names = 'nothing-like-this', [string]$need = '0', [string]$tool = 'slots.js', [string]$more = '-HeavyGB 0') {
@@ -1046,6 +1156,12 @@ namespace ShipCoop
         Test-Free 'a big Minecraft client is not free' 1 'a Minecraft client or server' $calm -names powershell
         Test-Free 'a missing slot list is not free' 1 "can't tell" $calm -tool none.js
         Test-Free 'a slot list that ends with an error is not free' 1 "can't tell" 'x' -tool fails.js
+        # Without a list it goes by what it sees itself. Less than no share of the processor is always too much.
+        $free = '.\tools\deploy.ps1 free -GameProcess nothing-like-this -HeavyNames nothing-like-this -NeedGB 0 -SteamApps HKCU:\Software\nothing-like-this'
+        Add-Case 'without a list of who uses the PC, a quiet one is free' { Remove-List } "$free -MaxBusy 100" 0 'The PC is free, as far as it shows' -Loose
+        Add-Case 'one with a busy processor isn''t' { Remove-List } "$free -MaxBusy -1" 1 'the processor is busy: all programs together use [\d.,]+ of its \d+ cores' -Loose
+        Add-Case 'nor one whose list isn''t where the setting says' { Invoke-Git config --local mtb.slotList "$(Get-Location)\moved.js" } "$free -MaxBusy 100" 1 "can't tell: the modpack's slot list isn't at \S+moved\.js" -Loose
+        Add-Case 'nor one whose settings can''t be read' { [IO.File]::WriteAllText("$(Get-Location)\..\.git\config", '[broken') } "$free -MaxBusy 100" 1 'git can''t read the settings of this clone' -Loose
         # A program that keeps two cores busy stands for a build outside the modpack's queue.
         $works = Join-Path $temp 'ShipCoopTestBuild.exe'
         Set-Content -LiteralPath "$temp\Works.cs" 'class P { static void Main() { var end = System.DateTime.Now.AddSeconds(90); System.Threading.ThreadStart f = () => { while (System.DateTime.Now < end) { } }; new System.Threading.Thread(f).Start(); f(); } }'
@@ -1058,6 +1174,9 @@ namespace ShipCoop
         } finally { Stop-Process -Id $working.Id; $working.WaitForExit() }
 
         # Steam's list of games, made up. The numbers are Shipbreaker's own and Wallpaper Engine's, which is always open.
+        # None of the names is that of a real game: other sessions look for those, and close our game when they see one.
+        Push-Location $clean
+        try { Invoke-Git config --local --replace-all mtb.gameName 'ShipCoopTestNamed*'; Invoke-Git config --local --add mtb.gameName 'ShipCoopTestAlso*' } finally { Pop-Location }
         . "$clean\tools\quiet-pc.ps1"
         $apps = "HKCU:\Software\ShipCoop-test-$PID"
         try {
@@ -1070,15 +1189,12 @@ namespace ShipCoop
             $said = @(Get-OtherGames nothing-like-this 0 $apps -Beside) -join '; '
             Assert ($said -eq 'another game is open on Steam: Open (20)') 'beside others too' $said
         } finally { Remove-Item $apps -Recurse -Force }
-        # Games that Steam doesn't mark: by name, and big programs in the folders of games. A launcher is in there too, and no game.
-        # None is called like a real game: other sessions look for that name, and close our game when they see it.
-        Assert ($GameNames -eq 'PathOfExile*') 'Path of Exile is looked for by its name'
-        $GameNames = 'ShipCoopTestNamed*'
-        $played = @(foreach ($there in "$temp\ShipCoopTestNamed1.exe", "$temp\Epic Games\One\ShipCoopTestEpic.exe", "$temp\Epic Games\Launcher\ShipCoopTestLauncher.exe", "$temp\Elsewhere\ShipCoopTestTool.exe") {
+        # Games that Steam doesn't mark: by the names in the clone's settings, and big programs in the folders of games. A launcher is in there too, and no game.
+        $played = @(foreach ($there in "$temp\ShipCoopTestNamed1.exe", "$temp\Epic Games\One\ShipCoopTestEpic.exe", "$temp\Epic Games\Launcher\ShipCoopTestLauncher.exe", "$temp\Elsewhere\ShipCoopTestTool.exe", "$temp\ShipCoopTestAlso1.exe") {
             New-Item -ItemType Directory -Force (Split-Path $there) | Out-Null; Copy-Item $stand $there; Start-Process $there -PassThru -WindowStyle Hidden })
         try {
             $said = @(Get-GamesOutside -BigGB 0) -join '; '
-            Assert ($said -match "ShipCoopTestNamed1 \(process $($played[0].Id)\)" -and $said -match "ShipCoopTestEpic \(process $($played[1].Id)\)" -and $said -notmatch 'ShipCoopTest(Launcher|Tool)') 'games outside Steam are in the way, a launcher or another program isn''t' $said
+            Assert ($said -match "ShipCoopTestNamed1 \(process $($played[0].Id)\)" -and $said -match "ShipCoopTestEpic \(process $($played[1].Id)\)" -and $said -match "ShipCoopTestAlso1 \(process $($played[4].Id)\)" -and $said -notmatch 'ShipCoopTest(Launcher|Tool)') 'games outside Steam are in the way, a launcher or another program isn''t' $said
             $said = @(Get-GamesOutside) -join '; '
             Assert ($said -match 'ShipCoopTestNamed1' -and $said -notmatch 'ShipCoopTestEpic') 'a small program in the folder of a game isn''t a game' $said
             $said = @(Get-OtherGames nothing-like-this 0) -join '; '
@@ -1174,3 +1290,5 @@ finally {
 if ($script:wrong) { "$($script:wrong) of $($script:wrong + $script:right) are WRONG"; exit 1 }
 "All $($script:right) proofs hold"
 exit 0
+}
+finally { & "$repo\tools\own-temp.ps1" -Back $ownTemp }

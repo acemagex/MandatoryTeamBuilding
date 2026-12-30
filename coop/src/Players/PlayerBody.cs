@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -17,6 +18,8 @@ namespace ShipCoop
         public readonly BodyMotion Motion;
         public readonly BodyClips Clips;
         public readonly Thud Thud;              // how it gives way to a blow
+        public readonly WoundHold Hurts;        // how it bends round a wound and holds it
+        public readonly Rolls Rolls;            // how it goes along with a roll
         public readonly Transform ToolPlace;    // the suit's own space, hung on the right hand: Gear.Make puts a tool in it as it did in the stiff suit
         public readonly Transform PackPlace;    // the same, on the upper back, for the jets
         public SeenBy By { get; private set; }
@@ -30,7 +33,7 @@ namespace ShipCoop
         readonly BodyKit mKit; readonly ClipStore mStore; readonly int mPlayer;
         Stumps mStumps = new Stumps();
         readonly Transform[] mBones = new Transform[Bones.All];
-        // The pack hangs on one of its own, which stays where the upper back is but for a hard blow (Thud.Slides). To wounds, messages and clips it is still a part of the upper back.
+        // The pack hangs on one of its own, which stays where the upper back is but where the helmet would be in it (BodyMotion.Slid). To wounds, messages and clips it is still a part of the upper back.
         readonly Transform mPack; readonly Transform[] mPackBones; bool mSlides; float mMay = 1;
         const float Gives = 0.3f, Back = 0.06f;   // seconds until it is back in its place when something goes through it meanwhile; and m/s on a body that has died
         readonly Func<Material, Material> mPaint;
@@ -40,7 +43,8 @@ namespace ShipCoop
         // look: the kit's, or a wounded one. paint: this player's own copy of one of the suit's materials.
         public PlayerBody(BodyKit kit, BodyLook look, ClipStore clips, int player, Transform parent, Func<Material, Material> paint, bool own)
         {
-            mKit = kit; mStore = clips; mPlayer = player; mPaint = paint; By = own ? SeenBy.Alive : SeenBy.Others; Motion = new BodyMotion(kit.Body); Clips = new BodyClips(clips, kit.Body, player * 1.3f); Thud = new Thud(kit.Body);
+            mKit = kit; mStore = clips; mPlayer = player; mPaint = paint; By = own ? SeenBy.Alive : SeenBy.Others; Motion = new BodyMotion(kit.Body); Clips = new BodyClips(clips, kit.Body, player * 1.3f); Thud = new Thud(kit.Body); Rolls = new Rolls(kit.Body);
+            Hurts = new WoundHold(kit.Body, clips[Flinch.Poses], kit.Girth, work => Task.Run(work), e => Coop.Instance.Log.LogWarning("No hand of player " + player + " goes to a wound any more, they only bend over it: " + e));
             Root = new GameObject("ShipCoop body"); Root.transform.SetParent(parent, false);
             for (var i = 0; i < mBones.Length; i++)
             {
@@ -213,20 +217,26 @@ namespace ShipCoop
         public void Lose(int bone) { mStumps.Lose(bone); }
         public bool Lost(int bone) { return mStumps.Lost(bone); }
 
-        // The usual one, at every gore level: until a patch kit closes the stump, the other hand holds it. from: as Wound.Stump gives it. number: the wound's.
-        public void Lose(int bone, P3 from, P3 normal, int number) { mStumps.Lose(bone, from, normal, number); }
+        // The usual one, at every gore level: until a patch kit closes the stump, the other hand holds it. from: as Wound.Stump gives it. number: the wound's. again: the wound is an old one, so nothing jolts.
+        public void Lose(int bone, P3 from, P3 normal, int number, bool again = false) { mStumps.Lose(bone, from, normal, number); if (!again) Hurts.Lost(number); }
+
+        // A stinger has just made a hole in somebody who lives: they bend round it, and a hand goes there. at, along: as Enters and Wound.Seen give them.
+        public void Flinches(int bone, P3 at, P3 along) { Hurts.Hole(bone, at, along); }
 
         // It wasn't shown for a while: neither how it moved nor what struck it goes on.
-        public void Anew() { Motion.Reset(); Thud.End(); }
+        public void Anew() { Motion.Reset(); Thud.End(); Rolls.End(); Hurts.Anew(); }
 
-        // Works out this frame's pose and puts it on the bones. The tool to show is Clips.Shown: it changes in the middle of a move.
-        public void Step(BodyInput now, Push push, Tool tool)
+        // Works out this frame's pose and puts it on the bones. The tool to show is Clips.Shown: it changes in the middle of a move. uses: they work with it in this frame.
+        public void Step(BodyInput now, Push push, Tool tool, bool uses)
         {
-            var feel = BodyFeel.Now; Clips.Is = Is | mStumps.Is; if (Motion.Jumps(now)) Thud.End();
-            Clips.Step(feel, Mathf.Min(now.Seconds, 1), Motion.Against(push, now.View), tool);   // the first time after a while can be any length
+            var feel = BodyFeel.Now; var holds = Hurts.Can; Clips.Is = Is | (holds ? mStumps.Is & BodyState.NoToolArm : mStumps.Is); if (Motion.Jumps(now)) Thud.End();   // the clips for a stump only play when nobody knows how far out the suit goes
+            Clips.Step(feel, Mathf.Min(now.Seconds, 1), Motion.Against(push, now.View), tool, uses || now.RightHand.On);   // the first time after a while can be any length
+            var aims = now.Tool || (Own && Points(Clips.Shown));
+            Rolls.Step(Mathf.Min(now.Seconds, 1), Clips.Head > 0.5f ? Push.None : push, Clips.Pose, mKit.Girth, Motion.Joints, aims, Clips.Hands); now.ToolOut = Rolls.ToolOut;   // a clip that has the head has all of the body: a glove finds the leg that burns only there
+            Hurts.Step(feel, now.Seconds, now.Used, now.View, aims, mStumps, Motion, Clips.Pose);
             Thud.Step(feel, Mathf.Min(now.Seconds, 1), now.Used, now.View, Clips.Pose); now.Nods = Thud.Nods; now.Stop = Thud.Stop;
-            mMay = Mathf.MoveTowards(mMay, mSlides ? 1 : 0, now.Seconds / Gives); now.Slides = Thud.Slides * mMay;
-            now.ClipHands = Clips.Hands; now.ClipHead = Clips.Head; now.ClipLegs = Mathf.Max(Clips.Legs, Thud.Legs); now.Stump = mStumps.For(Clips.Lasts);
+            mMay = Mathf.MoveTowards(mMay, mSlides ? 1 : 0, now.Seconds / Gives); now.Stuck = 1 - mMay; now.Slides = Mathf.Max(Thud.Slides, Rolls.Slides);
+            now.ClipHands = Clips.Hands; now.LeftFree = Clips.LeftFree; now.ClipHead = Clips.Head; now.ClipLegs = Mathf.Max(Clips.Legs, Thud.Legs); if (holds) Hurts.Into(ref now); else now.Stump = mStumps.For(Clips.Lasts);
             if ((Is & BodyState.Pulled) == 0) now.Pull = new P3();   // one thing says that it is over, not two
             if (Lost(Bones.RightHand)) { now.RightHand = new Grip(); now.Tool = false; }
             if (Lost(Bones.LeftHand)) now.LeftHand = new Grip();
@@ -235,6 +245,8 @@ namespace ShipCoop
             Motion.Step(feel, now, Clips.Pose);
             Show(Motion.Joints, Motion.Place, Motion.Turned); mPack.localPosition = BodyMeshes.V(Motion.Slid);
         }
+
+        static bool Points(Tool tool) => tool != Tool.None && tool != Tool.Scanner;   // the tools that the others see in that hand (Avatar.Move). The own body isn't told, as the game's arms show them
 
         // The hull, a loose part or somebody's push has met this body. to: towards what did it, in the world. at: where, or nothing for a push. speed: m/s. far: metres from the eyes to there. along: it is loose, and goes on with them.
         public void GivesWay(Vector3 to, float speed, Vector3? at, float far = 0, bool along = false)

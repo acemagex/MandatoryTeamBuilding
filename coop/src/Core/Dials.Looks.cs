@@ -1,4 +1,4 @@
-// How pings, others' gas and strained lines look, and how fast "level me" turns: docs\design\dev-menu.md. No game code here.
+// How pings, the light at a visor's rim, others' gas and strained lines look, and how fast "level me" turns: docs\design\dev-menu.md. No game code here.
 namespace ShipCoop
 {
     public static partial class Dials
@@ -10,6 +10,12 @@ namespace ShipCoop
             public static readonly Dial Reach = Dial.Look("Pings reach", 250, 20, 1000, "m", "How far away a part can be to be pointed at.");
             public static readonly Dial InAir = Dial.Look("Ping at nothing", 25, 2, 200, "m", "How far away it stands when there is nothing in the aim.");
             public static readonly Dial SameSpot = Dial.Look("Takes a ping away", 3, 0.5f, 20, "°", "A second one this near to it on the screen takes it away.");
+        }
+
+        public static class VisorLight
+        {
+            public static readonly Dial Lasts = Dial.Look("A visor lights up for", 1.2f, 0.2f, 10, "s", "The rim of a team-mate's visor, when they write or ping.");
+            public static readonly Dial Strength = Dial.Look("Light at a visor's rim", 100, 0, 500, "%", "How bright it is. 0 is none.");
         }
 
         public static class Gas

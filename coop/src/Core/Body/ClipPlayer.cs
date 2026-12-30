@@ -26,10 +26,10 @@ namespace ShipCoop
         public float At => Last == null ? 0 : Last.At;
         public bool Done { get { var v = Last; return v == null || (!v.Move.Loops && v.At >= v.Move.Seconds); } }
 
-        // How far the clips that play keep this to themselves, 0 to 1.
-        public float Keeps(ClipKeeps what)
+        // How far the clips that play keep this to themselves, 0 to 1. but: a move that isn't counted, or null.
+        public float Keeps(ClipKeeps what, IBodyMove but = null)
         {
-            var much = 0f; foreach (var v in mVoices) much += ((v.Move.Keeps & what) != 0 ? 1 - much : -much) * Eased(v.Much);
+            var much = 0f; foreach (var v in mVoices) much += ((v.Move.Keeps & what) != 0 && v.Move != but ? 1 - much : -much) * Eased(v.Much);
             return much;
         }
 
@@ -118,7 +118,7 @@ namespace ShipCoop
         public string Now => Layer.Now?.Name;
         public bool Keeps(ClipKeeps what) { var now = Layer.Now; return now != null && (now.Keeps & what) != 0; }
 
-        public void Act(IBodyMove move, float fade) { Layer.Play(move, fade); Acts = true; mStops = false; mMove = null; }
+        public void Act(IBodyMove move, float fade, float from = 0) { Layer.Play(move, fade, from); Acts = true; mStops = false; mMove = null; }
         public void End() { Acts = false; }
 
         // want: a move of three parts, or null. sure: it isn't a key that somebody may only have tapped; when it begins, it ends an act. rest: what plays when there
@@ -181,28 +181,29 @@ namespace ShipCoop
         static readonly Rule[] sLasting =
         {
             new Rule(BodyState.RightArmOff, "stump_arm_right"), new Rule(BodyState.LeftArmOff, "stump_arm_left"), new Rule(BodyState.RightLegOff, "stump_leg_right"), new Rule(BodyState.LeftLegOff, "stump_leg_left"),
-            new Rule(BodyState.Choking, "choke"), new Rule(BodyState.Burning, "burn"),
+            new Rule(BodyState.Choking, "choke"), new Rule(BodyState.Burning, OtherFire), new Rule(BodyState.Burning, "burn"),
             new Rule(BodyState.Pulled, "air_pull"), new Rule(BodyState.Bracing, "brace")   // somebody who holds on while air pulls shows the pull: the owner, 2026-12-24. The hands stay on the wall, as neither clip needs them
         };
-        // Braking isn't here: BodyMotion.Against says which push it looks like.
+        // Braking isn't here: BodyMotion.Against says which push it looks like. Nor is rolling: the code works that out (Rolls.cs).
         static readonly Rule[] sPushes =
         {
             new Rule(Push.Forward, "thrust"), new Rule(Push.Back, "thrust_back"), new Rule(Push.Up, "thrust_up"), new Rule(Push.Down, "thrust_down"),
-            new Rule(Push.Left, "thrust_left"), new Rule(Push.Right, "thrust_right"), new Rule(Push.RollLeft, "roll_left"), new Rule(Push.RollRight, "roll_right")
+            new Rule(Push.Left, "thrust_left"), new Rule(Push.Right, "thrust_right")
         };
         static readonly string[] sHits = { "hit_belly", "hit_leg_left", "hit_leg_right", "hit_arm_left", "hit_arm_right", null };   // by Bones.Limb. None for the head
-        // Those of them that the owner has said yes to: only these play when somebody is hit. A name goes in here with that yes, as in { "hit_belly" }.
-        public static readonly HashSet<string> Approved = new HashSet<string>();
         static readonly string[] sParts = { "_start", "_hold", "_stop" };
+        const string OtherFire = "burn_b";   // the second of the two moves for a fire
         public const string Drift = "drift", SwitchTool = "switch_tool", ToolReady = "tool_ready", PatOut = "fire_pat_out", PushOff = "push_off";
-        public const string Swap = "swap", Hit = "hit", LetGo = "let_go";   // events: the tool changes in the hand; a glove hits the suit; the hands leave the wall
+        public const string Swap = "swap", Up = "up", Hit = "hit", LetGo = "let_go";   // events: the tool changes in the hand; the hand comes up with it; a glove hits the suit; the hands leave the wall
 
         public readonly BodyPose Pose = new BodyPose();
         public readonly List<string> Happened = new List<string>();   // in the last step
         public BodyState Is;                                          // to be set before a step
+        public bool Second;                                           // the same: a fire has two moves, and this one gets the second. FireMoves chooses
         public BodyState Lasts { get; private set; }                  // the one of these whose move plays
         public Tool Shown { get; private set; }                       // the tool to show in the hand: it changes in the middle of the move for it
         public float Hands { get; private set; }                      // how far the clips keep these to themselves
+        public float LeftFree { get; private set; }                   // how much of that is only for changing the tool: a left hand that holds something goes on holding it
         public float Head { get; private set; }
         public float Legs { get; private set; }
 
@@ -233,8 +234,6 @@ namespace ShipCoop
                 Action<string, int[]> at = (name, frames) => { foreach (var f in frames) events.Add(new ClipEvent { Name = name, Seconds = f / 30f }); };
                 if (clip.Name == SwitchTool) at(Swap, new[] { 22 });
                 if (clip.Name == PatOut) at(Hit, new[] { 18, 28, 37, 55, 61, 67, 73, 79, 86 });
-                if (clip.Name == "burn_hold") at(Hit, new[] { 4, 14, 36, 42, 48 });
-                if (clip.Name == PushOff) at(LetGo, new[] { 20 });
             }
             clip.Tell(clip.Keeps == ClipKeeps.Nothing ? Kept(clip.Name) : clip.Keeps, events.ToArray());
         }
@@ -246,13 +245,13 @@ namespace ShipCoop
             if (name == ToolReady || begins("stump_arm_")) return ClipKeeps.UpperBody;      // the other hand is led to the stump, so it isn't kept
             if (name == PatOut || begins("burn_") || begins("choke_")) return ClipKeeps.Hands | ClipKeeps.Head;   // the hands have to meet the legs, or the collar
             if (begins("hit_")) return ClipKeeps.Added;
-            return name == PushOff || begins("thrust_") || begins("roll_") || begins("air_pull_") || begins("brace_") || begins("stump_leg_") ? ClipKeeps.Legs : ClipKeeps.Nothing;
+            return name == PushOff || begins("thrust_") || begins("air_pull_") || begins("brace_") || begins("stump_leg_") ? ClipKeeps.Legs : ClipKeeps.Nothing;
         }
 
         // Clips that nothing plays by itself: a name that no rule here knows, or a beginning or end without the loop between them.
         public static List<string> Unused(ClipStore store)
         {
-            var known = new HashSet<string> { Drift, SwitchTool, ToolReady, PatOut, PushOff };
+            var known = new HashSet<string> { Drift, SwitchTool, ToolReady, PatOut, PushOff, Flinch.Poses };
             foreach (var h in sHits) if (h != null) known.Add(h);
             foreach (var rules in new[] { sLasting, sPushes }) foreach (var r in rules) if (store[r.Hold] != null) foreach (var part in sParts) known.Add(r.Move + part);
             var left = new List<string>(); foreach (var name in store.Names) if (!known.Contains(name)) left.Add(name);
@@ -269,11 +268,11 @@ namespace ShipCoop
             return true;
         }
 
+        // They push off from what they held. The others hear of it when the hands have let go, so the clip begins there. Not while anything else lasts: air that pulls tears them off as fast, and that is no push.
+        public bool PushesOff() { var move = mStore[PushOff]; if (move == null || (Is & ~(BodyState.Bracing | BodyState.NoToolArm)) != 0) return false; mBody.Act(move, 0.2f, When(move, LetGo)); return true; }
+
         // Something has hit that bone. False when no clip shows it.
         public bool Struck(int bone) { return bone >= 0 && bone < Bones.All && Act(mStore[sHits[Bones.Limb(bone)]]); }
-
-        // A player was hit there. False when the owner hasn't approved a clip for it yet: then nothing moves.
-        public bool Reacts(int bone) { return bone >= 0 && bone < Bones.All && Approved.Contains(sHits[Bones.Limb(bone)]) && Struck(bone); }
 
         public bool Acts => mBody.Acts;
         public string Playing => mBody.Now;             // on the whole body, for logs and tests
@@ -281,10 +280,11 @@ namespace ShipCoop
         public string Added => mHits.Now?.Name;         // and on top of both
         public void EndAct() { mBody.End(); if (Over != SwitchTool) mOver.End(); }
 
-        public void Step(BodyFeel feel, float seconds, Push push, Tool tool)
+        // busy: the tool is in use, or the right hand holds something else. Then nobody sees a move for changing it.
+        public void Step(BodyFeel feel, float seconds, Push push, Tool tool, bool busy = false)
         {
             Happened.Clear();
-            Switch(feel, tool);
+            Switch(feel, tool, busy);
 
             // One thing that lasts plays, on the whole body or on the upper one. Under the second the thrusters still have the legs.
             var lasting = First(sLasting, (int)Is); var pushed = First(sPushes, (int)push);
@@ -301,6 +301,7 @@ namespace ShipCoop
             ShipCoop.Legs.Hang(feel, mRest);
             Pose.Copy(mRest); mBody.Layer.Put(Pose); mOver.Layer.Put(Pose);
             var over = mOver.Layer; var body = mBody.Layer; Hands = over.Keeps(ClipKeeps.Hands) + body.Keeps(ClipKeeps.Hands) * (1 - over.Hides);   // arms that something else has now
+            LeftFree = over.Keeps(ClipKeeps.Hands) - over.Keeps(ClipKeeps.Hands, mStore[SwitchTool]);
             if (mHits.Now != null)
             {
                 mCalm.Set(Pose); mHits.Put(Pose, 1 - (1 - feel.BusyArms) * Hands); mStruck.Set(Pose);
@@ -310,20 +311,48 @@ namespace ShipCoop
             Head = over.Keeps(ClipKeeps.Head) + body.Keeps(ClipKeeps.Head) * (1 - over.Keeps(ClipKeeps.Head)); Legs = body.Keeps(ClipKeeps.Legs);
         }
 
-        Rule First(Rule[] rules, int now) { foreach (var r in rules) if ((now & r.When) != 0 && mStore[r.Hold] != null) return r; return null; }
+        Rule First(Rule[] rules, int now) { foreach (var r in rules) if ((now & r.When) != 0 && (Second || r.Move != OtherFire) && mStore[r.Hold] != null) return r; return null; }
 
-        void Switch(BodyFeel feel, Tool tool)
+        void Switch(BodyFeel feel, Tool tool, bool busy)
         {
             if ((Is & BodyState.NoToolArm) != 0) { mKnown = true; mTool = Tool.None; if (Over == SwitchTool) mOver.End(); return; }
             if (!mKnown) { mKnown = true; mTool = Shown = tool; return; }
-            if (tool == mTool) return;
+            if (busy) { mTool = tool; if (Over == SwitchTool) mOver.End(); return; }   // Step shows the tool then
+            // Put away: the hand has nothing to come up with, and would hold up a fist as if it did.
+            if (tool == mTool) { if (tool == Tool.None && Over == SwitchTool && mOver.Layer.At >= When(mStore[SwitchTool], Swap)) mOver.End(); return; }
             mTool = tool;
             var move = mStore[SwitchTool]; if (move == null) { Shown = tool; return; }
-            // Before the swap the hand is still on its way: it will come back with the newer tool.
-            if (Over == SwitchTool && mOver.Layer.At < SwapAt(move)) return;
+            // Until the hand comes up it stays down, and comes with the newest tool. Beginning again would pull it up and down within a moment.
+            if (Over == SwitchTool && mOver.Layer.At < Math.Max(When(move, Swap), When(move, Up))) { if (mOver.Layer.At >= When(move, Swap)) Shown = tool; return; }
             mOver.Act(move, feel.FadeFast);
         }
 
-        static float SwapAt(IBodyMove move) { foreach (var e in move.Events) if (e.Name == Swap) return e.Seconds; return 0; }
+        static float When(IBodyMove move, string happens) { foreach (var e in move.Events) if (e.Name == happens) return e.Seconds; return 0; }
+    }
+
+    // Whether another player holds on to something that doesn't move, and pushes off from it. No message says so: it comes from the weight of what is in their hands, and from how they fly when they let go.
+    public sealed class HoldsOn
+    {
+        public const float Heavy = 2000;   // kg: what weighs more stays where it is when a player pulls at it
+        const float Pushed = 1.2f;         // m/s faster than before, and it was a push. A player drifts away slower than this
+        const float Follows = 3;           // a second. The news that they let go can come a moment after the push has begun
+        const double Soon = 0.6;           // seconds after that
+
+        P3 mBefore; double mAt = double.MinValue; bool mKnown;
+
+        public bool Holds { get; private set; }
+
+        // speed: how they fly. thrusts: that would make them faster as well. True once, when they push off.
+        public bool Step(bool holds, P3 speed, bool thrusts, double time)
+        {
+            var seconds = mKnown ? (float)Math.Max(0, Math.Min(1, time - mAt)) : 0; var held = Holds; Holds = holds;
+            if (holds) { mBefore = held && mKnown ? mBefore + (speed - mBefore) * Math.Min(1, Follows * seconds) : speed; mAt = time; mKnown = true; return false; }
+            if (!mKnown) return false;
+            if (thrusts || time - mAt > Soon) { mKnown = false; return false; }
+            if ((speed - mBefore).Length < Pushed) return false;
+            mKnown = false; return true;
+        }
+
+        public void Reset() { Holds = mKnown = false; }
     }
 }

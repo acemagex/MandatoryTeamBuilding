@@ -26,7 +26,7 @@ namespace ShipCoop
         {
             sCoop = coop; sFolder = folder; var figures = new List<Avatar>();
             for (var end = Time.realtimeSinceStartup + 60; coop.Own.Body == null && Time.realtimeSinceStartup < end; ) yield return null;
-            Suffering.Twitches = true; Suffering.Acted = BodyState.Choking | BodyState.Burning | BodyState.Pulled;   // also the moves that wait for the owner's yes: these pictures are for that
+            var acted = Suffering.Acted; Suffering.Acted = BodyState.Choking | BodyState.Burning | BodyState.Pulled;   // also the moves that wait for the owner's yes: these pictures are for that
             var me = Suffering.Mine(out _); say("SUFFERING: this player is well: " + me + Passed(me.Packed == 0));
             // Alone nobody has asked for the paint of the others yet, nor for the smoke that the jet at the collar is made of. Both take some frames, and are only loaded while somebody goes on asking.
             yield return BodyTest.Dressed(coop, figures, say); if (figures.Any(a => a.Body == null)) { say("SUFFERING: no figures. RESULT FAIL"); yield break; }
@@ -57,6 +57,7 @@ namespace ShipCoop
             say("SUFFERING: on the visors: " + string.Join(" | ", on) + Passed(on[0] == "Cracked" && on[1] == "Shattered" && on[2] == "Open, Edge" && on[3] == "mist 4"));
             yield return Stand(figures, 8, Nothing, Nothing, Nothing, Nothing); yield return Shot("visors-mended"); on = Enumerable.Range(0, 4).Select(Suffering.OnVisor).ToArray();
             say("SUFFERING: after a kit: " + string.Join(" | ", on) + Passed(on.All(o => o == "")));
+            yield return SpeakingTest.Run(coop, figures, Shot, say);
             for (var i = 0; i < 4; i++) figures[i].Root.transform.position = middle + Eyes.right * ((i - 1.5f) * 1.05f) + Eyes.up * 0.5f;
 
             // Frame by frame with all four on fire, and the same without.
@@ -65,7 +66,7 @@ namespace ShipCoop
             say("SUFFERING: the longest frame with four on fire " + burning.ToString("F0") + " ms, without " + sSlowest.ToString("F0") + "; nothing goes on after death" + Passed(!Enumerable.Range(0, 4).Any(Suffering.HasEffect)));
             yield return Die(figures, say); figures[0].Root.SetActive(false); yield return Film(figures[1], say); foreach (var a in figures) a.Root.SetActive(false); sCoop.StopCoroutine(held); yield return BodyPictures.Run(coop, folder, figures, say); hands.TryEquipAfterGrab(); foreach (var a in figures) a.Root.SetActive(false); yield return Own(say);
             for (var i = 0; i < 4; i++) Suffering.Hide(i);
-            Suffering.Acted = BodyState.Nothing; Suffering.Twitches = false;
+            Suffering.Acted = acted;
             foreach (var a in figures) UnityEngine.Object.Destroy(a.Root);
             yield return null;
             yield return Steps.Seconds(0.5f);   // the mod lets go of what was on the last body in the frame after that has gone, and Unity takes it away at the end of it

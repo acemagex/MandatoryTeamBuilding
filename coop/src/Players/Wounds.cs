@@ -24,6 +24,18 @@ namespace ShipCoop
         public Vector3 Speed;        // of the body, in the world, in m/s. Nothing for a hole in another player: nobody says it
     }
 
+    // Where a wound is by now (Wounds.Where). Nearly always on the bone that it was made in. After a cut in two through that limb it can be on the half without the bone, and then it goes along with the next one, as its
+    // skin does (BodyPiece.Keeps). Point and Way take a place and a direction as the wound's own bone sees them, so whoever uses them needn't know.
+    public struct WoundPlace
+    {
+        public PlayerBody Body; public int Bone; public Transform On;   // whose, and the bone that it goes along with
+        public Matrix4x4 Seen;                                          // how that one sees the wound's own bone. Nothing changes when it is the same one
+        public WoundPlace(PlayerBody body, int bone) { Body = body; Bone = bone; On = body.Bone(bone); Seen = Matrix4x4.identity; }
+        public WoundPlace(PlayerBody body, int bone, P3 from, Q4 turned) : this(body, bone) { Seen = Matrix4x4.TRS(BodyMeshes.V(from), BodyMeshes.V(turned), Vector3.one); }
+        public Vector3 Point(Vector3 at) => On.TransformPoint(Seen.MultiplyPoint3x4(at));
+        public Vector3 Way(Vector3 way) => On.TransformDirection(Seen.MultiplyVector(way));
+    }
+
     public sealed class Wounds
     {
         // Whoever breaks while hearing one of these isn't told again until they ask anew. The others go on.
@@ -65,7 +77,7 @@ namespace ShipCoop
             var mine = Me(player) ? Doing.MyBody() : null; var life = body.Life;
             var at = Enters(body, bone, start, along); body.Pierce(number, bone, at, along);
             if (!again) Tell(() => new FreshWound { Is = WoundKind.Hole, Player = player, Number = number, Own = Me(player), Body = body, Bone = bone, On = body.Bone(bone), At = BodyMeshes.V(at), Asked = BodyMeshes.V(body.Look.Is.Within(bone, at)), Out = -BodyMeshes.V(along.Unit), Speed = mine == null ? Vector3.zero : mine.velocity });
-            if (!again) body.Clips.Reacts(bone);
+            if (!again) body.Flinches(bone, at, along);
             if (Ends.Holes(Ends.Level)) Cuts.Hole(() => body.Life == life ? body : null, bone, start, along, HoleSize, number);
             mCoop.Dead.Note(mCoop.Dead.Scars(player), new Scar { Wound = number, Cut = new BodyCut { Is = CutKind.Hole, Bone = (byte)bone, At = at, Way = along.Unit } });
         }
@@ -78,7 +90,7 @@ namespace ShipCoop
             var game = Me(player) ? UnityEngine.Object.FindObjectOfType<GrabController>() : null; var mine = game == null ? null : Doing.MyBody(); var me = mine == null ? null : mine.GetComponentsInChildren<Collider>(true);
             var since = sawn && !again ? SawMarks.Hot() : ShapePart.Cold; if (game != null) Arms.Off(game, player, bone, normal, away, number, since);
             var body = mCoop.FigureOf(player); if (body == null) return; var life = body.Life; var scar = new Scar { Wound = number, Cut = new BodyCut { Is = CutKind.Limb, Bone = (byte)bone, Way = normal, Away = away } };
-            body.Lose(bone, at, normal, number);   // now: the limb does nothing any more. The rest can take half a second
+            body.Lose(bone, at, normal, number, again);   // now: the limb does nothing any more. The rest can take half a second
             if (again) { Cuts.Off(() => body.Life == life ? body : null, bone, normal, away, number, look => { }); mCoop.Dead.Note(mCoop.Dead.Scars(player), scar); return; }
             Tell(() => new FreshWound { Is = WoundKind.Limb, Player = player, Number = number, Own = Me(player), Body = body, Bone = bone, On = body.Bone(bone), At = BodyMeshes.V(at), Out = BodyMeshes.V(normal.Unit), Speed = speed });
             Cuts.Off(() => body.Life == life ? body : null, bone, normal, away, number, look => { if (look != null) mCoop.Dead.Loose(player, body, look, body.Bone(bone).rotation * BodyMeshes.V(normal), speed, me, number); }, since);
@@ -109,12 +121,12 @@ namespace ShipCoop
 
         readonly HashSet<int>[] mWithOld = Enumerable.Range(0, Session.MaxPlayers).Select(p => new HashSet<int>()).ToArray();   // for each player: the wounds that went with a limb which they have a new one of
 
-        // Where a wound is by now: its bone, on whichever piece of the body has that place. A later cut or a hand can change it, so ask in every frame. Null when nobody has it: the limb was closed or
+        // Where a wound is by now: on whichever piece of the body has that place. A later cut or a hand can change it, so ask in every frame. Null when nobody has it: the limb was closed or
         // is gone with its body, or, for a moment, a player's figure is just becoming their dead body.
-        public Transform Where(FreshWound wound)
+        public WoundPlace? Where(FreshWound wound)
         {
             var body = wound.Body; if (body == null || body.Gone) return null; var at = BodyMeshes.P(wound.Asked ?? wound.At);
-            if (body == mCoop.FigureOf(wound.Player) && (wound.Dead || !mWithOld[wound.Player].Contains(wound.Number)) && body.Look.Is.Holds(wound.Bone, at) > 0) return body.Bone(wound.Bone);
+            if (body == mCoop.FigureOf(wound.Player) && (wound.Dead || !mWithOld[wound.Player].Contains(wound.Number)) && body.Look.Is.Holds(wound.Bone, at) > 0) return new WoundPlace(body, wound.Bone);
             return mCoop.Dead.Where(body, wound.Player, !wound.Dead, wound.Bone, at);
         }
 
@@ -142,7 +154,7 @@ namespace ShipCoop
         {
             try
             {
-                var body = mCoop.FigureOf(player); if (body != null) body.Heal();
+                var body = mCoop.FigureOf(player); if (body != null) { body.Heal(); body.Hurts.End(); }
                 if (Me(player)) Arms.End();
                 mCoop.Dead.NewLife(player); mWithOld[player].Clear(); Close(player, int.MaxValue);
             }
