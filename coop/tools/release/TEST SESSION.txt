@@ -1,4 +1,4 @@
-{written for 0.54.0}
+{written for 0.55.0}
 Test session for {version} (build {build})
 ========================================
 
@@ -52,7 +52,13 @@ BEFORE YOU START
 [ ] Then look down at yourself, and at each other: a grey patch over both ends of a hole, and a
     grey cap over a stump? Also on an arm that was cut below or above the elbow?
 [ ] Patch a hole, and die with it later. Is the patch still on the dead body, for both?
-[ ] Somebody burns to death, or freezes. Can you both tell from the body what it was?
+[ ] Somebody burns to death, or freezes. Can you both tell from the body what it was? Does the
+    frozen one stay stiff, also when you pull at it?
+[ ] In the career shift: two big parts on a tether, and somebody between them. Is it the same
+    crushed suit for both? Then once with small or slow parts: does it look less bad?
+    Too much, too little, or right?
+[ ] Watch whoever has a hole or a stump. Do they fold over it, and does a free hand go there?
+[ ] Is the dead body of this shift still there in the next one, on the same ship, just as it was?
 [ ] In a career, lose an arm and buy a new one at the kiosk. Does it go on at once, and does the
     one who cut it off pay? With both arms gone, does the kiosk still open?
 [ ] Look at the blood close up: in the air, on a wall, on a suit. Any stutter when much flies?
@@ -117,6 +123,10 @@ BEFORE YOU START
 [ ] Did guests' work orders and goals keep up with the host's?
 
 8. MOVEMENT
+[ ] Watch each other from close by: float, thrust each way, roll, switch tools, hold on, push off.
+    Does anything look odd, or does an arm go through the suit?
+[ ] One writes a message or pings while the other looks at their helmet. Does the visor's rim
+    light up?
 [ ] One player carries a part around while another watches from close by. Does it stay in
     their hands, or run ahead or behind? Swap roles: the host watches a guest too.
 [ ] Someone sets a long part spinning. Does it turn smoothly for the others?
