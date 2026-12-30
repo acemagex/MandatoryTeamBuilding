@@ -969,8 +969,7 @@ try {
         $whole = $text -match 'own saves are unchanged: (True|False)'
         if (-not $whole) { Close-OurGame; Stop-Peers }
         $ending = Get-Ending $itself
-        Stop-Asked
-        $seen = if ($watch) { $watch.End(); $watch = $null }
+        $seen = if ($watch) { $watch.End() }; Stop-Asked; $watch = $null   # in this order, as the watch looks once more at its end
         if ($seen) { $text += "`r`n$seen"; Say "Run ${n}, $seen" }
         if ($byHand) { } elseif ($byHand = Test-ClosedByHand $text $itself) { Say "STOPPED BY THE OWNER: somebody closed the game's window in run $n, so nothing more starts" }
         $heard = if ($silence) { $silence.End(); $silence = $null } else { 'left on' }
