@@ -811,6 +811,8 @@ V5 for what is there, otherwise with the step named. **Not in V5:** `join.quiet`
 | `pings.inAir` | 25 m | 2 to 200 | L | A ping at nothing | 13 |
 | `pings.sameSpot` | 3° | 0.5 to 20 | L | A second one there takes it away | 14 |
 | `pings.danger` | 50 m | 0 to 250 | L | The alarm of a danger ping | R17b |
+| `visorLight.lasts` | 1.2 s | 0.2 to 10 | L | The rim of a visor lights up for so long when its owner writes or pings | `RimLight.cs` |
+| `visorLight.strength` | 100% | 0 to 500 | L | How bright it is. 0 is none | `VisorLook.cs` |
 | `gas.much` | 55 per s | 5 to 110 ! | L | Puffs from each nozzle. A player's gas holds 160 (`Gear.cs:213`), and with four nozzles that is used up at 110 | `Gear.cs:191` |
 | `gas.speed` | 3.2 m/s | 0.5 to 15 | L | | 191 |
 | `ropes.redFrom`, `redAll` | 35, 75% | 0 to 95, 5 to 100 | L | The strain at which a line turns red | `RopeLines.cs:228` |

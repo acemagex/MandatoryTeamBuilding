@@ -175,7 +175,8 @@ namespace ShipCoop
             {
                 VisorLook.Prepare(Coop.Kit);
                 if (one.Glass != null && !one.Glass.IsOn(head)) { one.Glass.Remove(); one.Glass = null; }
-                if (one.Glass != null || state.Visor != HelmetState.Whole || state.Fog) (one.Glass ??= new VisorLook(head)).Step(state.Visor, state.Fog);
+                var light = state.Dead ? 0 : RimLight.Of(avatar.Player, Time.timeAsDouble);
+                if (one.Glass != null || state.Visor != HelmetState.Whole || state.Fog || light > 0) { one.Glass ??= new VisorLook(head); one.Glass.Step(state.Visor, state.Fog); one.Glass.Light(light, Avatar.Suits[avatar.Player], state.Visor); }
             }
 
             if (one.Now != null && one.Now.Of != state.Element) { one.Now.Stop(); one.Ending.Add(one.Now); one.Now = null; }
@@ -227,7 +228,7 @@ namespace ShipCoop
         {
             var one = sAll[player]; if (one == null) return;
             if (one.Fell < 0 && Coop.Dead.Fallen(player)) one.Fell = Time.frameCount;
-            if (one.Fell == Time.frameCount) return;
+            if (one.Fell == Time.frameCount) { one.Glass?.Light(0, default, HelmetState.Whole); return; }   // the dead don't speak
             sAll[player] = null;
             one.Now?.Remove(); foreach (var old in one.Ending) old.Remove(); one.Leak?.Remove(); one.Glass?.Remove();
             if (one.Source != null) { AkSoundEngine.StopAll(one.Source); UnityEngine.Object.Destroy(one.Source); }

@@ -57,6 +57,7 @@ namespace ShipCoop
             say("SUFFERING: on the visors: " + string.Join(" | ", on) + Passed(on[0] == "Cracked" && on[1] == "Shattered" && on[2] == "Open, Edge" && on[3] == "mist 4"));
             yield return Stand(figures, 8, Nothing, Nothing, Nothing, Nothing); yield return Shot("visors-mended"); on = Enumerable.Range(0, 4).Select(Suffering.OnVisor).ToArray();
             say("SUFFERING: after a kit: " + string.Join(" | ", on) + Passed(on.All(o => o == "")));
+            yield return SpeakingTest.Run(coop, figures, Shot, say);
             for (var i = 0; i < 4; i++) figures[i].Root.transform.position = middle + Eyes.right * ((i - 1.5f) * 1.05f) + Eyes.up * 0.5f;
 
             // Frame by frame with all four on fire, and the same without.

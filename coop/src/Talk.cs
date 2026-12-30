@@ -116,6 +116,7 @@ namespace ShipCoop
             Shown++;
             Coop.Log.LogInfo("Chat: " + name + ": " + text);
             if (!On.Value) return;
+            RimLight.Speaks(player, Time.timeAsDouble);
             var comms = false;
             if (sHasComms && !sComms.Blown) try { comms = Comms(player, name, text); } catch (Exception e) { Coop.Blew(sComms, e); }
             if (!comms) Coop.Tell(name + ": " + text, 8);

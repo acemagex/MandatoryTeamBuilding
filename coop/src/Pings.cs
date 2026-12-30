@@ -87,7 +87,7 @@ namespace ShipCoop
         public void Receive(int from, Mark mark)
         {
             Received++;
-            if (mark.On) Show(from, mark); else mAll.Remove(from);
+            if (mark.On) { Show(from, mark); RimLight.Speaks(from, Time.timeAsDouble); } else mAll.Remove(from);
         }
 
         void Show(int player, Mark mark)
