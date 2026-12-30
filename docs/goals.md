@@ -225,6 +225,13 @@ The owner's answers to the choices in [Damage and death](../coop/docs/design/dam
   - **By current:** the new cramps, with jerks to the side and joints that lock, are used.
   - **Crushed:** the drawn cracks go. "Those don't look like cracks at all. You're gonna need a better method to make that looks convincing." Hard plates may be pushed in, procedurally: "Overlaying a texture didn't work, and just squashing the model didn't work, because that's not how it would look in reality. That is the reasoning for those decisions." So the plate's own shape breaks where the blow hit, and the body and the cloth keep theirs. The owner sees a picture beside real references before it goes into the game.
 
+## Decisions (2026-12-30)
+
+- **The three quiet moves** are right as finished: "Yes, all three".
+- **The light on the visor** stays as the game shows it, a little paler than its picture. Its strength is in the dev menu.
+- **Moves by code:** rolling, a hand on a hole and a hand on a stump go into the game as in their three films.
+- **Crushed:** the way the plates are pushed in is right, its measure isn't yet: "Bend them in a little less, but in a wider area." The owner sees a new picture before it goes into the game.
+
 ## Limits
 
 - Never commit the game's own files, or models, textures, sounds or animations taken from it. The mod loads those from each player's own copy. Extracted copies for local work go in `local/`, which git ignores.
