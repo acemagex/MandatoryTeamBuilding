@@ -27,6 +27,7 @@ namespace ShipCoop
             Load(clips, standIns); Say("clips read", clock); var poses = Path.Combine(sOut, "..", "poses", "hit_belly_poses.clip"); if (File.Exists(poses)) Poses(poses, suit);
             Console.WriteLine("scenes: the fastest joint in degrees per 1/30 s (at most " + MostTurn + "), and the hardest change of that (at most " + MostChange + "). First as the clips have it, then with code. jolt: the largest change of way in 1/60 s");
             if (only.StartsWith("holes")) { clock.Restart(); Holes(suit, only.Substring(5).Trim()); Say("holes", clock); return; }
+            if (only.StartsWith("losses")) { clock.Restart(); Losses(suit, only.Substring(6).Trim()); Say("losses", clock); return; }
             if (only.StartsWith("thuds")) { clock.Restart(); Thuds(suit, only.Substring(5).Trim()); Say("thuds", clock); return; }
             if (only.StartsWith("clasps")) { clock.Restart(); Clasps(suit, only.Substring(6).Trim()); Say("clasps", clock); return; }
             clock.Restart(); Pushes(); Tools(); Harm(); Say("scenes", clock);
@@ -59,10 +60,11 @@ namespace ShipCoop
         sealed class Player
         {
             const float Pushed = 3, Top = 4;   // m/s2 and m/s
-            readonly BodyFeel mFeel = new BodyFeel(); P3 mEyes = new P3(0, 1.7f, 0), mSpeed;
+            readonly BodyFeel mFeel = new BodyFeel(); public BodyFeel Feel => mFeel; P3 mEyes = new P3(0, 1.7f, 0), mSpeed;
             public readonly BodyClips Clips = new BodyClips(sClips, sBody); public readonly BodyMotion Motion = new BodyMotion(sBody); public readonly Stumps Stumps = new Stumps();
             public readonly List<Snap> Film = new List<Snap>();
             public Flinch Flinches; public Press[] Hands = new Press[2]; public Thud Thuds; public float Fastest = Top;
+            public Func<P3> Air;   // m/s2 with which the air that leaves through a hole pushes, in the world
             public P3 Hull, Out;   // where the hull is that he flies into, and which way is away from it. No Out: there is none
             Soon Comes { get { var fast = -P3.Dot(mSpeed, Out); return fast <= mFeel.BlowFrom ? new Soon() : new Soon { In = Math.Max(0.001f, (P3.Dot(mEyes - Hull, Out) - Ball) / fast), Far = Ball, Off = Math.Max(0, P3.Dot(mEyes - Hull, Out) - Ball), Out = Out }; } }   // as BodySenses gives it
             public P3 Eyes => mEyes; public P3 Speed { get => mSpeed; set => mSpeed = value; }
@@ -71,7 +73,15 @@ namespace ShipCoop
             public void Meets(P3 to, float speed, bool push, bool along = false) { Thuds.Hit(mFeel, new Thump { To = Motion.Turned.Back * to, Speed = speed, Push = push, At = push ? new P3() : mEyes + to * Ball, Out = push ? new P3() : -to, Far = push ? 0 : Ball, Along = along }); }
 
             // As the mod will do it: the body reacts at once, and the hands know a moment later where to go.
-            public void Struck(Blow blow, bool tool) { Flinches.Hit(mFeel, blow); Motion.Girth = sGirth; var stands = Flinches.Stands(Clips.Pose, Motion, tool); Hands = Presses.Find(sGirth, stands, blow, Flinches.Number, !tool, true); Flinches.Lead(Flinches.Number, Hands); }
+            public void Struck(Blow blow, bool tool) { Flinches.Hit(mFeel, blow, tool); Motion.Girth = sGirth; var stands = Flinches.Stands(Clips.Pose, Motion, tool); Hands = Presses.Find(sGirth, stands, blow, Flinches.Number, !tool, true); Flinches.Lead(Flinches.Number, Hands); }
+            // A limb is off, and he holds what is left of it.
+            public StumpHold Loses(int bone, P3 end, P3 normal, bool tool)
+            {
+                Stumps.Lose(bone, end, normal, ++mWounds); var on = Stumps.Last; tool &= !Stumps.Lost(Bones.RightHand); if (!Flinches.Lose(mFeel, on, tool)) return null; Motion.Girth = sGirth.Without(on); var stands = Flinches.Stands(Clips.Pose, Motion, tool, out var drawn);
+                var held = Presses.Hold(sGirth, stands, drawn, on, Flinches.Number, !Stumps.Lost(on.Right ? Bones.RightHand : Bones.LeftHand) && !(on.Right && tool)); Flinches.Lead(Flinches.Number, held); return held;
+            }
+            public void Closes() { Stumps.Patch(mWounds); Flinches.Closed(); }
+            int mWounds;
             public Q4 Looks = Q4.None; Q4 mView = Q4.None;   // where the player looks, and how far the view has come
             public Push Pushes; public Tool Holds; public BodyState Suffers; public P3 Pull; public bool Own, OnWall;
 
@@ -80,13 +90,13 @@ namespace ShipCoop
                 Func<Push, Push, float> along = (one, other) => (Pushes & one) != 0 ? 1 : (Pushes & other) != 0 ? -1 : 0;
                 mSpeed += new P3(along(Push.Right, Push.Left), along(Push.Up, Push.Down), along(Push.Forward, Push.Back)) * (Pushed * Frame);
                 if ((Pushes & Push.Brake) != 0) mSpeed -= mSpeed.AtMost(Pushed * Frame);
-                mSpeed = mSpeed.AtMost(Fastest); mEyes += mSpeed * Frame;
-                Clips.Is = Suffers | Stumps.Is; Clips.Step(mFeel, Frame, Motion.Against(Pushes, Q4.None), Holds); mView = Q4.Mix(mView, Looks, 0.15f); Flinches?.Step(mFeel, Frame, BodyInput.Uses(Pushes), mView, Clips.Pose); Thuds?.Step(mFeel, Frame, BodyInput.Uses(Pushes), mView, Clips.Pose);
+                mSpeed = mSpeed.AtMost(Fastest); if (Air != null) mSpeed += Air() * Frame; mEyes += mSpeed * Frame;
+                var holds = Flinches != null && Flinches.Holds; Clips.Is = Suffers | (holds ? Stumps.Is & BodyState.NoToolArm : Stumps.Is); Clips.Step(mFeel, Frame, Motion.Against(Pushes, Q4.None), Holds); mView = Q4.Mix(mView, Looks, 0.15f); Flinches?.Step(mFeel, Frame, BodyInput.Uses(Pushes), mView, Clips.Pose); Thuds?.Step(mFeel, Frame, BodyInput.Uses(Pushes), mView, Clips.Pose);
                 Motion.Step(mFeel, new BodyInput
                 {
                     Seconds = Frame, Eyes = mEyes, View = mView, Used = BodyInput.Uses(Pushes), Tool = Clips.Shown != Tool.None, Exact = Own, Pull = Pull,
                     LeftHand = OnWall ? new Grip { On = true, Number = 1, At = mEyes + new P3(-0.15f, 0, 0.4f) } : new Grip(),
-                    ClipHands = Clips.Hands, ClipHead = Clips.Head, ClipLegs = Math.Max(Clips.Legs, Thuds?.Legs ?? 0), Nods = Thuds?.Nods ?? new P3(), Slides = Thuds?.Slides ?? 0, Stop = Thuds?.Stop ?? new Stop(), Soon = Comes, Stump = Stumps.For(Clips.Lasts), RightPress = Flinches?.Hand(true), LeftPress = Flinches?.Hand(false), Bows = Flinches?.Bows ?? 0
+                    ClipHands = Clips.Hands, ClipHead = Clips.Head, ClipLegs = Math.Max(Clips.Legs, Math.Max(Thuds?.Legs ?? 0, Flinches?.LegsStay ?? 0)), Nods = Thuds?.Nods ?? new P3(), Slides = Thuds?.Slides ?? 0, Stop = Thuds?.Stop ?? new Stop(), Soon = Comes, Stump = holds ? new Stump() : Stumps.For(Clips.Lasts), RightPress = Flinches?.Hand(true), LeftPress = Flinches?.Hand(false), Bows = Flinches?.Bows ?? 0
                 }, Clips.Pose);
                 var pose = new BodyPose(); pose.Copy(Motion.Pose);
                 Film.Add(new Snap
