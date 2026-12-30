@@ -115,10 +115,10 @@ namespace ShipCoop
             sCoop.Dead.Remove(dead); yield return null; yield return null;
         }
 
-        // This player dies, as the game lets somebody die: by fire, by frost, by a knock at the left knee from the front, at the left shoulder from the left and at the head from behind, between two things twice, and by a blast behind them. What that makes of the body comes from what was noticed just before, so the knock and
-        // what crushes them are put in there, as the game's own would be. How each of them looks from close by is in run 133.
+        // This player dies, as the game lets somebody die: by fire, by frost, by a knock at the left knee from the front, at the left shoulder from the left and at the head from behind, between two things twice, and by a blast behind them. What that makes of the body comes from what was noticed just before, so the knock is
+        // put in there, as the game's own would be, and the two things are put before the game itself. How each of them looks from close by is in run 133.
         // From where somebody who was crushed is looked at, as the body has it: from each side that was met. Of all others one picture is enough, from where there is room.
-        static (string From, Vector3 Wish)[] Sides(string named) => named == "Crushed" ? new[] { ("", new Vector3(0.2f, 0.1f, -1)), ("-front", new Vector3(-0.2f, 0.1f, 1)) } : named == "Crushed-side" ? new[] { ("", new Vector3(-0.8f, 0.2f, 0.6f)), ("-right", new Vector3(0.8f, 0, 0.6f)) } : new[] { ("", Vector3.zero) };
+        static (string From, Vector3 Wish)[] Sides(string named) => named == "Crushed" ? new[] { ("", new Vector3(0.2f, 0.1f, -1)), ("-front", new Vector3(-0.2f, 0.1f, 1)), ("-left", new Vector3(-1, 0.1f, 0.2f)) } : named == "Crushed-side" ? new[] { ("", new Vector3(-0.8f, 0.2f, 0.6f)), ("-right", new Vector3(0.8f, 0, 0.6f)) } : new[] { ("", Vector3.zero) };
 
         // Near enough that the body fills the picture, and as near to that side as nothing stands in between.
         static Vector3 Free(LimpBody piece, Vector3 wish, Rigidbody me)
@@ -132,16 +132,25 @@ namespace ShipCoop
         {
             BeamTest.Ready(); var body = BeamTest.Body(); var manager = World.DefaultGameObjectInjectionWorld.EntityManager;
             void Knock(int bone, float speed, Vector3 way) => Noticing.Past.Hit(new Past.Knock { Speed = speed, By = Hurt.Nobody, On = Vectors.V(body.transform.InverseTransformPoint(sCoop.Own.Body.Bone(bone).position)), Way = Vectors.V(way) }, Session.Now);
-            // As the game says it: the nearest place of each of the two things, half a metre from the bones that they met.
-            void Press(int one, int other, Vector3 way, float up = 0) { Vec At(int bone, float off, float up_ = 0) => Vectors.V(body.transform.InverseTransformPoint(sCoop.Own.Body.Bone(bone).position - way * off + body.transform.up * up_)); Noticing.Past.Squeezed(new Past.Knock { Speed = 5, By = Hurt.Nobody, On = At(one, up > 0 ? 0.3f : 0.5f, up), Against = At(other, -0.5f), Way = Vectors.V(way) }, Session.Now); }
+            // By the game's own way: it is told of two things that come from opposite sides, as it would find them itself, and kills by that. What they weigh and how fast they come is known here, so how hard it is is known too. slants: so many degrees beside the player the second one flies, and only the rest of its speed counts.
+            byte Hard(float heavy, float comes, float otherHeavy, float otherComes) => Might.Of(Might.Push(heavy, comes, otherHeavy, otherComes), Dials.Deaths.CrushHard);
+            void Press(Vector3 way, float heavy, float comes, float otherHeavy, float otherComes, float slants = 0)
+            {
+                CrushingThreat Of(Vector3 to, float weighs, float speed, float aside)
+                {
+                    var thing = new GameObject("ShipCoop test thing"); thing.transform.position = body.position - to * 0.6f; var its = thing.AddComponent<Rigidbody>(); its.useGravity = false; its.mass = weighs; UnityEngine.Object.Destroy(thing, 3);
+                    return new CrushingThreat { Transform = thing.transform, Parent = its, Mass = weighs, Speed = speed / Mathf.Cos(aside * Mathf.Deg2Rad), VelocityDir = Quaternion.AngleAxis(aside, Vector3.Cross(to, Vector3.up).normalized) * to, PointToPlayer = to, LocalOffset = Vector3.zero, DistSqr = 0.36f, RequiredSpeed = 0 };
+                }
+                HarmonyLib.AccessTools.Method(typeof(PlayerMotion), "SetCrushState").Invoke(body.GetComponent<PlayerMotion>(), new object[] { new CrushingThreatPair { State = CrushState.Death, ThreatA = Of(way, heavy, comes, 0), ThreatB = Of(-way, otherHeavy, otherComes, slants) } });
+            }
             foreach (var (named, hopes, first) in new (string, Func<Fate, bool>, Action)[]
             {
                 ("Heat", f => f.ToString() == "charred", () => { }), ("Cold", f => f.ToString() == "frosted, stiff", () => { }),
                 ("Impact", f => f.Coat == Coat.None && Limbs.Has(f.Broken, Limbs.LeftShin), () => Knock(Bones.LeftKnee, 15, -body.transform.forward)),
                 ("Impact-side", f => Limbs.Has(f.Broken, Limbs.LeftArm), () => Knock(Bones.LeftShoulder, 15, body.transform.right)),
                 ("Impact-head", f => Limbs.Has(f.Broken, Limbs.Head), () => Knock(Bones.Head, 22, body.transform.forward)),
-                ("Crushed", f => f.Crushed != null && f.Crushed.Length == 2, () => Press(Bones.Spine3, Bones.Spine3, -body.transform.forward)),
-                ("Crushed-side", f => f.Crushed != null && f.Crushed.Length == 2 && Bones.Limb(f.Crushed[0].Bone) == 5, () => Press(Bones.Head, Bones.RightKnee, body.transform.right, 0.2f)),   // from a little above, or the shoulder is nearer than the helmet
+                ("Crushed", f => f.Crushed != null && f.Might == Hard(1200, 4, 9000, 0.75f) && f.Might > 110 && f.Might < 145, () => Press(-body.transform.forward, 1200, 4, 9000, 0.75f, 60)),
+                ("Crushed-side", f => f.Crushed != null && f.Might == 255, () => Press(body.transform.right, 12000, 1, 30000, 0.75f)),
                 ("Explosion", f => f.ToString() == "charred", () => { Noticing.Past.Blast(HurtCause.Explosion, Hurt.Nobody, true, Session.Now); sCoop.Dead.Hears(body.position - body.transform.forward * 1.5f, 500, 5, 60); })
             })
             {

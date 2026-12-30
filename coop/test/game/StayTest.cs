@@ -33,16 +33,16 @@ namespace ShipCoop
             coop.Dead.Ask(one, new BodyCut { Is = CutKind.InTwo, Bone = Bones.Spine2, Way = way, Away = P3.Dot(way, BodyMeshes.P(Quaternion.Inverse(facing) * (waist.position - place))) + 0.03f, Pose = pose });
             coop.Dead.Ask(two, new BodyCut { Is = CutKind.Torn, Bone = Bones.Spine2, Way = P3.Up, Joints = 1 << 2 | 1 << 9 });
             for (var end = Time.realtimeSinceStartup + 10; (one.Pieces.Count < 2 || two.Pieces.Count < 3) && Time.realtimeSinceStartup < end; ) yield return null;
-            // Crushed as well, from the front at the chest and from behind at a knee: a place on each of its two pieces, so the suit of both is broken.
-            var stands = new Joints(coop.Kit.Body); stands.Set(coop.Kit.Body.Standing); var met = Fates.Crushed(Fate.Whole, coop.Kit.Look.Shape, stands, stands.At(Bones.Spine3) + P3.Ahead * 0.5f, stands.At(Bones.RightKnee) - P3.Ahead * 0.5f, P3.Ahead * -1, 5).Crushed;
-            foreach (var p in one.Pieces.ToArray()) coop.Dead.Become(one, p, new Fate(Coat.Charred, broken: 1 << Limbs.LeftShin, crushed: met));
+            // Crushed as well, from the front and from behind. Both pieces know it, and the one with the chest has the broken suit.
+            var stands = new Joints(coop.Kit.Body); stands.Set(coop.Kit.Body.Standing); var met = Fates.Crushed(Fate.Whole, coop.Kit.Look.Shape, stands, stands.At(Bones.Spine3) + P3.Ahead * 0.5f, stands.At(Bones.Spine3) - P3.Ahead * 0.5f, P3.Ahead * -1, 5, 128);
+            foreach (var p in one.Pieces.ToArray()) coop.Dead.Become(one, p, new Fate(Coat.Charred, broken: 1 << Limbs.LeftShin, crushed: met.Crushed, might: met.Might));
             foreach (var p in two.Pieces.ToArray()) coop.Dead.Become(two, p, new Fate(Coat.Frosted, true));
             Func<bool> became = () => one.Pieces.All(p => p.Fate.Coat == Coat.Charred) && two.Pieces.All(p => p.Fate.Stiff) && Broken(coop); for (var end = Time.realtimeSinceStartup + 10; !became() && Time.realtimeSinceStartup < end; ) yield return null;
             say("THE DEAD that stay: two, in " + one.Pieces.Count + " and " + two.Pieces.Count + " pieces, with " + one.Holes + " hole; " + one.Pieces[0].Fate + "; " + two.Pieces[0].Fate + Passed(one.Pieces.Count == 2 && two.Pieces.Count == 3 && one.Holes == 1 && became()));
         }
 
-        // Whoever was crushed has a broken suit, in each piece.
-        static bool Broken(Coop coop) => coop.Dead.Pieces.All(p => p.Fate.Crushed == null || BodyPictures.Torn(p));
+        // Whoever was crushed has a broken suit, where there is a chest.
+        static bool Broken(Coop coop) => coop.Dead.Pieces.All(p => p.Fate.Crushed == null || !p.Figure.Look.Is.Has(Bones.Spine3) || BodyPictures.Torn(p));
 
         // Where they lie at the end of a shift.
         public static IEnumerator Write(Coop coop, Action<string> say)

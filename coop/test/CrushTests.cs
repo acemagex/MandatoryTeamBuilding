@@ -1,4 +1,4 @@
-// The broken suit of somebody whom two things have crushed (src\Core\Body\Crush.cs, and Fates.Crushed).
+// The broken suit of somebody whom two things have crushed (src\Core\Body\Crush.cs). How hard it was, and Fates.Crushed: MightTests.cs.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -17,10 +17,8 @@ namespace ShipCoop
             Test("the visor goes in with its frame, cracked and whole, and a hard one has bits missing at the rim", CrushPane);
             Test("from any side, at any strength", CrushAround);
             Test("the same places break the same way on every PC", CrushSame);
-            Test("a fate that is said again is the same to the last byte, and what follows it stays", CrushAgain);
             Test("a piece of a body with none of the places on it doesn't break, and the rest does", CrushGone);
             Test("a crushed suit can be cut in two, and half of one crushed", CrushCut);
-            Test("somebody between two things: both places, and the limb that was met", CrushFate);
         }
 
         // The doll, with a chest plate, a pack and a helmet that has a round visor in it
@@ -141,28 +139,6 @@ namespace ShipCoop
             foreach (var half in two) { AddsUp(half.Shape.Skin, "a half"); Check(half.Shape.At.All(p => p.Length < 9), "its points"); }
             // And the other way round, as with a body that is made again: all its cuts come first.
             var halves = Wound.InTwo(Person(), Armored(), Bending(), P3.Up, Person().SkinAt[Bones.Spine1].Y); foreach (var half in halves) { var it = Crush.Between(Person(), half.Shape, its, 0.5f); if (half.Shape.Has(Bones.Spine3)) CrushWhole(half.Shape, it, "a half that breaks"); }
-        }
-
-        // The bytes of a place throw the dice for its cracks. The dead are said again to whoever comes later, and written beside the save.
-        static void CrushAgain()
-        {
-            var dice = new Random(5); float Any(float most) => (float)(dice.NextDouble() * 2 - 1) * most; P3 Turn(float most) => new P3(Any(most), Any(most), Any(most));
-            for (var n = 0; n < 2000; n++)
-            {
-                var gives = new P3[Limbs.Count]; for (var i = 1; i < gives.Length; i++) gives[i] = Turn(100); Met Place() => new Met { Bone = dice.Next(Bones.Count), At = Turn(0.4f), Way = Turn(1).Unit };
-                var fate = new Fate(broken: dice.Next(2) == 0 ? 0 : (1 + dice.Next(999)) * 2 & Fates.AllJoints, gives: gives, crushed: new[] { Place(), Place() }); var once = FateBack(FateBytes(fate));
-                var both = Wire.Write(w => { once.Write(w); w.Write(1234567); }); Check(both.Take(both.Length - 4).SequenceEqual(FateBytes(fate)), "said again it is another one: " + BitConverter.ToString(FateBytes(fate)) + " and " + BitConverter.ToString(both));
-                Check(Wire.Parse(both, r => { var it = Fate.Read(r); return r.ReadInt32() == 1234567 && it.ToString() == fate.ToString(); }), "it took more or less than its own bytes: " + fate);
-            }
-        }
-        static void CrushFate()
-        {
-            var stand = FateStand(); var knee = stand.At(Bones.LeftKnee); var fate = Fates.Crushed(Fate.Whole, Doll(), stand, knee + P3.Ahead * 0.5f, stand.At(Bones.Spine2) - P3.Ahead * 0.6f, P3.Ahead * -1, 5);
-            Check(fate.Any && fate.Crushed.Length == 2 && Bones.Limb(fate.Crushed[0].Bone) == 1 && Bones.Limb(fate.Crushed[1].Bone) == 0, fate.ToString()); Check(Limbs.Has(fate.Broken, Limbs.LeftShin) && fate.Gives(Limbs.LeftShin).X < -20, "the knee gives way: " + fate.Gives(Limbs.LeftShin));
-            var bytes = FateBytes(fate); var back = FateBack(bytes); Check(back.ToString() == fate.ToString() && back.Crushed.Length == 2, "there and back: " + back); for (var i = 0; i < 2; i++) { Close(back.Crushed[i].At, fate.Crushed[i].At, 0.001, "its place"); Close(back.Crushed[i].Way, fate.Crushed[i].Way, 0.02, "its way"); }
-            var ice = Fates.Crushed(new Fate(Coat.Frosted, true), Doll(), stand, knee + P3.Ahead * 0.5f, knee - P3.Ahead * 0.5f, P3.Ahead * -1, 5); Check(ice.Stiff && ice.Broken == 0 && ice.Crushed.Length == 2, "a frozen one bends nowhere: " + ice);
-            Check(Fates.Crushed(new Fate(gone: true), Doll(), stand, knee, knee, P3.Ahead, 5).Crushed == null && !Fates.Crushed(Fate.Whole, Doll(), stand, knee, knee, new P3(), 5).Any, "nobody knows from where");
-            foreach (var bad in new[] { new byte[] { 64 }, new byte[] { 64, 0 }, new byte[] { 64, 5 }, new byte[] { 64, 1, 99, 0, 0, 0, 0, 0, 0, 100, 0, 0 }, new byte[] { 64, 1, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, new byte[] { 64, 1, 5, 0, 0, 0, 0 } }) { var refused = false; try { Wire.Parse(bad, Fate.Read); } catch (System.IO.InvalidDataException) { refused = true; } Check(refused, "taken: " + BitConverter.ToString(bad)); }
         }
     }
 }

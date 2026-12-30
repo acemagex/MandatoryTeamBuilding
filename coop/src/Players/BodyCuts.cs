@@ -102,10 +102,10 @@ namespace ShipCoop
             mWaiting.Enqueue(MakeChange(who, "a hole", null, shape => { var made = Wound.Hole(mKit.Body, shape, bone, start, along, radius); return made == null ? null : new[] { made }; }, wound, null));
         }
 
-        // Two things have crushed somebody: the suit is broken where they met it (Crush.cs). wide: how long the longest tear is, in metres.
-        public void Broken(Func<PlayerBody> who, Met[] places, float wide)
+        // Two things have crushed somebody: what is hard on the suit is broken as far as they went in (Crush.cs). The fate says where they stopped, and how hard it was. Does nothing to a piece that has nothing hard.
+        public void Broken(Func<PlayerBody> who, Fate fate)
         {
-            mWaiting.Enqueue(MakeChange(who, "a broken suit", null, shape => { var made = Crush.Between(mKit.Body, shape, places, 0.5f); return made == null ? null : new[] { made }; }, ShapePart.Never, null));
+            mWaiting.Enqueue(MakeChange(who, "a broken suit", null, shape => { var made = Crush.Between(mKit.Body, shape, fate.Crushed, Might.Share(fate.Might)); return made == null ? null : new[] { made }; }, ShapePart.Never, null));
         }
 
         // A patch kit has closed these (PlayerBody.Opened): grey patches over the holes and a cap over a stump, on the suit. last: the kit's number. What isn't there on this PC, as with gore off, gets none.

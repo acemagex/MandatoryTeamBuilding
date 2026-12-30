@@ -12,7 +12,7 @@ namespace ShipCoop
     public sealed partial class Bodies
     {
         // The one that is being made. Figures: what it is in so far, the living one first. They are out of sight until all of it is done.
-        sealed class Making { public KeptBody Of; public readonly List<PlayerBody> Figures = new List<PlayerBody>(); public int Next; }
+        sealed class Making { public KeptBody Of; public readonly List<PlayerBody> Figures = new List<PlayerBody>(); public int Next; public bool Crushed; }   // Crushed: that has had its turn
 
         readonly List<KeptBody> mComing = new List<KeptBody>();   // still to be made, the oldest first
         readonly Dictionary<int, List<Scar>> mScars = new Dictionary<int, List<Scar>>();   // of the lives that go on now
@@ -126,14 +126,19 @@ namespace ShipCoop
 
         static PlayerBody Unseen(PlayerBody figure) { figure.Root.SetActive(false); UnityEngine.Object.DontDestroyOnLoad(figure.Root); return figure; }
 
-        // Does this and then goes on, wound by wound, until it lies there. An error costs this one body.
+        // Does this and then goes on until it lies there, all in the order in which it happened: the wounds of their life, what crushed them, and what was done to the body since. So a suit breaks as it did the first time. An error costs this one body.
         void GoOn(Making it, Action act)
         {
             if (mMaking != it) return;   // the ship is another one by now, or its players are in the Hab
             try
             {
                 act();
-                while (it.Figures.Count > 0 && it.Next < it.Of.Scars.Length) if (Wounded(it, it.Of.Scars[it.Next++])) { mCoop.Wounds.Cuts.Then(() => GoOn(it, () => { })); return; }
+                var scars = it.Of.Scars;
+                while (it.Figures.Count > 0 && (it.Next < scars.Length || !it.Crushed))
+                {
+                    var crushes = !it.Crushed && (it.Next == scars.Length || scars[it.Next].Wound == 0); if (crushes) it.Crushed = true;
+                    if (crushes ? Crushes(it) : Wounded(it, scars[it.Next++])) { mCoop.Wounds.Cuts.Then(() => GoOn(it, () => { })); return; }
+                }
                 mMaking = null; mComing.Remove(it.Of); Lies(it);
             }
             catch (Exception e) { mCoop.Log.LogWarning("Bodies: that of player " + it.Of.Player + " from before can't be made again: " + e); mMaking = null; mComing.Remove(it.Of); Drop(it); }
@@ -141,6 +146,13 @@ namespace ShipCoop
 
         void StopMaking() { var it = mMaking; mMaking = null; if (it != null) Drop(it); }
         static void Drop(Making it) { foreach (var f in it.Figures) f.Destroy(); it.Figures.Clear(); }
+
+        // As Breaks does it to one who has just died. True: it takes a while. What was cut off in their life is no part of this body, and all that is one still.
+        bool Crushes(Making it)
+        {
+            var fate = it.Of.Pieces.Select(p => p.Fate).FirstOrDefault(f => f.Crushed != null); if (fate == null) return false;
+            var figure = it.Figures[0]; mCoop.Wounds.Cuts.Broken(() => mMaking == it && !figure.Gone ? figure : null, fate); return true;
+        }
 
         // As Wounds.cs did it to the living one and Do to the dead one. True: it takes a while, and the next one waits for that.
         bool Wounded(Making it, Scar scar)
@@ -196,7 +208,6 @@ namespace ShipCoop
             if (dead.Pieces.Count == 0 && !of.Down) return;
             for (var i = 0; i < dead.Pieces.Count; i++) for (var k = i + 1; k < dead.Pieces.Count; k++) Past(dead.Pieces[i], dead.Pieces[k].Touch);
             mAll.Insert(mAll.FindLastIndex(d => d.Again) + 1, dead); Hides(of); foreach (var piece in dead.Pieces) Under(piece);   // before whoever died meanwhile: the oldest goes first
-            Breaks(dead);
             mCoop.Log.LogInfo("Bodies: player " + of.Player + "'s from before is here again, " + (dead.Limb ? "a limb" : "in " + dead.Pieces.Count) + ", and " + mAll.Count + " are here");
             if (Came != null) Came(dead, of);
         }
