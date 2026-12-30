@@ -163,8 +163,12 @@ namespace ShipCoop
                 ulong one = NameOf(__0.ThreatA.Transform), other = NameOf(__0.ThreatB.Transform);
                 int by = Whose(__0.ThreatA.Transform, one), byOther = Whose(__0.ThreatB.Transform, other);
                 var body = Doing.MyBody(); var line = __0.ThreatA.PointToPlayer.normalized - __0.ThreatB.PointToPlayer.normalized;   // from the one to the other. The game asks that they come from opposite sides, so it is never 0
+                float Comes(CrushingThreat threat) => threat.Speed * Vector3.Dot(threat.VelocityDir, threat.PointToPlayer.normalized);   // only what of its speed goes towards the player
+                float Heavy(CrushingThreat threat) => Mathf.Max(threat.Mass, threat.Parent == null ? 0 : threat.Parent.mass);   // the game counts what can't be moved as 750 kg
                 Vec Met(CrushingThreat threat) => body == null ? new Vec() : V(body.transform.InverseTransformPoint(body.position - threat.PointToPlayer));   // the nearest place of that thing
-                Past.Squeezed(new Past.Knock { Speed = Mathf.Max(__0.ThreatA.Speed, __0.ThreatB.Speed), With = by < 0 && byOther >= 0 ? other : one, By = by < 0 ? byOther : by, At = body == null ? new Vec() : V(body.position), On = Met(__0.ThreatA), Against = Met(__0.ThreatB), Way = V(line.normalized) }, Session.Now);
+                float push = Might.Push(Heavy(__0.ThreatA), Comes(__0.ThreatA), Heavy(__0.ThreatB), Comes(__0.ThreatB)); string Told(CrushingThreat threat) => Heavy(threat).ToString("F0") + " kg at " + Comes(threat).ToString("F2") + " m/s";
+                Coop.Log.LogInfo("Between two things: " + Told(__0.ThreatA) + " and " + Told(__0.ThreatB) + ", a push of " + push.ToString("F0") + " kg m/s, " + Mathf.RoundToInt(100 * Might.Share(Might.Of(push, Dials.Deaths.CrushHard))) + "% hard");   // by this one sees in play whether the scale fits
+                Past.Squeezed(new Past.Knock { Speed = Mathf.Max(__0.ThreatA.Speed, __0.ThreatB.Speed), Push = push, With = by < 0 && byOther >= 0 ? other : one, By = by < 0 ? byOther : by, At = body == null ? new Vec() : V(body.position), On = Met(__0.ThreatA), Against = Met(__0.ThreatB), Way = V(line.normalized) }, Session.Now);
             }
             catch (Exception e) { Failed("couldn't tell what crushed this player", e); }
         }

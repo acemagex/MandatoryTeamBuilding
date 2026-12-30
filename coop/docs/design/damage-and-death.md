@@ -661,14 +661,28 @@ Against 7.5 to 100 kg nothing happens below 10 m/s, and from there on the same. 
 
 | | |
 |---|---|
-| **When** | Two different things, each over 100 kg, both moving towards you from opposite sides, both within 1 m: dead at once. Each must be fast enough: 5 m/s at 100 kg, 0.75 m/s from 750 kg. **A still wall never counts:** against one, it is an impact |
+| **When** | Two different things, each over 100 kg, both moving towards you, at least 90° apart, both within 1 m: dead at once. Each is judged alone and must be fast enough, against the world and not against you: 5 m/s at 100 kg, 0.75 m/s from 750 kg, and evenly less in between. What the game moves by itself counts as 750 kg, and any speed is enough. **A still wall never counts:** against one, it is an impact |
 | **You** | The game's own warning from 3 m: sound, markers on both things, hands up |
 | **Others** | See a limp body come out when the parts move apart |
 | **Body** | **Limp, and in its own shape** (the owner, 28 December 2026). The suit is broken [where the two things met it](#17-how-the-dead-look), and the limb that was met gives way as after a blow. Full: blood to the sides, stains on both parts |
+| **How hard** | By the push between the two: `mA * mB / (mA + mB) * (vA + vB)`, of each speed only what goes towards you. 500 kg m/s, the least with which the game kills anybody, is light, and from there it grows evenly up to hard, at 20 times that (`deaths.crushHard`). Nothing is harder than hard |
 | **Named** | Who last had one of the two |
 | **Survivable** | No, but the warning gives time |
 | **From the game** | Victim: `sfx_player_death_crushed`. Others: `sfx_dirtyAir_impact_m_body`, `sfx_hazard_vaporize_glass_medium` |
 | **Missing** | Sounds 2 and 7 |
+
+**What that is in play** (`Might.cs`, [test group `might`](../../test/MightTests.cs)). The game kills or doesn't, and has no number for how hard it was. It never looks at the two together, so the least push that kills isn't the same for all weights: 500 kg m/s at 100 kg, 1220 at 425 kg, 560 at 750 kg, and more and more above that.
+
+| What crushes somebody | Push in kg m/s | How hard |
+|---|---|---|
+| Two parts that were each pushed once with the grapple, whatever they weigh | 1500 | 11% |
+| A wall panel that is blown off at 8 m/s, against a drifting piece of 10 t | 3400 | 30% |
+| Two parts of 1.2 t on one tether, 10 m apart | 4900 | 46% |
+| Two parts of 2 t, the same | 5900 | 57% |
+| Two pieces of 5 t, the same | 7100 | 70% |
+| Two pieces of 5 t, 20 m apart, or any two of more than 14 t | 10 000 and more | 100% |
+
+The weights are the game's own. The speeds on a tether are worked out with the game's formulas for its rope, and not measured. Small parts all lie in the lowest eighth: that is the price of an even scale. With 10 times instead of 20, nearly everything on a tether would be at the hardest, and with 30 only pieces of the hull.
 
 ### D15. Furnace
 

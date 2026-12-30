@@ -119,7 +119,7 @@ namespace ShipCoop
     public static class KeptBodies
     {
         public const string FileName = "Ship Co-op bodies.dat";
-        const int Begins = 0x32444253;   // "SBD2". Another number when the messages in it change
+        const int Begins = 0x33444253;   // "SBD3". Another number when the messages in it change
         const int MostShips = 20, Print = 32, Largest = 16 * 1024 * 1024;
 
         sealed class One { public string Career; public byte[] Ship; public KeptBody[] Bodies; }

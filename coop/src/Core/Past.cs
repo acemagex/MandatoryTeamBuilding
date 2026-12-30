@@ -78,7 +78,7 @@ namespace ShipCoop
             mPulledAt = now;
         }
 
-        public struct Knock { public float Speed; public ulong With; public int By; public Vec At, On, Way, Against; public bool Came; internal double When; }   // as in Hurt
+        public struct Knock { public float Speed, Push; public ulong With; public int By; public Vec At, On, Way, Against; public bool Came; internal double When; }   // as in Hurt
         Knock mKnock = new Knock { When = double.MinValue }, mSqueeze = new Knock { When = double.MinValue };
 
         // Something hit them, or they hit it. by: who had it last. Of several before the game takes anything, the hardest.
@@ -167,7 +167,7 @@ namespace ShipCoop
             var knock = cause == HurtCause.Crushed ? mSqueeze : mKnock;
             if ((cause == HurtCause.Impact || cause == HurtCause.Crushed) && now - knock.When <= Same)
             {
-                hurt.Placed = true; hurt.At = knock.At; hurt.On = knock.On; hurt.Way = knock.Way; hurt.Against = knock.Against; hurt.Fast = knock.Speed; by = knock.By;
+                hurt.Placed = true; hurt.At = knock.At; hurt.On = knock.On; hurt.Way = knock.Way; hurt.Against = knock.Against; hurt.Fast = knock.Speed; hurt.Push = knock.Push; by = knock.By;
                 if (knock.With != 0) hurt.With = knock.With;
                 if (cause == HurtCause.Impact) { hurt.Strength = knock.Speed; hurt.Came = knock.Came; }
             }
