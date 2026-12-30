@@ -178,10 +178,19 @@ namespace ShipCoop
             var lamp = new GameObject("ShipCoop wound light").AddComponent<Light>(); lamp.type = LightType.Point; lamp.range = 30; lamp.intensity = glows.Length > 0 ? 0 : 4;
             void Aim() { Still(dead); var b = piece.Figure.Bone(bone); var from = b.position + b.up * (way * 0.6f) + b.forward * 0.2f; BeamTest.Aim(sMe, from, b.position); lamp.transform.position = from + b.right * 0.5f + b.up * (way * 0.3f); }
             for (var end = Time.time + 0.5f; Time.time < end; ) { Aim(); yield return null; }
-            var seen = LimpTest.InPicture(new[] { piece }); sSay("INTO " + name + ": " + SawMarks.Glowing + " ends glow, in the picture: " + (seen.Length == 0 ? "nothing of that piece. LOOK, the camera isn't where it should be" : string.Join(", ", seen)));
+            var seen = LimpTest.InPicture(new[] { piece }); var wall = Hides(Eyes.position, piece.Figure.Bone(bone).position);
+            sSay("INTO " + name + ": " + SawMarks.Glowing + " ends glow, in the picture: " + (seen.Length == 0 ? "nothing of that piece. LOOK, the camera isn't where it should be" : string.Join(", ", seen)) + ", before it: " + (wall == null ? "nothing" : wall + ". LOOK, that hides it"));
             if (glows.Length > 0) yield return Strengths(name, Aim, glows); else yield return Shot(name);
             UnityEngine.Object.Destroy(lamp.gameObject); foreach (var r in hidden) if (r != null) r.enabled = true;
             sMe.transform.SetPositionAndRotation(was, turned); yield return null; yield return null;
+        }
+
+        // What of the ship is around the first place, or between the two. Null: nothing. The player and the bodies don't count.
+        static string Hides(Vector3 from, Vector3 at)
+        {
+            var to = at - from; var near = Physics.OverlapSphere(from, 0.1f, Solid(), QueryTriggerInteraction.Ignore);
+            var first = near.Concat(Physics.RaycastAll(from, to, to.magnitude, Solid(), QueryTriggerInteraction.Ignore).OrderBy(h => h.distance).Select(h => h.collider)).FirstOrDefault(c => Bodies.Of(c) == null && c.attachedRigidbody != sMe);
+            return first == null ? null : first.name;
         }
 
         // The same view with the glow at several strengths, for the owner to choose from. Some frames for each, as the game smooths a picture over the last ones. Then the dial stands as it did.
@@ -356,15 +365,22 @@ namespace ShipCoop
         // that was ever in it, for as long as the idle held one there.
         static Vector3 Before(Vector3 from, float far) => from + Eyes.forward * far + Eyes.right * (far * 0.05f) + Eyes.up * 0.6f;
 
+        // What a body can't be in. And whether one that looks at the player has room there, with the pack behind it.
+        static int Solid() { var solid = 0; for (var layer = 0; layer < 32; layer++) if (!Physics.GetIgnoreLayerCollision(LimpBody.Layer, layer)) solid |= 1 << layer; return solid; }
+        static bool Fits(Vector3 at) { var back = at + Eyes.forward * 0.1f; return !Physics.CheckCapsule(back + Eyes.up * 0.1f, back - Eyes.up * 1.25f, 0.45f, Solid(), QueryTriggerInteraction.Ignore); }
+
+        // A place around the player where one has room, straight ahead if there is. Whoever looks into it from half a metre away stands in the same room then: in a wall there is only the wall to be seen (run 133, 30 December).
+        static Vector3 Free()
+        {
+            foreach (var far in new[] { 3, 2.3f, 1.7f }) foreach (var turn in new[] { 0, 40, -40, 80, -80, 130, -130, 180 })
+                { var at = Eyes.position + Quaternion.AngleAxis(turn, Eyes.up) * Eyes.forward * far + Eyes.up * 0.6f; if (Fits(at)) return at; }
+            return Eyes.position + Eyes.forward * 3 + Eyes.up * 0.6f;
+        }
+
         // How far before the eyes he has room, or 0. The part that they look at says little: glass lies deep in its frame, and whoever is put into that is pushed out of the shot before it comes.
         static float Room(Vector3 from, Vector3 at)
         {
-            var solid = 0; for (var layer = 0; layer < 32; layer++) if (!Physics.GetIgnoreLayerCollision(LimpBody.Layer, layer)) solid |= 1 << layer;
-            foreach (var far in new[] { 2.3f, 2, 1.7f, 1.4f })
-            {
-                var back = Before(from, far) + Eyes.forward * 0.1f;   // the pack is behind him
-                if (Vector3.Distance(from, at) > far + 0.5f && !Physics.CheckCapsule(back + Eyes.up * 0.1f, back - Eyes.up * 1.25f, 0.45f, solid, QueryTriggerInteraction.Ignore)) return far;
-            }
+            foreach (var far in new[] { 2.3f, 2, 1.7f, 1.4f }) if (Vector3.Distance(from, at) > far + 0.5f && Fits(Before(from, far))) return far;
             return 0;
         }
 
@@ -408,7 +424,7 @@ namespace ShipCoop
         static IEnumerator Dead()
         {
             // Cut while a hand has it: what is held stays in it. By the upper arm: a forearm that hangs down is below the waist, and goes with the hips.
-            var facing = Quaternion.LookRotation(-Eyes.forward, Eyes.up); var cuts = sCoop.Wounds.Cuts; var held = Die(2, Eyes.position + Eyes.forward * 3 + Eyes.up * 0.6f, facing); if (held == null) { sSay("HELD: no body. RESULT FAIL"); yield break; }
+            var facing = Quaternion.LookRotation(-Eyes.forward, Eyes.up); var cuts = sCoop.Wounds.Cuts; var held = Die(2, Free(), facing); if (held == null) { sSay("HELD: no body. RESULT FAIL"); yield break; }
             yield return new WaitForFixedUpdate(); yield return null; var piece = held.Pieces[0]; var arm = piece.Limb(Limbs.LeftArm); Sharing.TestHold = arm; yield return null; AtWaist(held, piece); yield return Cutting(); yield return null;
             sSay("CUT WHILE HELD: " + held.Pieces.Count + " pieces, the hand still has the same arm " + (arm != null && piece.Limb(Limbs.LeftArm) == arm && piece.Held) + ", on the piece with the head " + piece.HasHead + Passed(held.Pieces.Count == 2 && arm != null && piece.Limb(Limbs.LeftArm) == arm && piece.Held && piece.HasHead));
             Sharing.TestHold = null; Insides("of a waist", held.Pieces.Select(p => p.Figure.Look));
