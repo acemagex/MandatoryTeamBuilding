@@ -1,4 +1,4 @@
-// Test only (at the end of role=wounds, run 133): every move of a body once, on four figures beside each other: each thrust and roll, both moves for a fire, choking, the pull of air, holding on and pushing off.
+// Test only (at the end of role=wounds, run 133): every move of a body once, on four figures beside each other: each thrust, both moves for a fire, choking, the pull of air, holding on and pushing off.
 // It looks for errors, for limbs that are nowhere, and whether each move begins, holds and ends with the clips that are there. What it looks like is for the pictures.
 using System;
 using System.Collections;
@@ -17,8 +17,7 @@ namespace ShipCoop
         {
             new One { Move = "thrust", Push = Push.Forward }, new One { Move = "thrust_back", Push = Push.Back }, new One { Move = "thrust_up", Push = Push.Up }, new One { Move = "thrust_down", Push = Push.Down },
             new One { Move = "thrust_left", Push = Push.Left }, new One { Move = "thrust_right", Push = Push.Right }, new One { Move = "burn", Is = BodyState.Burning }, new One { Move = "burn_b", Is = BodyState.Burning, Second = true },
-            new One { Move = "choke", Is = BodyState.Choking }, new One { Move = "air_pull", Is = BodyState.Pulled }, new One { Move = "brace", Is = BodyState.Bracing }, new One { Move = BodyClips.PushOff },
-            new One { Move = "roll_left", Push = Push.RollLeft }, new One { Move = "roll_right", Push = Push.RollRight }
+            new One { Move = "choke", Is = BodyState.Choking }, new One { Move = "air_pull", Is = BodyState.Pulled }, new One { Move = "brace", Is = BodyState.Bracing }, new One { Move = BodyClips.PushOff }
         };
         static double sClock;   // the figures' own: WoundTest has given them times that the game's clock may not have reached yet, and until then they would stand still
         const float More = 0.8f, Far = 1.8f;   // seconds that a fade may take on top. Metres from the eyes: no limb is that long

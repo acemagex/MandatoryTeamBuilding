@@ -37,6 +37,8 @@ namespace ShipCoop
             {
                 foreach (var r in arms) r.forceRenderingOff = true; foreach (var s in screens) s.enabled = false;
                 yield return Hole(); yield return Stump();
+                // Two other figures take the stand-in's place, before the same camera.
+                HazardTest.Order(coop, 1, from - look * 6, 0); yield return For(12, () => (coop.BodyOf(other).position - from - look * Far).magnitude > 5); yield return RollTest.Run(coop, folder, say, sCamera, sLight, from, look, (seconds, each) => For(seconds, each));
             }
             finally
             {
