@@ -23,6 +23,7 @@ namespace ShipCoop
             Test("a new limb closes its own wounds and no others", LimbGrown);
             Test("which limb the kiosk has next, and what it says", LimbNext);
             Test("each PC forgets the wounds of the old limb, and shows the others again", BookGrown);
+            Test("one's own wounds go along to another number", BookMoves);
             Test("a lost limb in Free Play kills by a clock", FreeClock);
             Test("who is named for bleeding to death", NamedForWounds);
             Test("who is named after a limb was sold", NamedAfterSale);
