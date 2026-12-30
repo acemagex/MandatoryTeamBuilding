@@ -55,9 +55,13 @@ namespace ShipCoop
         public static string About(int limb) => (limb == OpenWounds.ToolArm ? "Company arm, right. Holds tools." : limb == OpenWounds.OtherArm ? "Company arm, left. Holds on." : "Company leg. Fits either boot.") +
             " Comes with a sleeve that closes the suit where the old one came off. Other holes need a patch kit. Whoever cut off the old one pays. After an accident, that is you.";
 
+        // got: this player has bought it, and has it now. Whoever pays for their own limb pays only then. For somebody else's the host's word is enough, as nothing else is heard of it.
+        public static bool Pays(LimbBack back, int me, bool got) => back.Payer == me && back.Price > 0 && (got || back.Player != me);
+
         // by: who pays, when it isn't the buyer.
         public static string Bought(int limb, int price, string by) => Name(limb) + (by != null ? ". BILLED TO: " + Big(by) : price > 0 ? ": " + Money(price) : "");
         public static string Billed(string who, int price) => "LIMB BILLED TO YOU: " + Big(who) + ". " + Money(price);
         public const string None = "NO LIMB DELIVERED. TRY AGAIN";
+        public const string Alone = "NO LIMBS WITHOUT CO-OP. HOST OR JOIN, THEN TRY AGAIN";   // the host decides each sale. Whoever hosts alone is one
     }
 }

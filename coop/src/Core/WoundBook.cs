@@ -84,6 +84,14 @@ namespace ShipCoop
             one.Dead = false; one.By = 0; one.On = null; return true;
         }
 
+        // This player has another number now: their old one was taken when they came back, or they are the host now. Their wounds go with them, and nobody who gets the old number has them.
+        public void Moves(int from, int to)
+        {
+            if (from == to || !mAll.TryGetValue(from, out var one)) return;
+            for (var i = 0; i < one.All.Count; i++) { one.All[i] = one.All[i].Copy(); one.All[i].Victim = (byte)to; }
+            mAll.Remove(from); mAll[to] = one;
+        }
+
         public int[] Players => mAll.Keys.ToArray();
         public void Forget(int player) { mAll.Remove(player); }
         public void Clear() { mAll.Clear(); }

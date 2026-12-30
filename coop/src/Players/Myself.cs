@@ -17,12 +17,13 @@ namespace ShipCoop
 
         // In every frame, also when playing alone, and after everything that can end the session. Without this call the game's own body is back.
         public int MyNumber => mWears;   // this player's, also when their own body is switched off
+        public bool Numbered => Connected || (Session != null && Session.IsHost);   // the session's number for this player counts. A host has theirs before anybody comes
 
         void ShowMyself()
         {
             try
             {
-                if (Connected) mWears = Session.Me; else if (!InShipNow) mWears = 0;
+                if (Numbered) mWears = Session.Me; else if (!InShipNow) mWears = 0;
                 // Loaded in the menu or behind the loading screen, as it can stall a slow disk.
                 var ready = OwnBodyOn.Value && (Game.AtMainMenu || Game.Loading || ShipReady) && Suits.Ready(mWears);
                 Dead.Update(InShipNow); Wounds.Update(InShipNow);
