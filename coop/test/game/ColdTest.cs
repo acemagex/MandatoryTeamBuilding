@@ -31,8 +31,8 @@ namespace ShipCoop
 
         static string Kind(Entity e) { var name = Part(e) == null ? "?" : Part(e).name; var at = name.IndexOf('('); return (at < 0 ? name : name.Substring(0, at)).Trim(); }
 
-        // The same line for the same kind of part, with how many there are.
-        static void Count(string what, IEnumerable<string> lines, Action<string> say) { foreach (var g in lines.GroupBy(l => l).OrderByDescending(g => g.Count()).Take(40)) say("HAS " + what + " " + g.Count() + "x " + g.Key); }
+        // The same line for the same kind of part, with how many there are. All of them: a list that stops somewhere looks like a whole one.
+        static void Count(string what, IEnumerable<string> lines, Action<string> say) { foreach (var g in lines.GroupBy(l => l).OrderByDescending(g => g.Count())) say("HAS " + what + " " + g.Count() + "x " + g.Key); }
 
         static string Harm(float tick, float damage, float threshold) { return N(damage) + " every " + N(tick) + " s down to " + N(threshold); }
 
