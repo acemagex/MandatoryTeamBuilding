@@ -52,18 +52,34 @@ namespace ShipCoop
             Try(say, "the options", () => Button("Button - OPTIONS").ExecuteClick(false));
             yield return Shot(folder, "main-options");
             yield return CoopPageTest.Beside(say);   // this is judged too
-            Try(say, "closing the options", CloseOptions);
-            yield return Steps.Seconds(1.5f);
+            yield return CloseOptions("the main menu", say);
             CoopPageTest.Again(say);
-            // Last, and left open: once the game has shown its sliders, its options count as changed, and going back only asks what to do with that.
             Try(say, "the options once more", () => Button("Button - OPTIONS").ExecuteClick(false));
             yield return Steps.Seconds(1);
             Try(say, "the options' next page", NextTab);
             yield return Shot(folder, "main-sliders");
+            yield return CloseOptions("the main menu, from the page with sliders", say);   // once the game has shown those, its options count as changed
             say("PICTURES of the main menu: menus-main, -main-options, -main-sliders");
         }
 
-        static void CloseOptions() { AccessTools.Method(typeof(UnifiedOptionsScreen), "TryGoBack").Invoke(Resources.FindObjectsOfTypeAll<UnifiedOptionsScreen>().First(s => s.isActiveAndEnabled), null); }
+        static UnifiedOptionsScreen Options() { return Resources.FindObjectsOfTypeAll<UnifiedOptionsScreen>().FirstOrDefault(s => s.gameObject.scene.IsValid() && s.isActiveAndEnabled); }
+
+        // As a player leaves them: the game's key for going back, and no if it asks whether to save. It asks when one of its pages counts as changed, and on
+        // some accounts they do though nobody has touched a thing. Left open, they would still be there in the Hab, and none of its buttons could be pressed.
+        static IEnumerator CloseOptions(string where, Action<string> say)
+        {
+            var asked = 0;
+            for (var go = 0; go < 3 && Options() != null; go++)
+            {
+                Try(say, "closing the options", () => AccessTools.Method(typeof(UnifiedOptionsScreen), "TryGoBack").Invoke(Options(), null));
+                yield return Steps.Seconds(1);
+                var prompt = CrewTest.Prompt(); if (prompt == null) continue;
+                asked++; Try(say, "no to saving the options", prompt.Decline); yield return Steps.Seconds(1);
+            }
+            yield return Steps.Seconds(0.5f); var open = Options() != null;
+            say("THE GAME'S OPTIONS in " + where + ", closed " + !open + ", asked whether to save " + asked + " times. RESULT " + (open ? "FAIL" : "PASS"));
+        }
+
         static void NextTab() { AccessTools.Method(typeof(UnifiedOptionsScreen), "NextOptionTab").Invoke(Resources.FindObjectsOfTypeAll<UnifiedOptionsScreen>().First(s => s.isActiveAndEnabled), null); }
 
         // In a shift: the pause menu, and its options.
@@ -80,9 +96,7 @@ namespace ShipCoop
             });
             yield return Shot(folder, "pause-options");
             yield return CoopPageTest.Options(coop, say);   // so are these
-            // As the game's key for going back does it. Left open, they would still be there in the Hab, and none of its buttons could be pressed.
-            Try(say, "closing the options", CloseOptions);
-            yield return Steps.Seconds(1);
+            yield return CloseOptions("the pause menu", say);
             yield return CoopPageTest.After(coop, say);
             Try(say, "closing the pause menu", () => PauseMenuController.Instance.HidePauseMenu());
             yield return Steps.Seconds(1);
