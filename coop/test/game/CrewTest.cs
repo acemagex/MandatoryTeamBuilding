@@ -4,6 +4,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using BBI.Unity.Game;
+using Doozy.Engine.UI;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
@@ -95,10 +96,17 @@ namespace ShipCoop
             static readonly Private<bool> sReal = new Private<bool>(sBrain, "m_IgnoreTimeScale");
             static readonly System.Reflection.PropertyInfo sMoves = AccessTools.Property(sBrain, "IsBlending");
             static readonly Private<int> sBlocks = new Private<int>(typeof(ActionBlockerService), "BlockAllInputsCounter");
+            static readonly Private<System.Collections.Generic.HashSet<LynxControls.ActionSetAndId>> sKeys = new Private<System.Collections.Generic.HashSet<LynxControls.ActionSetAndId>>(typeof(ActionBlockerService), "mSavedBlockedBindings");
             static readonly Private<object> sTo = new Private<object>(typeof(Hab3DController), "mGoTo"), sFrom = new Private<object>(typeof(Hab3DController), "mFromCamera");
             static readonly Private<bool> sPaused = new Private<bool>(typeof(Hab3DController), "mIsHabPaused");
 
             public static bool Buttons { get { return (int)sLevel.GetValue(null) > 0; } }
+
+            // Whether this one takes a press. A talk can hold it, and then it is grey until the talk is over.
+            public static bool Answers(UIButton button) { return button.gameObject.activeInHierarchy && button.Button.IsInteractable() && !Buttons; }
+
+            // Single keys, which the count of all keys leaves out: 10 of FrontEnd confirms.
+            static string Keys() { var keys = sKeys.Of(ActionBlockerService.Instance).Select(k => k.PlayerActionSetType + " " + k.ActionId).ToArray(); return keys.Length == 0 ? "none" : string.Join(" and ", keys); }
 
             public static void GiveBack() { ActionBlockerService.Instance.UnBlockAnyAndAllActions(true); sLevel.SetValue(null, 0); }
 
@@ -106,13 +114,13 @@ namespace ShipCoop
             {
                 var hab = InScene<Hab3DController>(); if (hab == null) return "no room";
                 var camera = (Behaviour)AccessTools.Property(typeof(Hab3DController), "CinemachineBrain").GetValue(hab, null);
-                return "Keys taken away " + sBlocks.Of(ActionBlockerService.Instance) + " times, buttons " + sLevel.GetValue(null) + ", camera on " + camera.isActiveAndEnabled + ", under way " + sMoves.GetValue(camera, null) +
+                return "Keys taken away " + sBlocks.Of(ActionBlockerService.Instance) + " times, single ones " + Keys() + ", buttons " + sLevel.GetValue(null) + ", camera on " + camera.isActiveAndEnabled + ", under way " + sMoves.GetValue(camera, null) +
                     ", from somewhere " + (sFrom.Of(hab) != null) + ", to somewhere " + (sTo.Of(hab) != null) + ", in real time " + sReal.Of(camera) + ", the game's time " + Time.timeScale +
                     ", room paused " + sPaused.Of(hab) + ", state " + GameSession.CurrentGameState + ", in front " + Application.isFocused;
             }
         }
 
-        static int sMornings;
+        static int sMornings, sTalks;
 
         // Only out of bed and into the room. There the talks of the morning begin.
         internal static IEnumerator GetUp(string folder, Action<string> say)
@@ -143,9 +151,24 @@ namespace ShipCoop
                         Held.GiveBack();
                         continue;
                     }
-                    var button = AccessTools.Field(typeof(HabCustomGreetingController), "m_ContinueButton").GetValue(mail);
-                    pressed = ", press " + presses + " on message " + messages + ", " + name + ", its button in sight " + ((Component)button).gameObject.activeInHierarchy;
-                    AccessTools.Method(button.GetType(), "ExecuteClick").Invoke(button, new object[] { false });
+                    var button = (UIButton)AccessTools.Field(typeof(HabCustomGreetingController), "m_ContinueButton").GetValue(mail);
+                    // Its button is grey while somebody talks. On every second such morning the test skips the talk, as a player can with N.
+                    if (presses == 1 && !Held.Answers(button))
+                    {
+                        var skips = sTalks++ % 2 == 1; var since = Time.realtimeSinceStartup; var skipped = 0;
+                        say("THE BUTTON IS GREY on message " + messages + ", " + name + ", somebody talks " + SkipTalk.Speaks() + (skips ? ". Now N" : ". Now it waits") + ". " + Held.Line());
+                        while (mail != null && mail.gameObject.activeInHierarchy && !Held.Answers(button) && Time.realtimeSinceStartup - since < 150)
+                        {
+                            if (skips && SkipTalk.Speaks()) { SkipTalk.TestPress = true; skipped++; }
+                            yield return Steps.Seconds(1);
+                        }
+                        var answers = mail != null && Held.Answers(button);
+                        CareerTest.Shot(folder, Mornings + 20 + morning);
+                        Say(say, "THE BUTTON AGAIN after " + (Time.realtimeSinceStartup - since).ToString("0") + " s, with N pressed " + skipped + " times: it answers " + answers + ", somebody talks " + SkipTalk.Speaks() + ". " + Held.Line(), answers);
+                        yield return Steps.Seconds(1);
+                    }
+                    pressed = ", press " + presses + " on message " + messages + ", " + name + ", its button in sight " + button.gameObject.activeInHierarchy + " and answers " + Held.Answers(button);
+                    button.ExecuteClick(false);
                 }
                 else if (Shows("Expenses")) { CareerTest.Shot(folder, Pictures + 6); yield return Steps.Seconds(1); hab.TriggerNextGreetingFlow(); }
                 else if (Shows("UnreadMessages") || Shows("New Sticker Popup")) ((DoozyEventSender)AccessTools.Field(typeof(HabScreenController), "m_GoToHabMenu").GetValue(hab)).SendEvent();

@@ -27,6 +27,7 @@ What stands from before: nothing of the host's is written into a guest's save, a
 |---|---|---|
 | Evening (`On Awake/NIGHT`) | the Hab has loaded, also after starting the game | a scene (`HabAfterShiftAsset`). At first only a voice says that there is a message: the scene begins with the button at the intercom (`TryStartAfterShiftSequence`). START SHIFT and the terminals are off until it is over, then the game saves and goes on to the morning |
 | Morning (`On Awake/DAY`, `Trigger VO`) | the "good morning" screen closes | a talk. Some switch START SHIFT off until it is over |
+| The box of a message (`PRF_CMP_Scripting_HabGreeting`) | the box opens, in the morning | a scene in the box: 07_00 (Calyssia's speech, 197 seconds), 09_00 (Hal Rhodes arrives, 97), 17_X2 (280), or what Lou says to the first data drive (45). Until the scene has counted its end, CONTINUE is grey, and confirm, back, decline and the left mouse button do nothing. Without a message there is no box, and no scene |
 | Bay (`OnShiftStart/PATCon Trigger - Scenes`) | a shift starts | a call at work, or a message |
 | Job board | it opens | a training that is due hides all other ships. The story's ship gets its card |
 
@@ -377,7 +378,7 @@ What runs 290, 292 to 294 and 296 to 299 were for has been seen: they passed. 29
 |---|---|
 | The question comes up on the job board and fits its box, a no isn't asked again, and the board takes its keys after it | 291 |
 | The steps of a gap come back one after the other, up to Lou and the ship doctor, and START SHIFT is on again after that | 291 |
-| What starts 05_04, 07_00 and 09_00: these timelines are there, but nothing in the Hab, the bay or the HUD was found that plays 07_00 and 09_00. The run writes down every timeline that runs at ranks 7 to 9 | 291 |
+| Whether 07_00 and 09_00 are lost in a crew. They aren't in the table of steps. A guest's own wait while the guest is away. 09_00 comes later, with the next message at any rank from 9 on, until a shift of one's own was started at rank 9. 07_00 comes only at rank 7, so who rises to 8 as a guest never sees it. The host's play for the host alone. (05_04 is the talk of step 06_01 in the bay) | read in the game's data, not in a run |
 | A guest's own evening plays and counts in their own Hab while they are connected, and is silent in the host's Hab after READY | none yet. 237 has the way there and 290 the silence, each for itself |
 | How long a guest's Hab takes longer than the host's. 90 seconds are a guess | with two PCs |
 | Whether the music of Industrial Action stops for a guest after the shift. For the host nothing was found that switches it off either | 297, by ear |
