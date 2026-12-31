@@ -4,7 +4,8 @@
 // The game's own way to stop everybody (TriggerableCancelSpeechEvent with cancelAllSpeech) isn't used: it also stops every scene
 // that has speech in it, and throws lines that still wait away without telling whoever waits for their end. Here only the
 // recording is stopped, which the game takes for the line's ordinary end, so lessons and scenes go on from there. The scenes in the
-// evening go by the clock instead: Evening.cs moves that on. SkipHint.cs shows the key while it does something.
+// evening and in the box of a message go by the clock instead: Evening.cs and BoxScene.cs move that on. SkipHint.cs shows the key while it does
+// something.
 using System.Collections.Generic;
 using System.Linq;
 using BBI.Unity.Game;
@@ -37,7 +38,7 @@ namespace ShipCoop
         }
 
         // Nothing of the game is patched for this; it only looks whether the names are there.
-        public static void Patch(PatchSet patches) { patches.Needs(typeof(Its)); sCanHide = patches.Has(typeof(Box)); Evening.Patch(patches.Of(typeof(Evening))); }
+        public static void Patch(PatchSet patches) { patches.Needs(typeof(Its)); sCanHide = patches.Has(typeof(Box)); Evening.Patch(patches.Of(typeof(Evening))); BoxScene.Patch(patches.Of(typeof(BoxScene))); }
 
         // Not while typing, and not in a menu.
         public static bool Allowed(Coop coop)
@@ -57,8 +58,8 @@ namespace ShipCoop
         {
             var pressed = TestPress || (Key != KeyCode.None && Input.GetKeyDown(Key));
             TestPress = false;
-            Evening.Update();
-            if (pressed && Allowed(coop)) { Skip(); Evening.Pressed(); }
+            Evening.Update(); BoxScene.Update();
+            if (pressed && Allowed(coop)) { Skip(); if (!BoxScene.Pressed()) Evening.Pressed(); }
         }
 
         struct Voice { public WwiseShortID Is; public GameObject From; public LynxSpeechViewComponent View; public uint? Recording; public string Who; }   // the last two: when the game can say

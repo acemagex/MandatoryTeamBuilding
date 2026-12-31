@@ -155,7 +155,9 @@ Three more ways to get stuck, and what gets the player out:
 - **Nothing reports the end of the third kind's line:** we do, 0.7 seconds after the press.
 - **The way to bed gets lost.** It is an event that only one place in the Hab's menus listens to (`GoToFinishAfterShift`). When the scene is over and no morning has come after 4 seconds, we send it again, also without a press. Not while a ship loads: a guest who is taken along to the shift before the morning would get it in the loading screen.
 
-Scenes of the day and in the bay that are on a timeline also stay silent after a skipped line, until the next one's time. Those are left as they are. For a gamepad our actions first need buttons: the menu and the chat (planned in the [refactor plan](refactor-plan.md), step 17), and the ping.
+**The scenes in the box of a message** ([which ones](crew-story.md#what-the-story-runs-on)) hold the player just as firmly: CONTINUE is grey until the scene is over, up to 280 seconds. One press ends those too (`BoxScene.cs`). CONTINUE comes back with a counter that the scene adds near its end. So the skip adds the counters that the scene still has ahead of it, moves it behind the last one, and stops its music. The last seconds still play, as they lead back to the message. The game takes CONTINUE away up to a second after the scene began. A press before that waits for it, else the button would stay grey for good.
+
+Other scenes of the day and in the bay that are on a timeline also stay silent after a skipped line, until the next one's time. Those are left as they are. For a gamepad our actions first need buttons: the menu and the chat (planned in the [refactor plan](refactor-plan.md), step 17), and the ping.
 
 ### Sounds that act on the whole game
 

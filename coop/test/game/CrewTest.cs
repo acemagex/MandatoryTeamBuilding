@@ -120,7 +120,7 @@ namespace ShipCoop
             }
         }
 
-        static int sMornings, sTalks;
+        static int sMornings;
 
         // Only out of bed and into the room. There the talks of the morning begin.
         internal static IEnumerator GetUp(string folder, Action<string> say)
@@ -152,20 +152,18 @@ namespace ShipCoop
                         continue;
                     }
                     var button = (UIButton)AccessTools.Field(typeof(HabCustomGreetingController), "m_ContinueButton").GetValue(mail);
-                    // Its button is grey while somebody talks. On every second such morning the test skips the talk, as a player can with N.
+                    // Its button is grey while a scene plays in the box. One press of N ends that scene. If it doesn't, the scene's own end is waited for, so that the rest can still be seen.
                     if (presses == 1 && !Held.Answers(button))
                     {
-                        var skips = sTalks++ % 2 == 1; var since = Time.realtimeSinceStartup; var skipped = 0;
-                        say("THE BUTTON IS GREY on message " + messages + ", " + name + ", somebody talks " + SkipTalk.Speaks() + (skips ? ". Now N" : ". Now it waits") + ". " + Held.Line());
-                        while (mail != null && mail.gameObject.activeInHierarchy && !Held.Answers(button) && Time.realtimeSinceStartup - since < 150)
-                        {
-                            if (skips && SkipTalk.Speaks()) { SkipTalk.TestPress = true; skipped++; }
-                            yield return Steps.Seconds(1);
-                        }
-                        var answers = mail != null && Held.Answers(button);
+                        var talks = false;
+                        for (var wait = 0; wait < 10 && !talks; wait++) { talks = SkipTalk.Speaks(); if (!talks) yield return Steps.Seconds(1); }
+                        say("THE BUTTON IS GREY on message " + messages + ", " + name + ", somebody talks " + talks + ". Now N, once. " + Held.Line());
+                        SkipTalk.TestPress = true; var since = Time.realtimeSinceStartup;
+                        while (mail != null && mail.gameObject.activeInHierarchy && !Held.Answers(button) && Time.realtimeSinceStartup - since < 300) yield return Steps.Seconds(1);
+                        var after = Time.realtimeSinceStartup - since; var answers = mail != null && Held.Answers(button);
                         CareerTest.Shot(folder, Mornings + 20 + morning);
-                        Say(say, "THE BUTTON AGAIN after " + (Time.realtimeSinceStartup - since).ToString("0") + " s, with N pressed " + skipped + " times: it answers " + answers + ", somebody talks " + SkipTalk.Speaks() + ". " + Held.Line(), answers);
-                        yield return Steps.Seconds(1);
+                        yield return Steps.Seconds(3);
+                        Say(say, "THE BUTTON AGAIN " + after.ToString("0") + " s after N (at most 15): it answers " + answers + ", somebody still talks " + SkipTalk.Speaks() + ". " + Held.Line(), answers && after <= 15 && !SkipTalk.Speaks());
                     }
                     pressed = ", press " + presses + " on message " + messages + ", " + name + ", its button in sight " + button.gameObject.activeInHierarchy + " and answers " + Held.Answers(button);
                     button.ExecuteClick(false);

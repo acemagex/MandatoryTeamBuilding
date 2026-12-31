@@ -13,6 +13,7 @@ For whoever works on the mod, people and coding agents: what is new, where its c
 | Area | What | Code | Page | Nr. |
 |---|---|---|---|---|
 | Story | Whoever joins in the middle of Industrial Action gets their suit back after it goes off. In 0.55.0 it stayed off halfway, and they could neither thrust nor turn until the next ship | `src/Story.cs` | `docs/design/crew-story.md` | 56 |
+| Dialog | N also ends the scenes that play in the box of a message in the Hab. In 0.55.0 it stopped only the voice, and CONTINUE stayed grey until the scene was over, up to nearly five minutes | `src/BoxScene.cs` | `docs/design/sound-and-ui.md` | 57 |
 
 ## For whoever builds and tests
 

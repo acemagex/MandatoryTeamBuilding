@@ -27,7 +27,7 @@ What stands from before: nothing of the host's is written into a guest's save, a
 |---|---|---|
 | Evening (`On Awake/NIGHT`) | the Hab has loaded, also after starting the game | a scene (`HabAfterShiftAsset`). At first only a voice says that there is a message: the scene begins with the button at the intercom (`TryStartAfterShiftSequence`). START SHIFT and the terminals are off until it is over, then the game saves and goes on to the morning |
 | Morning (`On Awake/DAY`, `Trigger VO`) | the "good morning" screen closes | a talk. Some switch START SHIFT off until it is over |
-| The box of a message (`PRF_CMP_Scripting_HabGreeting`) | the box opens, in the morning | a scene in the box: 07_00 (Calyssia's speech, 197 seconds), 09_00 (Hal Rhodes arrives, 97), 17_X2 (280), or what Lou says to the first data drive (45). Until the scene has counted its end, CONTINUE is grey, and confirm, back, decline and the left mouse button do nothing. Without a message there is no box, and no scene |
+| The box of a message (`PRF_CMP_Scripting_HabGreeting`) | the box opens, in the morning | a scene in the box: 07_00 (Calyssia's speech, 197 seconds), 09_00 (Hal Rhodes arrives, 97), 17_X2 (280), or what Lou says to the first data drive (45). Until the scene has counted its end, CONTINUE is grey, and confirm, back, decline and the left mouse button do nothing. The key that skips dialog [ends it](sound-and-ui.md). Without a message there is no box, and no scene |
 | Bay (`OnShiftStart/PATCon Trigger - Scenes`) | a shift starts | a call at work, or a message |
 | Job board | it opens | a training that is due hides all other ships. The story's ship gets its card |
 
