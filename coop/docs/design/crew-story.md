@@ -61,7 +61,7 @@ In the order in which a career meets them. "First shift" means the first one tha
 | 7 | 07_01 Back to normal | bay | first shift | second shift, or rank 8 | | lost |
 | 8 | 08_00 Weaver on the truck | morning | at once | first shift, or rank 9 | | repeats |
 | 8 | 08_01 Kaito on edge | bay | first shift | second shift, or rank 9 | a message | lost |
-| 8 | **08_01 Lou and the truck** | morning | after the first shift. START SHIFT is off until it is over | second shift | **opens the ship doctor,** where the truck is repaired | lost |
+| 8 | **08_01 Lou and the truck** | morning | after the first shift. START SHIFT is off until the player has opened the truck's screen at the terminal, to which her first words open the way | second shift | **opens the ship doctor,** where the truck is repaired | lost |
 | 9 | 09_01 Lou is annoyed | bay | first shift | second shift, or rank 10 | | lost |
 | 10 | **Training: the larger reactor** (10_00, 10_01) | morning, own ship | before the first shift | done, or a shift is counted | training done | waits |
 | 10 | 10_01 News of the union's leaders | bay | first shift | second shift, or rank 11 | a message | lost |
@@ -372,12 +372,10 @@ What a guest gets is checked as always: a place outside the table or the list, a
 
 ## Not proven yet
 
-What runs 290, 292 to 294 and 296 to 299 were for has been seen: they passed. 297 is left for the music alone. And 291, which has not passed, has shown that every name in `StoryBook.cs` is there in the game.
+What runs 290 to 299 were for has been seen: they passed. Only for the music somebody has to listen to 297.
 
 | To be seen | Run |
 |---|---|
-| The question comes up on the job board and fits its box, a no isn't asked again, and the board takes its keys after it | 291 |
-| The steps of a gap come back one after the other, up to Lou and the ship doctor, and START SHIFT is on again after that | 291 |
 | Whether 07_00 and 09_00 are lost in a crew. They aren't in the table of steps. A guest's own wait while the guest is away. 09_00 comes later, with the next message at any rank from 9 on, until a shift of one's own was started at rank 9. 07_00 comes only at rank 7, so who rises to 8 as a guest never sees it. The host's play for the host alone. (05_04 is the talk of step 06_01 in the bay) | read in the game's data, not in a run |
 | A guest's own evening plays and counts in their own Hab while they are connected, and is silent in the host's Hab after READY | none yet. 237 has the way there and 290 the silence, each for itself |
 | How long a guest's Hab takes longer than the host's. 90 seconds are a guess | with two PCs |

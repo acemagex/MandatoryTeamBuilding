@@ -894,8 +894,8 @@ namespace ShipCoop
             yield return Look(5);
             yield return BoardTest.Hold(sSay);
             yield return Look(6);
-            Say("START SHIFT takes its key again, screens: " + string.Join(", ", CrewTest.Views()) + ", and nothing is missed or asked: " + (Story.Missing == null) + ", " + !StoryAskFeature.Shown,
-                CrewTest.Views().Contains("Job Board") && Story.Missing == null && !StoryAskFeature.Shown);
+            Say("START SHIFT takes its key again, screens: " + string.Join(", ", CrewTest.Views()) + ", the view of the room is away " + BoardTest.RoomGone + ", and nothing is missed or asked: " + (Story.Missing == null) + ", " + !StoryAskFeature.Shown,
+                CrewTest.Views().Contains("Job Board") && BoardTest.RoomGone && Story.Missing == null && !StoryAskFeature.Shown);
             CareerTest.Shot(folder, 4);
             var after = Counts(); var changed = Changed(before, after);
             Say("THE CAREER after it: rank " + Profile.CurrentCertificationRank + ", money " + money.ToString("N0") + " then " + CareerTest.Credits.ToString("N0") + ", changed " + List(changed) + ", lower than before " + List(changed.Where(n => before.ContainsKey(n) && (!after.ContainsKey(n) || after[n] < before[n]))),

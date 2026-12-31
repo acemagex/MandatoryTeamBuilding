@@ -89,7 +89,10 @@ namespace ShipCoop
         // From the room to one of the terminal's screens, as a player goes: to the terminal, and there the button of its menu.
         internal static IEnumerator ToTheTerminal(string button, string screen, Action<string> say)
         {
+            // Whoever walks there leaves each place behind them, and it puts its signs away. This jump doesn't, and they lay over every screen that came after.
+            var here = Resources.FindObjectsOfTypeAll<Hab3DLocationNavigation>().Where(l => l.gameObject.scene.IsValid() && l.gameObject.activeInHierarchy && l.name != "Comms_UI").ToArray();
             Go("Comms_UI", "GoToEquipmentScreen");
+            foreach (var place in here) place.gameObject.SetActive(false);
             for (var end = Time.realtimeSinceStartup + 20; Time.realtimeSinceStartup < end && HabKey("Hab Menu", button) == null; ) yield return null;
             yield return Steps.Seconds(2);
             var menu = Views(); var key = HabKey("Hab Menu", button); var takes = key != null && key.Interactable;
