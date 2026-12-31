@@ -444,7 +444,7 @@ namespace ShipCoop
             var view = Hips.Away;
             foreach (var b in sSpine) Joints.Turn(b, view.Part(feel.SpineShare * ours / sSpine.Length));
             var head = Q4.Mix(view, Joints.Turned(Bones.Head), Between(now.ClipHead));
-            if (!now.Exact && now.Bows > 0) head = head * Q4.About(P3.Right, now.Bows);
+            if (!now.Exact && now.Bows != 0) head = head * Q4.About(P3.Right, now.Bows);
             if (!now.Exact) head = Flinch.Exp(now.Nods) * head;
             Face(feel, head);
             Place = now.Eyes - Turned * Joints.Eyes; mMoved = new P3(); Near(now, seconds);

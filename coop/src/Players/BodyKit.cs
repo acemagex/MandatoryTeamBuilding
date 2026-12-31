@@ -35,9 +35,9 @@ namespace ShipCoop
         BodyLook mMaking;
         readonly List<string> mLeft = new List<string>();        // what the suit's meshes have that ours don't
 
-        readonly IBodyMove mFlinch;   // the poses of somebody who has been hit, to try once where a hand goes then
+        readonly IBodyMove mFlinch, mStomach;   // the poses of somebody who has been hit and the whole move for the belly, to try once where a hand goes then
 
-        public BodyKit(Journal log, IBodyMove flinch = null) { mLog = log; mFlinch = flinch; }
+        public BodyKit(Journal log, IBodyMove flinch = null, IBodyMove stomach = null) { mLog = log; mFlinch = flinch; mStomach = stomach; }
 
         // suit: what Wardrobe has loaded. Call it in every frame until Ready or Failed.
         public void Update(GameObject suit)
@@ -107,7 +107,7 @@ namespace ShipCoop
                 OwnView.Take(shape, EyesInSuit, out var seen, out var cast);
                 if (seen.Count == 0) throw new InvalidOperationException("nothing of the suit is left for the own body");
                 own = BodyMeshes.Ready(seen); shadow = BodyMeshes.Ready(cast);
-                try { var girth = new Girth(Body, shape); Clasp.Prepare(girth, Body); if (mFlinch != null) WoundHold.Prepare(girth, Body, mFlinch); Girth = girth; } catch (Exception e) { wrong = e; }
+                try { var girth = new Girth(Body, shape); Clasp.Prepare(girth, Body); if (mFlinch != null) WoundHold.Prepare(girth, Body, mFlinch, mStomach); Girth = girth; } catch (Exception e) { wrong = e; }
                 clock.Stop();
             });
             if (wrong != null) mLog.LogWarning("Nobody knows how far out the suit goes, so a hand that holds a player doesn't lie flat on them, and none goes to a hole: " + wrong);

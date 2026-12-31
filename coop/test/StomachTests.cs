@@ -1,0 +1,137 @@
+// Offline tests of the whole move for a hole in the front of the belly: when it plays, that he moves as in the clip then, and that everything else about a hole goes on as before. With the mod's own clip.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ShipCoop
+{
+    static partial class Tests
+    {
+        [Group("stomach")]
+        static void StomachGroup()
+        {
+            Test("the whole move plays for a hole in the front of the belly, and for no other", StomachFits);
+            Test("a hand with a tool in it, or one that is gone, stays away, and the other one does its part", StomachHands);
+            Test("trunk and hands go as in the clip, so no hand is deeper in the suit than there, and the legs go on as they play", StomachFollows);
+            Test("nothing snaps, not even when another hole comes before it or after it", StomachSmooth);
+            Test("hit again in the belly he stays folded, and any other hole gets the poses", StomachAgain);
+            Test("after it everything is as before, at 30 and at 144 frames a second too", StomachEnds);
+            Test("without the clip, or with one that can't be right, a hole in the belly gets the six poses", StomachWithout);
+            Test("the hands need no search, a grip and a clip that wants them go first, and a stump keeps its hand", StomachInPlay);
+            Test("the head goes with the clip only for the others, and until the player looks around", StomachHead);
+        }
+
+        static IBodyMove sStomach; static IBodyMove StomachClip() => sStomach ??= ClipStore.Own(w => throw new Exception(w))[StomachHit.Name] ?? throw new Exception("the clip isn't there");
+        static Reacting Whole() => new Reacting(StomachClip());
+
+        // Straight from ahead, at this height and so far to the right. This body's arms are plain ones, so its palms come down on 0.92 m; the suit's do at 1.02.
+        const float Palms = 0.92f;
+        static Blow InBelly(float high, float x) { var body = Person(); var bone = high < body.SkinAt[Bones.Spine1].Y ? Bones.Pelvis : Bones.Spine1; return In(bone, new P3(x, high, body.SkinAt[Bones.Spine1].Z + 0.1f), P3.Ahead); }
+
+        static void StomachFits()
+        {
+            bool Plays(Blow blow) { var h = Whole().Hit(blow); return h.Flinch.Whole; }
+            foreach (var high in new[] { 0.88f, Palms, 0.95f }) foreach (var x in new[] { -0.12f, -0.06f, 0, 0.06f, 0.12f }) Check(Plays(InBelly(high, x)), "a hole " + high + " m up and " + x + " to the right");
+            foreach (var high in new[] { 1.24f, 1.32f, 1.45f }) foreach (var x in new[] { -0.1f, 0, 0.1f }) Check(!Plays(InBelly(high, x)), "one " + high + " m up is in the chest");
+            foreach (var high in new[] { 0.88f, Palms, 1.12f, 1.3f }) foreach (var round in new[] { 90, 135, 180, -135, -90 }) Check(!Plays(InTrunk(high, round)), "one " + high + " m up, from " + round + " degrees, isn't in front");
+            foreach (var bone in new[] { Bones.LeftHip, Bones.RightHip, Bones.LeftKnee, Bones.LeftShoulder, Bones.RightElbow }) Check(!Plays(InLimb(bone, 0.4f, P3.Ahead)), "one in " + Bones.Names[bone]);
+            var head = Whole().Hit(In(Bones.Head, Person().SkinAt[Bones.Head], P3.Ahead)); Check(!head.Flinch.On, "one in the head");
+        }
+
+        static void StomachHands()
+        {
+            var both = Whole().Hit(InBelly(Palms, 0)); Check(both.Hands[0] != null && both.Hands[1] != null, "both hands come"); var tool = new Reacting(StomachClip()) { Tool = true }.Hit(InBelly(Palms, -0.05f)); Check(tool.Flinch.Whole && tool.Hands[0] == null && tool.Hands[1] != null, "with a tool the left one does");
+            foreach (var gone in new[] { true, false }) { var one = Whole().Hit(InBelly(Palms, gone ? -0.05f : 0.05f), right: !gone, left: gone); Check(one.Flinch.Whole && one.Hands[gone ? 0 : 1] == null && one.Hands[gone ? 1 : 0] != null, (gone ? "the right" : "the left") + " arm is gone"); }
+            var none = Whole().Hit(InBelly(Palms, 0), false, false); Check(none.Flinch.Whole && none.Hands.All(h => h == null), "without hands he only folds");
+            // Only the hand that has the tool lies near it: then the other one goes to the hole itself, as before.
+            var far = InBelly(Palms, 0.1f); Check(Whole().Hit(far).Flinch.Whole, "the right hand lies near it"); Check(!new Reacting(StomachClip()) { Tool = true }.Hit(far).Flinch.Whole, "the left one is too far away");
+            // A tool that comes into the hand meanwhile takes it away.
+            both.For(1.2f); both.Tool = true; both.For(1); Close(both.Motion.Joints.At(Bones.RightHand) - both.Motion.Joints.At(Bones.RightShoulder), BodyMotion.ToolHand, 0.02, "the tool goes on pointing where he looks");
+        }
+
+        static void StomachFollows()
+        {
+            foreach (var tool in new[] { false, true })
+            {
+                var h = new Reacting(StomachClip()) { Tool = tool, Exact = true }; h.Feel.HoleJerk = 0; h.Hit(InBelly(Palms, -0.05f)); Check(h.Flinch.Whole, "it plays"); var pose = new BodyPose(); var clip = new Joints(Person()); var trunk = new[] { Bones.Pelvis, Bones.Spine1, Bones.Spine2, Bones.Spine3, Bones.LeftCollar, Bones.RightCollar };
+                for (var i = 1; i < 170; i++)
+                {
+                    h.Step(); var at = i / 60f; if (at < 0.45f) continue; StomachClip().At(at, pose); clip.Set(pose); var j = h.Motion.Joints; var when = " " + at.ToString("F2") + " s after the hit"; P3 On(Joints of, int bone) => of.Turned(Bones.Pelvis).Back * (of.At(bone) - of.At(Bones.Pelvis));
+                    foreach (var b in trunk) Check(Q4.Apart(j.Pose.Turn[b], pose.Turn[b]) < 0.5f, Bones.Names[b] + " is " + Q4.Apart(j.Pose.Turn[b], pose.Turn[b]) + " degrees from the clip's," + when);
+                    foreach (var hand in new[] { Bones.RightHand, Bones.LeftHand })
+                    {
+                        if (tool && hand == Bones.RightHand) continue; Close(On(j, hand), On(clip, hand), 0.004, "a wrist" + when); Close(On(j, hand - 1), On(clip, hand - 1), 0.01, "an elbow" + when);
+                        Check(Q4.Apart(j.Turned(Bones.Pelvis).Back * j.Turned(hand), clip.Turned(Bones.Pelvis).Back * clip.Turned(hand)) < 1.5f, "a hand has turned" + when); if (at > 0.9f && at < 2.3f) for (var k = 1; k <= Bones.Fingers; k++) Check(Q4.Apart(j.Pose.Turn[hand + k], pose.Turn[hand + k]) < 3, Bones.Names[hand + k] + when);
+                    }
+                }
+            }
+            // The legs are whatever plays. With the poses they are drawn up.
+            var hit = new Reacting(StomachClip()) { Exact = true }.Hit(InBelly(Palms, 0)); for (var i = 0; i < 240; i++) { hit.Step(); foreach (var b in new[] { Bones.LeftHip, Bones.LeftKnee, Bones.LeftFoot, Bones.RightHip, Bones.RightKnee, Bones.RightFoot }) Check(Q4.Apart(hit.Pose.Turn[b], Hanging().Turn[b]) < 0.05f, Bones.Names[b] + " leaves what plays"); }
+        }
+
+        static void StomachSmooth()
+        {
+            // As HoleSmooth, by the same limits.
+            var belly = InBelly(Palms, -0.05f); var others = new[] { belly, InTrunk(1.12f, 90), InTrunk(1.3f, 180), InLimb(Bones.LeftShoulder, 0.5f, P3.Ahead), InLimb(Bones.RightHip, 0.4f, P3.Ahead) }; var plays = new List<KeyValuePair<Blow, Blow?>> { new KeyValuePair<Blow, Blow?>(belly, null) };
+            foreach (var other in others) { plays.Add(new KeyValuePair<Blow, Blow?>(belly, other)); plays.Add(new KeyValuePair<Blow, Blow?>(other, belly)); }
+            foreach (var play in plays) foreach (var after in play.Value == null ? new[] { 20f } : new[] { 0.15f, 1.2f, 2.9f, 3.9f }) foreach (var tool in new[] { false, true })
+            {
+                var h = new Reacting(StomachClip()) { Tool = tool }; h.For(1); h.Hit(play.Key); var was = (Q4[])h.Motion.Pose.Turn.Clone(); var j = h.Motion.Joints; var head = j.Turned(Bones.Head); var most = 0f; var say = "";
+                for (var i = 0; i < (play.Value == null ? 330 : after * 60 + 110); i++)
+                {
+                    if (i == (int)(after * 60)) h.Hit(play.Value.Value); h.Step(); var where = " in one frame, " + (i / 60f).ToString("F2") + " s after a hole in " + Bones.Names[play.Key.Bone] + (play.Value == null ? "" : ", with one in " + Bones.Names[play.Value.Value.Bone] + " at " + after) + (tool ? ", with a tool" : "");
+                    for (var b = 0; b < Bones.Count; b++) { var by = Q4.Apart(was[b], h.Motion.Pose.Turn[b]); if (by > most) { most = by; say = Bones.Names[b] + " turns by " + by.ToString("F1") + " degrees" + where; } was[b] = h.Motion.Pose.Turn[b]; }
+                    var nods = Q4.Apart(head, j.Turned(Bones.Head)); Check(nods < 6.5f, "the head jumps by " + nods + where); head = j.Turned(Bones.Head);   // in the clip it nods by up to 5.5
+                }
+                Check(most < (play.Value == null ? 12.5f : 16), say);
+            }
+        }
+
+        static void StomachAgain()
+        {
+            float Bent(Reacting r) => r.Chest.Z; var h = Whole().Hit(InBelly(Palms, 0)); h.For(1.4f); var folded = Bent(h); Check(folded > 0.5f, "he is folded: " + folded); var number = h.Flinch.Number; h.Hit(InBelly(Palms, 0.05f)); Check(h.Flinch.Whole && h.Flinch.Number != number, "it goes on for the second one");
+            for (var i = 0; i < 60; i++) { h.Step(); Check(Bent(h) > folded - 0.15f, "he opens up to " + Bent(h) + " and was folded by " + folded); } h.For(0.7f); Check(h.Flinch.On && Bent(h) > 0.15f, "and he is folded for longer than by the first one alone"); h.For(2.5f); Check(!h.Flinch.On, "then it is over");
+            h = Whole().Hit(InBelly(Palms, 0)); h.For(1); h.Hit(InTrunk(1.12f, 180)); Check(h.Flinch.On && !h.Flinch.Whole, "a hole in the back"); h.For(4.6f); Check(h.Flinch.On, "gets its own time"); h.For(3.5f); Check(!h.Flinch.On, "and ends");
+            h = Whole().Hit(InLimb(Bones.LeftHip, 0.4f, P3.Ahead)); h.For(1.5f); h.Hit(InBelly(Palms, 0)); Check(h.Flinch.Whole, "a leg first, then the belly"); h.For(4.6f); Check(!h.Flinch.On, "ends with the clip");
+        }
+
+        static void StomachEnds()
+        {
+            foreach (var frame in new[] { 1 / 30f, 1 / 60f, 1 / 144f })
+            {
+                Reacting h = new Reacting(StomachClip()) { Frame = frame }.Hit(InBelly(Palms, 0.03f)), calm = new Reacting { Frame = frame }; h.For(2); Check(h.Flinch.On, "he still holds himself"); h.For(4); calm.For(6); Check(!h.Flinch.On && !h.Flinch.Whole && h.Flinch.Bows == 0 && h.Flinch.Hand(true) == null && h.Flinch.Hand(false) == null, "it is over");
+                for (var b = 0; b < Bones.Count; b++) Check(Q4.Apart(h.Motion.Pose.Turn[b], calm.Motion.Pose.Turn[b]) < 0.5f, Bones.Names[b] + " stays bent");
+            }
+            Reacting slow = new Reacting(StomachClip()) { Frame = 1 / 30f }.Hit(InBelly(Palms, 0)), fast = new Reacting(StomachClip()) { Frame = 1 / 144f }.Hit(InBelly(Palms, 0));
+            foreach (var part in new[] { 0.5f, 1, 1, 1 }) { slow.For(part); fast.For(part); for (var b = 0; b < Bones.Count; b++) if (!Bones.IsFinger(b)) Check(Q4.Apart(slow.Motion.Pose.Turn[b], fast.Motion.Pose.Turn[b]) < 6, Bones.Names[b] + " " + Q4.Apart(slow.Motion.Pose.Turn[b], fast.Motion.Pose.Turn[b]) + " degrees apart"); }
+        }
+
+        sealed class SaysNothing : IBodyMove   // a clip that says nothing
+        {
+            public string Name => StomachHit.Name; public float Seconds => 4; public bool Loops => false; public ClipKeeps Keeps => default; public IList<ClipEvent> Events => new List<ClipEvent>(); public void At(float seconds, BodyPose into) { }
+        }
+
+        static void StomachWithout()
+        {
+            foreach (var clip in new IBodyMove[] { null, new SaysNothing() }) { Reacting h = new Reacting(clip).Hit(InBelly(Palms, 0)), old = new Reacting().Hit(InBelly(Palms, 0)); Check(h.Flinch.On && !h.Flinch.Whole, "the poses play"); h.For(2); old.For(2); for (var b = 0; b < Bones.Count; b++) Check(Q4.Apart(h.Motion.Pose.Turn[b], old.Motion.Pose.Turn[b]) < 0.01f, Bones.Names[b]); Check(h.Hands.Any(p => p != null), "and a hand is looked for"); }
+            var none = new Flinch(Person(), null, StomachClip()); none.Hit(new BodyFeel(), InBelly(Palms, 0)); Check(!none.On, "without the poses nothing moves, as before");
+        }
+
+        static void StomachInPlay()
+        {
+            var w = new Hurting(stomach: StomachClip()); w.Hit(InBelly(Palms, 0)).For(1); Check(w.Hurts.Flinch.Whole && w.Hurts.Searches == 0 && w.Off(true) < 0.005f && w.Off(false) < 0.005f, "both hands are there: " + w.Off(true) + " and " + w.Off(false));
+            // What another thread still looks for when the belly is hit is for nobody.
+            var waits = new List<Action>(); w = new Hurting(waits.Add, StomachClip()); w.Hit(InLimb(Bones.LeftHip, 0.4f, P3.Ahead)).For(0.3f); w.Hit(InBelly(Palms, 0)).For(0.1f); waits[0](); w.For(1.5f); Check(waits.Count == 1 && w.Hurts.Flinch.Hand(false)?.Bone == Bones.Pelvis && w.Off(false) < 0.005f, "the hand is on the belly and not on the leg");
+            w = new Hurting(stomach: StomachClip()) { Left = new Grip { On = true, Number = 1, At = new P3(-0.25f, 1.3f, 0.45f) } }; w.For(1); w.Hit(InBelly(Palms, 0)).For(1); Check(w.Off(false) > 0.1f && w.Off(true) < 0.005f, "a hand that holds a part keeps it"); w.Left = new Grip(); w.For(1); Check(w.Off(false) < 0.03f, "and comes once it has let go: " + w.Off(false));
+            w = new Hurting(stomach: StomachClip()) { ClipHands = 1 }; w.Hit(InBelly(Palms, 0)).For(1); Check(w.Off(true) > 0.1f && w.Off(false) > 0.1f, "a clip that wants the hands has them");
+            w = new Hurting(stomach: StomachClip()).Lose(RightLegOff); w.For(2.5f); w.Hit(InBelly(Palms, 0)).For(1); Check(w.Hurts.Flinch.Holds && !w.Hurts.Flinch.Whole && Math.Min(w.Off(true), w.Off(false)) < 0.02f, "who holds a stump goes on with that");
+            w = new Hurting(stomach: StomachClip()); w.Hit(InBelly(Palms, 0)).For(1); w.Lose(LeftLegOff).For(2); Check(w.Hurts.Flinch.Holds && !w.Hurts.Flinch.Whole && w.Off(false) < 0.02f, "and a leg that comes off meanwhile takes the hand: " + w.Off(false));
+        }
+
+        static void StomachHead()
+        {
+            var h = Whole().Hit(InBelly(Palms, 0)); h.For(1.2f); Check(h.Flinch.Bows > 35, "the head hangs by " + h.Flinch.Bows); h.View = Q4.About(P3.Up, 40); h.For(0.5f); Check(h.Flinch.Bows == 0 && Q4.Apart(h.Motion.Turned * h.Motion.Joints.Turned(Bones.Head), h.View) < 0.5f, "it goes where the player looks");
+            var own = new Reacting(StomachClip()) { Exact = true }.Hit(InBelly(Palms, 0)); for (var i = 0; i < 270; i++) { own.Step(); Close(own.Motion.Place + own.Motion.Turned * own.Motion.Joints.Eyes, new P3(0, 1.7f, 0), 0.001, "the own eyes"); Check(Q4.Apart(own.Motion.Turned * own.Motion.Joints.Turned(Bones.Head), Q4.None) < 0.5f, "the own head never moves"); }
+        }
+    }
+}

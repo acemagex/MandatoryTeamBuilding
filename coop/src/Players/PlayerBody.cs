@@ -44,7 +44,7 @@ namespace ShipCoop
         public PlayerBody(BodyKit kit, BodyLook look, ClipStore clips, int player, Transform parent, Func<Material, Material> paint, bool own)
         {
             mKit = kit; mStore = clips; mPlayer = player; mPaint = paint; By = own ? SeenBy.Alive : SeenBy.Others; Motion = new BodyMotion(kit.Body); Clips = new BodyClips(clips, kit.Body, player * 1.3f); Thud = new Thud(kit.Body); Rolls = new Rolls(kit.Body);
-            Hurts = new WoundHold(kit.Body, clips[Flinch.Poses], kit.Girth, work => Task.Run(work), e => Coop.Instance.Log.LogWarning("No hand of player " + player + " goes to a wound any more, they only bend over it: " + e));
+            Hurts = new WoundHold(kit.Body, clips[Flinch.Poses], kit.Girth, work => Task.Run(work), e => Coop.Instance.Log.LogWarning("No hand of player " + player + " goes to a wound any more, they only bend over it: " + e), clips[StomachHit.Name]);
             Root = new GameObject("ShipCoop body"); Root.transform.SetParent(parent, false);
             for (var i = 0; i < mBones.Length; i++)
             {

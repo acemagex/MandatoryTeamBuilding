@@ -234,6 +234,10 @@ The owner's answers to the choices in [Damage and death](../coop/docs/design/dam
 - **Crushed, approved:** "I like all strengths. I would like the strengths of crushing to scale proportionally to the damage." The game has no damage number for it, so the strength grows with the push of the two things. A crushed helmet gets its own broken visor, bent in along with the helmet, and that one is approved as drawn, with its cracks: "Yes, as it is."
 - **Nobody waits for a review:** "Because rolling back is possible, neither me nor my friend need to wait on each other for reviews, as long as changes are documented." GitHub doesn't ask for one any more. Pull requests with a full form, both checks, and zips from `main` alone stay ([how](../AGENTS.md#how-work-gets-into-main)).
 
+## Decisions (2026-12-31)
+
+- **The new stomach hit** is approved: "It is refined enough for now", the owner says. It plays for a hole in the front of the belly, from 0.56.0 on ([how](../coop/docs/design/player-body.md#a-hole-in-the-front-of-the-belly)).
+
 ## Limits
 
 - Never commit the game's own files, or models, textures, sounds or animations taken from it. The mod loads those from each player's own copy. Extracted copies for local work go in `local/`, which git ignores.
