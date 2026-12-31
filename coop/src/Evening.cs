@@ -20,7 +20,7 @@ namespace ShipCoop
 {
     public static class Evening
     {
-        const string MusicOff = "mus_narr_underscore_stop";   // the game's own, at the end of some of these scenes. It fades out the music of all of them
+        public const string MusicOff = "mus_narr_underscore_stop";   // the game's own, at the end of some of these scenes. It fades out the music of all of them, also of those in the box of a message
         const string Terminal = "Comms Interact Button";      // what the game puts away once the scene has begun
 
         static class Its   // filled in by Patch

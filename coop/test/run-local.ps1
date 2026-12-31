@@ -43,7 +43,7 @@ param([ValidateSet('host', 'join', 'steam', 'looks', 'bodies', 'limp', 'wounds',
        [switch]$Warned,   # -Warned: with -Role close, when test\game-run.ps1 says in the game's folder that a test's build is still there (src\Core\Leftover.cs)
        [switch]$FromZip,   # -FromZip: with -Role close, the mod out of this build's zip for friends, unpacked and copied as they do it (tools\release.ps1)
        [ValidateSet('', 'first', 'save', 'menu', 'play', 'there')][string]$Builder = '',   # -Builder: the ship builder, another mod, is in the game too (test\game-run.ps1 -OtherMod). first: with -Role close, its first start, which ends by itself. save: hosting, it saves the ship. menu: with -Role values. play: hosting, a ship that it has saved (test\game\BuilderTest.cs)
-       [switch]$Refuse, [string]$Name = 'Test', [int]$Seed = 1, [int]$HostLeaves = 0, [switch]$HostEnds,   # how many others; the last one leaves after this many seconds. -HostLeaves counts from sharing the ship, with -HostEnds or -Kept from when the player has loaded it
+       [switch]$Refuse, [string]$Name = 'Test', [int]$Seed = 1, [int]$HostLeaves = 0, [switch]$HostEnds,   # how many others; the last one leaves after this many seconds. -HostLeaves counts from when the player has loaded the ship with -HostEnds or -Kept. Without them the test has the host leave while it loads, and this is only the latest, from sharing it
       [string]$Game = 'C:\Program Files (x86)\Steam\steamapps\common\Hardspace Shipbreaker',
       [string]$PlayerFolder = "$HOME\AppData\LocalLow\Blackbird Interactive\Hardspace_ Shipbreaker",   # where the game keeps the player's saves and its log
       [string]$StopFile = '',   # test\game-run.ps1 makes this file when the game has to close at once

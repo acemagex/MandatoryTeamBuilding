@@ -44,7 +44,7 @@ namespace ShipCoop
         static bool sHosts;                    // the host's career answers
         static readonly SharedStory sShared = new SharedStory();   // where the host's story stands, for a guest
         static readonly StoryHeard sHeard = new StoryHeard(); static bool sLoading;   // what the host's scenes have counted here since the last loading
-        static readonly Strike sStrike = new Strike(sHeard); static bool sOurs, sRings;   // sOurs: what was counted here answers, for a condition of Industrial Action. sRings: Ring counts
+        static readonly Strike sStrike = new Strike(sHeard); static bool sOurs, sRings, sSuits;   // sOurs: what was counted here answers, for a condition of Industrial Action. sRings: Ring counts. sSuits: the suit in this ship was seen to
         static bool sAgain;                    // the next loading brings the same Hab once more
         static readonly StoryNews sNews = new StoryNews(); static float sNextTell;   // for the host: what the others know of it
 
@@ -102,7 +102,7 @@ namespace ShipCoop
             sTheirs = Theirs && (sCoop.Flow.Here != null || !(Game.Loading || Game.AtMainMenu));
             // At the end screen the career has got its rank, and the Hab comes next. The others: no end screen came before this Hab, or it is another career's.
             var home = Campaign.InHab;
-            if (Game.Loading && !sLoading) { sHeard.Forget(); sStrike.Forget(); if (sAgain) sShared.HabAgain(); sAgain = false; }
+            if (Game.Loading && !sLoading) { sHeard.Forget(); sStrike.Forget(); sSuits = false; if (sAgain) sShared.HabAgain(); sAgain = false; }
             sLoading = Game.Loading;
             if (Campaign.AtWork) sWorked = true;
             else if (sWorked && home) { sWorked = false; sOf = null; }
@@ -117,12 +117,26 @@ namespace ShipCoop
         // Joining: Industrial Action. The host leaves the ship before the connection ends, or without that.
         static void Struck()
         {
-            var alone = sStrike.Alone;
-            Ring(sStrike.Next(sCoop.Level == null ? null : sShared.News, Time.realtimeSinceStartup));
+            var alone = sStrike.Alone; var rings = sStrike.Next(sCoop.Level == null ? null : sShared.News, Time.realtimeSinceStartup);
+            if (sStrike.On && !sSuits) SuitCanGo();
+            Ring(rings);
             if (!sStrike.Alone || alone) return;
             sCoop.Log.LogInfo("Story: the host is gone in the middle of Industrial Action, so suits, salvage sites and the way home work again here");
             Main.EventSystem.Post(ChangeHabEntryStatusEvent.UnBlock());
             Main.EventSystem.Post(EnableRailGateEvent.GetEvent(true));
+        }
+
+        // What takes a suit off and brings it back is itself switched off in any other shift, and the game asks only once whether this one needs it:
+        // while the display loads. For whoever comes in the middle the answer was no then. The talks reach it all the same, but it never gets
+        // further: a suit that starts anew stays like that, and its player can neither thrust nor turn.
+        static void SuitCanGo()
+        {
+            sSuits = true;
+            var suit = HabCrew.InScene<HUDRebootController>();
+            if (suit == null) { sCoop.Log.LogWarning("Story: Industrial Action, but nothing here can switch the suit"); return; }
+            if (suit.gameObject.activeSelf) return;
+            suit.gameObject.SetActive(true);
+            sCoop.Log.LogInfo("Story: Industrial Action, so the suit here can go off and on too");
         }
 
         // Counted as the game does it. Only here, as for everything of the host's story.

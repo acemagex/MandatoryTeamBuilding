@@ -4,6 +4,8 @@ Research for a new way of making animations, begun on 2026-12-24. The rule behin
 
 **How far it is:** the reading and most of the trials are done, on copies, on 2026-12-24. [The verdicts](#verdicts-feature-by-feature) come first below. The trial move and the draft of the pipeline follow.
 
+**Every update of Cascadeur since 2019,** what each added and which are worth trying: [the list](cascadeur-updates.md) of 2026-12-30. It was read and not tried, so where it differs from a verdict here, try it before you change the verdict.
+
 Each statement says how it is known: **read** (on the makers' pages, in their lessons or in the program's own files), **measured** (on our own files) or **assumed**.
 
 ## The licence
@@ -66,7 +68,7 @@ From eight of their lessons, read in full in YouTube's own transcripts on 2026-1
 5. **More keys only where the motion strays from the reference,** and only on the track of that body part.
 6. **AutoPhysics as a ghost beside the figure.** First the corrector alone, then one filter after another. Most animations need one to three filters, at low values.
 7. **At most one or a few priority frames,** for a pose that has to stay.
-8. **Snap,** with "Fixed interpolation" on. Then the extra filters go off, as each is meant to run once.
+8. **Snap,** with "Fixed interpolation" on (no longer needed [since 2026.2](#contradictions-settled)). Then the extra filters go off, as each is meant to run once.
 9. **Polish** by looking at paths, spacing and outline, and slowly.
 
 **Loops:** they lay out three rounds, run the physics, and keep the middle one, because physics blends at both ends. We did the same.
@@ -85,6 +87,7 @@ From eight of their lessons, read in full in YouTube's own transcripts on 2026-1
 | Can a script release a locked AutoPosing point? | Yes, by the program's own guide for agents: `editor.switch_lock(ids)`, outside of an edit. Our bridge says it can't, but it works (tried). The lock belongs to one key, so go to that frame first |
 | Can a script change the settings? | The scene's, yes: gravity, the switches of AutoPhysics, **how strongly each filter works** and the ragdoll's own panel. The program's own settings window, no, such as "Start end interpolation frames" |
 | What did 2026.1.2 change? | Repairs only, in inbetweening for turned figures, ragdoll with constraints, and crashes in long paths |
+| What did 2026.2 change? | Two things for us (read, not tried). **Taking over physics asks** whether to keep every frame or only the key poses, so "Fixed interpolation" needn't be on for it. **The part of AutoPhysics that fixes collisions leaves the figure's own body out:** it looks only at the ground and at solid things without a weight of their own. For the own body there is a tool by itself, [Collision Penetration Cleaning](cascadeur-updates.md#3-collision-penetration-cleaning-on-the-own-body) |
 
 ## The wrist that turned by 150°: our pose was wrong
 

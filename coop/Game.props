@@ -11,7 +11,7 @@
     <FromGame Include="mscorlib;netstandard;System;System.Core;Assembly-CSharp;BBI.Unity.Core;BBI.Unity.Game" />
     <FromGame Include="UnityEngine;UnityEngine.CoreModule;UnityEngine.DirectorModule;UnityEngine.IMGUIModule;UnityEngine.InputLegacyModule;UnityEngine.ParticleSystemModule" />
     <FromGame Include="UnityEngine.PhysicsModule;UnityEngine.ScreenCaptureModule;UnityEngine.TextRenderingModule;UnityEngine.UI;UnityEngine.UIModule;UnityEngine.VFXModule" />
-    <FromGame Include="Unity.Addressables;Unity.Collections;Unity.Entities;Unity.Mathematics;Unity.RenderPipelines.Core.Runtime;Unity.RenderPipelines.HighDefinition.Runtime;Unity.ResourceManager;Unity.TextMeshPro;Unity.Transforms" />
+    <FromGame Include="Unity.Addressables;Unity.Collections;Unity.Entities;Unity.Mathematics;Unity.RenderPipelines.Core.Runtime;Unity.RenderPipelines.HighDefinition.Runtime;Unity.ResourceManager;Unity.TextMeshPro;Unity.Timeline;Unity.Transforms" />
     <FromGame Include="AntiCheatToolKit;Carbon.Audio;Carbon.Audio.Unity;Carbon.Core;Carbon.Core.Unity;Carbon.Localization.Core;Doozy.Engine;InControl;Steamworks.NET.Plugins;Wwise.Unity" />
     <Reference Include="@(FromGame)" HintPath="$(Managed)\%(Identity).dll" Private="false" />
     <Reference Include="BepInEx;0Harmony" HintPath="$(Core)\%(Identity).dll" Private="false" />

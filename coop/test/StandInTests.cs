@@ -22,6 +22,7 @@ namespace ShipCoop
             Test("run 118: it says when the recording leaves nothing to salvage after that", NothingAfterTheBreak);
             Test("run 64: it waits with its countdown until the guest is done, and then goes on at the recorded pace", WaitsWithItsCountdown);
             Test("run 236: told to hold the player it doesn't reel them in, told to reel it does, and then it stops", HoldsOrReels);
+            Test("run 24: hosting, it leaves when the guest says so, and not before", LeavesWhenTold);
             Test("run 58: hosting on another port first doesn't reach them, then all three come and one leaves", HostedElsewhereFirst);
             Test("one that is there when the hosting ends doesn't come back, so that check would fail", GoneWithTheFirst);
         }
@@ -124,6 +125,24 @@ namespace ShipCoop
                             return does;
                         }, "what order " + order + " asks for", 20);
                     }
+                }
+            });
+        }
+
+        // ---- Run 24: a number of seconds after sharing was too early for a slower PC, which hadn't begun to load the ship by then
+
+        static void LeavesWhenTold()
+        {
+            InFolder(folder =>
+            {
+                WriteCareer(folder, PayNews(0));
+                using (var other = new StandIn("host", "Test-1", folder, 1, "SHIPCOOP_STAY=1"))
+                using (var join = InCareer(new List<Frame>()))
+                {
+                    Check(!other.Gone && join.State == Link.Connected, "before it is told: " + other.Said);
+                    join.Send(Msg.Mark, new Mark { Visit = 0, On = true, At = new RopeEnd { Part = ulong.MaxValue, Point = new Vec(), Normal = new Vec(35, 0, 0) } }.ToBytes());
+                    Frame f; Wait(() => { while (join.TryReceive(out f)) { } return other.Gone && join.State != Link.Connected; }, "that it leaves: " + other.Said, 20);
+                    Check(other.Said.Contains("order 35"), other.Said);
                 }
             });
         }

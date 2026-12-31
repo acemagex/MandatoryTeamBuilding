@@ -27,6 +27,7 @@ What stands from before: nothing of the host's is written into a guest's save, a
 |---|---|---|
 | Evening (`On Awake/NIGHT`) | the Hab has loaded, also after starting the game | a scene (`HabAfterShiftAsset`). At first only a voice says that there is a message: the scene begins with the button at the intercom (`TryStartAfterShiftSequence`). START SHIFT and the terminals are off until it is over, then the game saves and goes on to the morning |
 | Morning (`On Awake/DAY`, `Trigger VO`) | the "good morning" screen closes | a talk. Some switch START SHIFT off until it is over |
+| The box of a message (`PRF_CMP_Scripting_HabGreeting`) | the box opens, in the morning | a scene in the box: 07_00 (Calyssia's speech, 197 seconds), 09_00 (Hal Rhodes arrives, 97), 17_X2 (280), or what Lou says to the first data drive (45). Until the scene has counted its end, CONTINUE is grey, and confirm, back, decline and the left mouse button do nothing. The key that skips dialog [ends it](sound-and-ui.md). Without a message there is no box, and no scene |
 | Bay (`OnShiftStart/PATCon Trigger - Scenes`) | a shift starts | a call at work, or a message |
 | Job board | it opens | a training that is due hides all other ships. The story's ship gets its card |
 
@@ -245,7 +246,7 @@ It isn't a scene but a whole shift. Its talks throw switches: for the shift time
 
 - **The goals are the host's.** Both PCs see the same bars pass the same marks, so what a guest's own bars post isn't counted. The host's count comes with `Story`, at once when it changes. It rings here one by one, two seconds apart, as the game looks a second after each goal how many there are.
 - **The end is the host's.** What the last talk throws at its end isn't counted here. The shift ends as always with the host's.
-- **Whoever comes in the middle** hears neither the first talk nor the one that is running. Ten seconds after they get to work the way home is closed for them and the timer stops, and after the third goal their suits go off and on. The next goal's talk plays for them too.
+- **Whoever comes in the middle** hears neither the first talk nor the one that is running. Ten seconds after they get to work the way home is closed for them and the timer stops, and after the third goal their suits go off and on. The next goal's talk plays for them too. Their suit needs one thing more: what switches it (`HUDRebootController`) is itself off in any other shift, and the game asks only while the display loads whether to turn it on. For them the answer was no then, so the mod turns it on as soon as this shift is known (`Story.SuitCanGo`). In 0.55.0 it didn't: from the next talk on their suit stayed halfway, and they could neither thrust nor turn until the next ship. Nothing else that this shift needs in the bay is asked only then: the game's scenes were gone through for that.
 - **When the host is gone** in the middle of it, by leaving the ship or by a lost connection, all that is off goes on again: suits, furnace and processors, the way home, the rail gate. The talk that is running goes on to its end but switches nothing any more. The timer stays off. When the host is back, it goes on as for somebody who comes in the middle.
 
 **Different on each PC:** at which second a suit goes off between the third goal and the fifth, and the crew's short remarks about what is salvaged. The game draws both by lot.
@@ -353,7 +354,7 @@ What a guest gets is checked as always: a place outside the table or the list, a
 | **1. A guest's own story waits** | No scene of their own holds a guest up. From rank 5 on no step gets lost any more, and careers that have lost some can get them back. The host's goals stay out of a guest's save | no message. The feature, the table, the story's rank and the question | offline: the story's rank for careers that were alone, a guest, or both, and for the owner's numbers, where it has to be the real rank. In the game, [runs 290 and 291](../game-tests.md) with careers of the test's own: a guest with an evening of their own due, who also presses START in the host's Hab, and a career that rose from rank 7 to 9, is asked, and gets 07_01, 08_01 and the ship doctor alone. Still to be written, once READY from the own Hab is merged: one who comes from there while a scene of theirs is due |
 | **2. Done with a friend** | the note, and the question to skip | part 1, `Step` | offline: the file, which steps are offered, and that every rank is over after skipping, with nothing asked twice. In the game, [runs 292 to 294](../game-tests.md): 13_01 with a crew, then alone up to the question, SKIP on one copy and PLAY on another. Afterwards both saves have the same counters. Then rank 8 and Industrial Action skipped |
 | **3. The host's scenes for everybody** | evening, morning and calls on every PC | part 2, `Story` | offline: the message, how a condition is answered, and every order in which the two PCs can get to a list. In the game, [run 296](../game-tests.md): Lou's visit, which stays with the host, a call with a message, an evening that the host's start may cut off, and one with an empty bay after PLAY, for a guest whose own career has another step due |
-| **4. Industrial Action for everybody** | the same talks, dead suits and closed furnaces, and the same end | part 3 | offline: the goals, a second try, somebody who comes in the middle, and a host who goes. In the game, [runs 295, 297 and 298](../game-tests.md): all five goals as the host, which nobody has played in co-op yet, the same shift on a guest's PC, and one who comes after the third goal and whose host goes in the fourth |
+| **4. Industrial Action for everybody** | the same talks, dead suits and closed furnaces, and the same end | part 3 | offline: the goals, a second try, somebody who comes in the middle, and a host who goes. In the game, [runs 295, 297 and 298](../game-tests.md): all five goals as the host and the same shift on a guest's PC (both passed on 31 December 2026), and one who comes after the third goal and whose host goes in the fourth |
 
 `Campaign.cs` and `HabCrew.cs` don't change at all. So the parts can be built beside other work there.
 
@@ -371,30 +372,15 @@ What a guest gets is checked as always: a place outside the table or the list, a
 
 ## Not proven yet
 
+What runs 290, 292 to 294 and 296 to 299 were for has been seen: they passed. 297 is left for the music alone. And 291, which has not passed, has shown that every name in `StoryBook.cs` is there in the game.
+
 | To be seen | Run |
 |---|---|
-| A guest's count stands still, also when START is pressed in the host's Hab | 290, and over three shifts 296 |
-| An evening scene that was held back plays when the career is loaded alone. Its list is asked whenever the Hab loads | 290 |
-| The goals of Industrial Action stay out of a guest's save, and what a count of 5 does to their own. The timelines that were read never set it back | 290 |
 | The question comes up on the job board and fits its box, a no isn't asked again, and the board takes its keys after it | 291 |
 | The steps of a gap come back one after the other, up to Lou and the ship doctor, and START SHIFT is on again after that | 291 |
-| Every name in `StoryBook.cs` is there in the game | 291 |
-| What starts 05_04, 07_00 and 09_00: these timelines are there, but nothing in the Hab, the bay or the HUD was found that plays 07_00 and 09_00. The run writes down every timeline that runs at ranks 7 to 9 | 291 |
-| The host's PC tells of a step when it is over, and not before | 292 |
-| A guest has it noted, and later the box asks. SKIP and PLAY leave the same counters | 293 |
-| The counters and messages that SKIP writes are loaded in the Hab. Nobody has looked | 294 |
-| The Hab loads again after an answer, and START SHIFT is on after it | 293, 294 |
-| The Hab loads again after SKIP with [a crew in it](#steps-that-were-played-with-a-friend), who get the same ship again | 299 |
-| Before that the crew is told that the Hab loads again, after PLAY with an empty bay and after SKIP with a ship | 299 |
-| A guest's Hab loads again over an empty bay, in time for the host's evening. Their job offers and their count of shifts stay, and the job board opens after it | 296 |
-| Somebody whose line broke for a moment is told again where the host's story stands | 299 |
-| A scene that begins by the host's numbers ends on the guest's PC, and gives the camera back | 296, with an evening |
+| Whether 07_00 and 09_00 are lost in a crew. They aren't in the table of steps. A guest's own wait while the guest is away. 09_00 comes later, with the next message at any rank from 9 on, until a shift of one's own was started at rank 9. 07_00 comes only at rank 7, so who rises to 8 as a guest never sees it. The host's play for the host alone. (05_04 is the talk of step 06_01 in the bay) | read in the game's data, not in a run |
 | A guest's own evening plays and counts in their own Hab while they are connected, and is silent in the host's Hab after READY | none yet. 237 has the way there and 290 the silence, each for itself |
 | How long a guest's Hab takes longer than the host's. 90 seconds are a guess | with two PCs |
-| Whether a scene of the host's leaves START SHIFT switched on for a guest when the host starts in the middle of it | 296 |
-| What the game does in Industrial Action with somebody in the crew, and that its counters come in the order that was read from its timelines | 295 |
-| A guest's talks start with the host's goals, and suits, furnace and way home follow | 297 |
-| Somebody who comes in the middle is under the same rules, and a guest whose host is gone gets out | 298 |
 | Whether the music of Industrial Action stops for a guest after the shift. For the host nothing was found that switches it off either | 297, by ear |
 
 The lists were read with a reader of our own from the game's data (`scenes-gameplay`, `player-base`, `blueprints`, `core`, `vfx`). None of that data is in the repository.

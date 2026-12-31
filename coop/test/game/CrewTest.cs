@@ -4,6 +4,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using BBI.Unity.Game;
+using Doozy.Engine.UI;
 using HarmonyLib;
 using TMPro;
 using UnityEngine;
@@ -14,7 +15,7 @@ namespace ShipCoop
     static class CrewTest
     {
         public static bool On;   // crew=1 in the plan (-Crew)
-        const int Pictures = 20, More = 40;   // CareerTest and SlowTest have the numbers between them
+        const int Pictures = 20, More = 40, Mornings = 60;   // CareerTest and SlowTest have the numbers between them, and each morning has one of its own
 
         static void Say(Action<string> say, string what, bool ok) { say(what + ". RESULT " + (ok ? "PASS" : "FAIL")); }
         static bool Going { get { return !Campaign.InHab || Game.Loading || CareerTest.Working; } }
@@ -80,32 +81,105 @@ namespace ShipCoop
         // The message that greets the player in a box of its own, and waits for its button.
         static HabCustomGreetingController Greeting() { return Resources.FindObjectsOfTypeAll<HabCustomGreetingController>().FirstOrDefault(p => p.gameObject.scene.IsValid() && p.gameObject.activeInHierarchy); }
 
+        // Its name, for the log: in the list of screens a message that stays looks the same as the next one.
+        static string MessageOf(HabCustomGreetingController mail)
+        {
+            var asset = (NarrativeMessageAsset)AccessTools.Field(typeof(HabCustomGreetingController), "mNarrativeAsset").GetValue(mail);
+            return asset == null ? "without a name" : asset.name;
+        }
+
+        // What keeps the room from answering. While the game moves the camera it takes every key and every button away, and gives them back when the camera has arrived.
+        static class Held
+        {
+            static readonly System.Reflection.FieldInfo sLevel = AccessTools.Field(AccessTools.TypeByName("Doozy.Engine.UI.UIButton"), "s_uiInteractionsDisableLevel");
+            static readonly Type sBrain = AccessTools.TypeByName("Cinemachine.CinemachineBrain");
+            static readonly Private<bool> sReal = new Private<bool>(sBrain, "m_IgnoreTimeScale");
+            static readonly System.Reflection.PropertyInfo sMoves = AccessTools.Property(sBrain, "IsBlending");
+            static readonly Private<int> sBlocks = new Private<int>(typeof(ActionBlockerService), "BlockAllInputsCounter");
+            static readonly Private<System.Collections.Generic.HashSet<LynxControls.ActionSetAndId>> sKeys = new Private<System.Collections.Generic.HashSet<LynxControls.ActionSetAndId>>(typeof(ActionBlockerService), "mSavedBlockedBindings");
+            static readonly Private<object> sTo = new Private<object>(typeof(Hab3DController), "mGoTo"), sFrom = new Private<object>(typeof(Hab3DController), "mFromCamera");
+            static readonly Private<bool> sPaused = new Private<bool>(typeof(Hab3DController), "mIsHabPaused");
+
+            public static bool Buttons { get { return (int)sLevel.GetValue(null) > 0; } }
+
+            // Whether this one takes a press. A talk can hold it, and then it is grey until the talk is over.
+            public static bool Answers(UIButton button) { return button.gameObject.activeInHierarchy && button.Button.IsInteractable() && !Buttons; }
+
+            // Single keys, which the count of all keys leaves out: 10 of FrontEnd confirms.
+            static string Keys() { var keys = sKeys.Of(ActionBlockerService.Instance).Select(k => k.PlayerActionSetType + " " + k.ActionId).ToArray(); return keys.Length == 0 ? "none" : string.Join(" and ", keys); }
+
+            public static void GiveBack() { ActionBlockerService.Instance.UnBlockAnyAndAllActions(true); sLevel.SetValue(null, 0); }
+
+            public static string Line()
+            {
+                var hab = InScene<Hab3DController>(); if (hab == null) return "no room";
+                var camera = (Behaviour)AccessTools.Property(typeof(Hab3DController), "CinemachineBrain").GetValue(hab, null);
+                return "Keys taken away " + sBlocks.Of(ActionBlockerService.Instance) + " times, single ones " + Keys() + ", buttons " + sLevel.GetValue(null) + ", camera on " + camera.isActiveAndEnabled + ", under way " + sMoves.GetValue(camera, null) +
+                    ", from somewhere " + (sFrom.Of(hab) != null) + ", to somewhere " + (sTo.Of(hab) != null) + ", in real time " + sReal.Of(camera) + ", the game's time " + Time.timeScale +
+                    ", room paused " + sPaused.Of(hab) + ", state " + GameSession.CurrentGameState + ", in front " + Application.isFocused;
+            }
+        }
+
+        static int sMornings;
+
         // Only out of bed and into the room. There the talks of the morning begin.
         internal static IEnumerator GetUp(string folder, Action<string> say)
         {
+            var morning = ++sMornings;
+            say("Morning " + morning + ", still in bed. " + Held.Line());
             Go("Entry_UI", "GoToGreetingScreen");
             yield return Steps.Seconds(6);
-            say("Woke up. Screens: " + string.Join(", ", Views()) + ". Costs due " + PlayerProfileService.Instance.Profile.HasPendingShiftExpenses);
-            CareerTest.Shot(folder, Pictures + 8);
+            say("Woke up. Screens: " + string.Join(", ", Views()) + ". Costs due " + PlayerProfileService.Instance.Profile.HasPendingShiftExpenses + ". " + Held.Line());
+            CareerTest.Shot(folder, Mornings + morning);
             yield return Steps.Seconds(1);
             var hab = InScene<HabScreenController>();
-            // Each greeting screen's own button: the new messages, the costs, what is unread.
-            for (var i = 0; i < 12; i++)
+            // Each greeting screen's own button: the new messages, the costs, what is unread. A message that is still there after three presses doesn't go away by more of them.
+            string message = null; int messages = 0, presses = 0; var stuck = false;
+            for (var i = 0; i < 40; i++)
             {
-                var mail = Greeting();
-                if (mail != null) { var button = AccessTools.Field(typeof(HabCustomGreetingController), "m_ContinueButton").GetValue(mail); AccessTools.Method(button.GetType(), "ExecuteClick").Invoke(button, new object[] { false }); }
+                var mail = Greeting(); var pressed = "";
+                if (mail != null)
+                {
+                    var name = MessageOf(mail);
+                    if (name == message) presses++; else { message = name; presses = 1; messages++; }
+                    if (presses > 3)
+                    {
+                        if (stuck || !Held.Buttons) break;
+                        // No button takes a press then, not from a player either. The morning has failed, but what comes after it can still be looked at.
+                        stuck = true; presses = 0;
+                        say("NO BUTTON ANSWERS on morning " + morning + ", so the test gives them back. " + Held.Line());
+                        Held.GiveBack();
+                        continue;
+                    }
+                    var button = (UIButton)AccessTools.Field(typeof(HabCustomGreetingController), "m_ContinueButton").GetValue(mail);
+                    // Its button is grey while a scene plays in the box. One press of N ends that scene. If it doesn't, the scene's own end is waited for, so that the rest can still be seen.
+                    if (presses == 1 && !Held.Answers(button))
+                    {
+                        var talks = false;
+                        for (var wait = 0; wait < 10 && !talks; wait++) { talks = SkipTalk.Speaks(); if (!talks) yield return Steps.Seconds(1); }
+                        say("THE BUTTON IS GREY on message " + messages + ", " + name + ", somebody talks " + talks + ". Now N, once. " + Held.Line());
+                        SkipTalk.TestPress = true; var since = Time.realtimeSinceStartup;
+                        while (mail != null && mail.gameObject.activeInHierarchy && !Held.Answers(button) && Time.realtimeSinceStartup - since < 300) yield return Steps.Seconds(1);
+                        var after = Time.realtimeSinceStartup - since; var answers = mail != null && Held.Answers(button);
+                        CareerTest.Shot(folder, Mornings + 20 + morning);
+                        yield return Steps.Seconds(3);
+                        Say(say, "THE BUTTON AGAIN " + after.ToString("0") + " s after N (at most 15): it answers " + answers + ", somebody still talks " + SkipTalk.Speaks() + ". " + Held.Line(), answers && after <= 15 && !SkipTalk.Speaks());
+                    }
+                    pressed = ", press " + presses + " on message " + messages + ", " + name + ", its button in sight " + button.gameObject.activeInHierarchy + " and answers " + Held.Answers(button);
+                    button.ExecuteClick(false);
+                }
                 else if (Shows("Expenses")) { CareerTest.Shot(folder, Pictures + 6); yield return Steps.Seconds(1); hab.TriggerNextGreetingFlow(); }
                 else if (Shows("UnreadMessages") || Shows("New Sticker Popup")) ((DoozyEventSender)AccessTools.Field(typeof(HabScreenController), "m_GoToHabMenu").GetValue(hab)).SendEvent();
                 else if (Shows("Initial Popup")) Send("ContinueToHab");
                 else break;
                 yield return Steps.Seconds(3);
-                say("After the greeting's next step: " + string.Join(", ", Views()));
+                say("After the greeting's next step" + pressed + ": " + string.Join(", ", Views()));
             }
-            var greeted = Greeting() != null;   // more messages than steps. The box is out of sight once the view goes on, and then nothing at the terminal answers
+            var left = Greeting(); var waits = left == null ? null : MessageOf(left);   // the box is out of sight once the view goes on, and then nothing at the terminal answers
             Go("WakeUpMonitor_UI", "ExitGoodMorningScreen");
             yield return Steps.Seconds(4);
             var due = PlayerProfileService.Instance.Profile.HasPendingShiftExpenses;   // the countdown never begins by itself while this stays on
-            Say(say, "Got up, costs still due " + due + (greeted ? ", and a message still waited for its button" : "") + ". Screens: " + string.Join(", ", Views()), !due && !greeted);
+            Say(say, "Got up, costs still due " + due + (waits == null ? "" : ", and message " + messages + ", " + waits + ", still waited for its button") + (stuck ? ", and no button had answered" : "") + ". Screens: " + string.Join(", ", Views()) + ". " + Held.Line(), !due && waits == null && !stuck);
         }
 
         internal static IEnumerator ToTheBoard(string folder, Action<string> say)

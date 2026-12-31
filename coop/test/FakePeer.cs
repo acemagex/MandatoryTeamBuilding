@@ -398,6 +398,8 @@ namespace ShipCoop
                             if (host) session.Send(Msg.Step, over.ToBytes());
                             Say("order 33, " + over.Which.Note + (host ? "" : ": NOTHING said, as only a host may")); continue;
                         }
+                        // 35: it leaves at once, for a test that knows better than a number of seconds when that has to be.
+                        if ((int)mark.At.Normal.X == 35) { leaveAt = 0; Say("order 35, it leaves now"); continue; }
                         // 31: its line to the host breaks soon, and that isn't the end: it gets back in by itself.
                         if ((int)mark.At.Normal.X == 31) { takesBack = true; Say("order 31, its line breaks soon"); continue; }
                         // 29: the host's story stands where the step with the number Y is the next one. 100 more: and their shift is on.
