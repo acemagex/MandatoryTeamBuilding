@@ -101,17 +101,18 @@ namespace ShipCoop
         // And back into the room, to the bed, where the game's line for START SHIFT is.
         internal static IEnumerator BackToTheBed(Action<string> say)
         {
-            var presses = 0;
-            for (; presses < 4; presses++)
+            // The key itself: nearly every button in the Hab is called Back, the arrows of the room too.
+            Func<bool> there = () => Shows("Space Truck") || Shows("CommsTerminal Menu");
+            var presses = 0; var refused = 0;
+            for (var tries = 0; tries < 8 && there(); tries++)
             {
-                var back = HabKey("General", "Back"); if (back == null) break;
-                back.ExecuteClick(false);
+                if (BackButtonService.Instance.Enabled) { BackButtonService.Instance.GoBack(); presses++; } else refused++;
                 yield return Steps.Seconds(4);
             }
-            var room = Views();
+            var room = Views(); var left = !there();
             Go("Comms_UI", w => { var camera = (UnityEngine.Object)AccessTools.Field(typeof(NavigationOption), "m_CameraToGoTo").GetValue(w); return camera != null && camera.name == "Bed_Virtual_Camera"; });
             yield return Steps.Seconds(6);
-            say("Back from the terminal after " + presses + " presses, screens: " + string.Join(", ", room) + ", and at the bed: " + string.Join(", ", Views()) + ". " + Held.Line());
+            Say(say, "BACK FROM THE TERMINAL after " + presses + " presses, " + refused + " times the key was off, screens: " + string.Join(", ", room) + ", and at the bed: " + string.Join(", ", Views()) + ". " + Held.Line(), left);
         }
 
         // The message that greets the player in a box of its own, and waits for its button.
