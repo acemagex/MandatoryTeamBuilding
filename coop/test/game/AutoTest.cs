@@ -260,6 +260,20 @@ namespace ShipCoop
             Say("LEFT WHILE LOADING: loading " + Game.Loading + ", covered " + mCoop.Covered + ", asks for a key again " + SceneLoader.Instance.LoadScreenToggleEnabled + ", state " + state + ". RESULT " + (good ? "PASS" : "FAIL") + ". shot-1.png must show the bay, not a black screen");
         }
 
+        // -HostLeaves: the host leaves while their ship is still loading here. This PC tells them when, as it depends on the PC how long after connecting that is.
+        // Behind the loading screen the load goes on without them. Before it, it would stop, and there would be no ship.
+        bool mLeftInTime;
+        IEnumerator HostLeavesWhileLoading()
+        {
+            var limit = Time.realtimeSinceStartup + 120;
+            while (!mCoop.Covered || !Game.Loading) { if (Time.realtimeSinceStartup > limit) throw new TimeoutException("The host's ship didn't start to load"); yield return null; }
+            yield return Steps.Seconds(1);
+            HazardTest.Order(mCoop, 35, Vector3.zero, 0);
+            while (mCoop.Connected && !mCoop.ShipReady) yield return null;
+            mLeftInTime = !mCoop.Connected && !mCoop.ShipReady;
+            Say("The host left: " + !mCoop.Connected + ", and the ship was still loading: " + !mCoop.ShipReady);
+        }
+
         // C4: connected, but in the menu, while the host goes on. What is kept for later may not grow with every second.
         IEnumerator StayOut(float seconds)
         {
@@ -377,6 +391,7 @@ namespace ShipCoop
             if (!host && Get("away", "0") == "1") { yield return AwayTest.Ships(mCoop, mFolder, Say); yield break; }   // -Away with -Checks: the host changes the ship while this player isn't looking
             if (mPlan.ContainsKey("checks")) { while (mCoop.Checks < int.Parse(mPlan["checks"])) yield return null; yield return Steps.Seconds(2); yield break; }
             if (!host && Get("leaveload", "0") == "1") { yield return LeaveWhileLoading(); yield break; }
+            if (!host && Get("hostleaves", "0") != "0" && Get("hostends", "0") == "0") yield return HostLeavesWhileLoading();
             if (mCoop.StayOut) { yield return StayOut(float.Parse(Get("stayout", "0"), System.Globalization.CultureInfo.InvariantCulture)); yield break; }
             while (!mCoop.ShipReady || Game.Loading) yield return null;
             var newRules = Get("newrules", "0") == "1";   // the host's rules change while nobody is connected
@@ -423,7 +438,8 @@ namespace ShipCoop
                 yield return Steps.Seconds(2);
                 ScreenCapture.CaptureScreenshot(Path.Combine(mFolder, "shot-1.png"));
                 yield return Steps.Seconds(2);
-                Say("Host left while loading. Session: " + mCoop.Session.State + ", " + mCoop.Session.Status);
+                var state = GameSession.CurrentGameState;
+                Say("HOST LEFT WHILE LOADING: in time " + mLeftInTime + ", loading " + Game.Loading + ", state " + state + ". RESULT " + (mLeftInTime && !Game.Loading && state == GameSession.GameState.Gameplay ? "PASS" : "FAIL") + ". shot-1.png must show the bay, not a black screen. Session: " + mCoop.Session.State + ", " + mCoop.Session.Status);
                 yield break;
             }
             var players = int.Parse(Get("players", "1"));

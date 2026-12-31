@@ -14,7 +14,7 @@ The offline tests can't see the game: whether a patch still catches what it shou
 
 - **A run that has passed isn't repeated** until the code that it shows has changed.
 - **A run that fails by its own fault** gets one mend. If it fails so again, it waits until somebody works on its feature.
-- **The short round in one go,** in [a place beside others](running-the-game.md): `test\game-run.ps1 E,F,N,M,I,L,S -Only 12,16,24,119,61,58,43,50,51,76 -Place`. No run in it is played only for its recording: N 61 and I 43 take E 12's ship when there is none of their own, and S 76 takes L 50's career.
+- **The short round in one go,** in [a place beside others](running-the-game.md): `test\game-run.ps1 E,F,N,M,I,L,S -Only 12,16,24,119,61,58,43,50,51,76 -Place`. No run in it is played only for its recording: N 61 and I 43 take E 12's ship when there is none of their own, and S 76 takes L 50's career. On 31 December 2026, with 0.55.0 on a second PC, all of it passed but for E 16, which wasn't played, and F 24, which gave no result: its host left before the ship had begun to load. The guest's test says when now, and has to run once.
 
 **All there is** is pieces A, B, C, E to M, P to T, V and W: 83 runs, about 4 hours. Not in it:
 
@@ -84,7 +84,7 @@ For a version for others, those with pay, saves and sessions come first: E, L, F
 | F 19 | host `ailB` | As E 14, for a host, on a ship in pieces | As E 14 |
 | F 22 | `-Role solo` | Playing alone with the mod: pings | PASS |
 | F 23 | guest `-Rejoin`, on E 12's ship | Leaving and coming back without loading | `without loading: True` |
-| F 24 | guest `-HostLeaves 12`, on E 12's ship | The host leaves while the ship loads | No black screen in `shot-1.png`. In the log, `disconnected: left` has to stand between `Loading the host's ship` and `In the bay`: else the host left too early or too late. Too early, there is no ship, and the run ends without a result after 3 minutes |
+| F 24 | guest `-HostLeaves 90`, on E 12's ship | The host leaves while the ship loads. The guest's test tells them when, a second after its loading screen came up. The 90 seconds are only for when it never does | `HOST LEFT WHILE LOADING`: PASS, and no black screen in `shot-1.png` |
 | F 119 | guest `-ToMenu`, on E 12's ship | A guest without a career leaves the ship, comes out on the page with the careers and reads how to come back, which begins with the career. They aren't loaded in again by themselves. In the main menu behind that page they get the whole history back with [GO THERE](design/co-op-menu.md#session) behind CO-OP. The test opens that menu itself and loads no career, as this run would read the owner's | `LEFT THE SHIP`, `OUT OF THE SHIP`, `GO THERE`, `THE HOST` (in the ship, also seen from outside) and `BACK FROM THE MENU`: PASS. In `coop-careers.png` there is no CO-OP, in `coop-main-gothere.png` its page is open at GO THERE |
 | F 120 | guest `-Rejoin -ToMenu`, on E 12's ship | The same for one who had joined again just before. They used to be put back into the ship without its history | `LEFT THE SHIP`: PASS. It has never run |
 | G 25, 26 | host `k -Clash`, guest `k` | Two at one part: both pull at it, the one who is left has it, and both cut and melt the same | `Two pull at one part` and `The other one has it`: PASS; no `NOTHING`. `unclear`: the hand didn't get hold of it, so it says nothing |

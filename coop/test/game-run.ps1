@@ -107,7 +107,7 @@ $pieces = @{
           @{ Run = 19; Least = 3.5; Most = 7; Args = "-SkipIntro -Role host -Share ailB -Seconds 5 -Ship $calm" },
           @{ Run = 22; Least = 1.2; Most = 3; Args = '-SkipIntro -Role solo'; Beside = $true },
           @{ Run = 23; Least = 1.4; Most = 3; Args = '-SkipIntro -Role join -Rejoin'; Ship = 'ship-cut'; Beside = $true },
-          @{ Run = 24; Least = 0.9; Most = 3; Args = '-SkipIntro -Role join -HostLeaves 12'; Ship = 'ship-cut'; Beside = $true },   # the ship loads from 8 to 14 seconds after connecting, and in the first 2 or 3 the game only reads it
+          @{ Run = 24; Least = 0.9; Most = 3; Args = '-SkipIntro -Role join -HostLeaves 90'; Ship = 'ship-cut'; Beside = $true },   # the test says when, as soon as the ship loads: from 8 seconds after connecting on one PC, from 11 on another. 90 only if it never does
           @{ Run = 119; Least = 1.6; Most = 5; Args = '-SkipIntro -Role join -ToMenu -AllAtOnce'; Ship = 'ship-cut'; Beside = $true },
           @{ Run = 120; Least = 1.3; Most = 4; Args = '-SkipIntro -Role join -Rejoin -ToMenu -AllAtOnce'; Ship = 'ship-cut'; Beside = $true })
     # Two at the same part, everyone's tools, and the reactor.
