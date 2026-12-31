@@ -479,6 +479,8 @@ Things that went wrong once and could again. One entry each: the rule, why, the 
 
 - **To compare how loud a sound is, play the same recording twice.** The mod picks another one each time, so that nothing sounds like a loop, and they aren't equally loud. The test of the volume for effects missed its limit by 0.1 dB that way on 31 December. (2026-12-31)
 
+- **A time limit in an offline test counts the calculation's own time, not the clock's.** All groups run at once, so on GitHub's four processors the clock also counts the others. The crushed plates failed there three times on 31 December 2026, at 1508 to 1580 ms with a limit of 1500, and one of those was on `main`, where nobody looked. Use the time of the process, and the best of three. (2026-12-31)
+
 ## Free sounds and other assets
 
 - **Read the text of the page too, not only its licence.** Of about 55 sounds marked CC0, one also asked to be named, one spoke of a further agreement, two were mixed from other people's sounds, and one was put there by somebody else than its maker. (2026-12-23)
