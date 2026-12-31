@@ -353,7 +353,7 @@ What a guest gets is checked as always: a place outside the table or the list, a
 | **1. A guest's own story waits** | No scene of their own holds a guest up. From rank 5 on no step gets lost any more, and careers that have lost some can get them back. The host's goals stay out of a guest's save | no message. The feature, the table, the story's rank and the question | offline: the story's rank for careers that were alone, a guest, or both, and for the owner's numbers, where it has to be the real rank. In the game, [runs 290 and 291](../game-tests.md) with careers of the test's own: a guest with an evening of their own due, who also presses START in the host's Hab, and a career that rose from rank 7 to 9, is asked, and gets 07_01, 08_01 and the ship doctor alone. Still to be written, once READY from the own Hab is merged: one who comes from there while a scene of theirs is due |
 | **2. Done with a friend** | the note, and the question to skip | part 1, `Step` | offline: the file, which steps are offered, and that every rank is over after skipping, with nothing asked twice. In the game, [runs 292 to 294](../game-tests.md): 13_01 with a crew, then alone up to the question, SKIP on one copy and PLAY on another. Afterwards both saves have the same counters. Then rank 8 and Industrial Action skipped |
 | **3. The host's scenes for everybody** | evening, morning and calls on every PC | part 2, `Story` | offline: the message, how a condition is answered, and every order in which the two PCs can get to a list. In the game, [run 296](../game-tests.md): Lou's visit, which stays with the host, a call with a message, an evening that the host's start may cut off, and one with an empty bay after PLAY, for a guest whose own career has another step due |
-| **4. Industrial Action for everybody** | the same talks, dead suits and closed furnaces, and the same end | part 3 | offline: the goals, a second try, somebody who comes in the middle, and a host who goes. In the game, [runs 295, 297 and 298](../game-tests.md): all five goals as the host (passed on 31 December 2026), the same shift on a guest's PC, and one who comes after the third goal and whose host goes in the fourth |
+| **4. Industrial Action for everybody** | the same talks, dead suits and closed furnaces, and the same end | part 3 | offline: the goals, a second try, somebody who comes in the middle, and a host who goes. In the game, [runs 295, 297 and 298](../game-tests.md): all five goals as the host and the same shift on a guest's PC (both passed on 31 December 2026), and one who comes after the third goal and whose host goes in the fourth |
 
 `Campaign.cs` and `HabCrew.cs` don't change at all. So the parts can be built beside other work there.
 
@@ -371,7 +371,7 @@ What a guest gets is checked as always: a place outside the table or the list, a
 
 ## Not proven yet
 
-What runs 290, 292, 294, 296 and 299 were for has been seen: they passed.
+What runs 290, 292, 294, 296, 297 and 299 were for has been seen: they passed. 297 is left for the music alone.
 
 | To be seen | Run |
 |---|---|
@@ -383,7 +383,6 @@ What runs 290, 292, 294, 296 and 299 were for has been seen: they passed.
 | The Hab loads again after an answer, and START SHIFT is on after it. In 294 and 299 it did | 293 |
 | A guest's own evening plays and counts in their own Hab while they are connected, and is silent in the host's Hab after READY | none yet. 237 has the way there and 290 the silence, each for itself |
 | How long a guest's Hab takes longer than the host's. 90 seconds are a guess | with two PCs |
-| A guest's talks start with the host's goals, and suits, furnace and way home follow | 297 |
 | Somebody who comes in the middle is under the same rules, and a guest whose host is gone gets out | 298 |
 | Whether the music of Industrial Action stops for a guest after the shift. For the host nothing was found that switches it off either | 297, by ear |
 
