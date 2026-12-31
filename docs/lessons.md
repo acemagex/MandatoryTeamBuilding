@@ -475,6 +475,8 @@ Things that went wrong once and could again. One entry each: the rule, why, the 
 
 - **A test that salvages parts by itself has to take loose ones.** The game counts a joined piece once and skips its single parts, also when one of them is marked by itself. Career tests took every seventh part of a list, so in every shift of one run some didn't count, and one whole shift paid 0. That looked like a fault in the pay. The cause is read from the log and the code, and not proven by a run yet. (2026-12-31)
 
+- **A limit in a test goes by the rule that it checks, not by a round number.** A player who is bumped at 2 m/s may leave at 3 m/s: their speed, and 1 m/s to come apart. The test wanted less than 3, so it passed or failed by a hair, and on 31 December 3.07 looked like a fault. Work the limit out from the dials, and leave room for how exactly it is measured. (2026-12-31)
+
 ## Free sounds and other assets
 
 - **Read the text of the page too, not only its licence.** Of about 55 sounds marked CC0, one also asked to be named, one spoke of a further agreement, two were mixed from other people's sounds, and one was put there by somebody else than its maker. (2026-12-23)
