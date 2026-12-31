@@ -371,17 +371,15 @@ What a guest gets is checked as always: a place outside the table or the list, a
 
 ## Not proven yet
 
-What runs 290, 292, 293, 294, 296, 297 and 299 were for has been seen: they passed. 297 is left for the music alone.
+What runs 290, 292 to 294 and 296 to 299 were for has been seen: they passed. 297 is left for the music alone. And 291, which has not passed, has shown that every name in `StoryBook.cs` is there in the game.
 
 | To be seen | Run |
 |---|---|
 | The question comes up on the job board and fits its box, a no isn't asked again, and the board takes its keys after it | 291 |
 | The steps of a gap come back one after the other, up to Lou and the ship doctor, and START SHIFT is on again after that | 291 |
-| Every name in `StoryBook.cs` is there in the game | 291 |
 | What starts 05_04, 07_00 and 09_00: these timelines are there, but nothing in the Hab, the bay or the HUD was found that plays 07_00 and 09_00. The run writes down every timeline that runs at ranks 7 to 9 | 291 |
 | A guest's own evening plays and counts in their own Hab while they are connected, and is silent in the host's Hab after READY | none yet. 237 has the way there and 290 the silence, each for itself |
 | How long a guest's Hab takes longer than the host's. 90 seconds are a guess | with two PCs |
-| Somebody who comes in the middle is under the same rules, and a guest whose host is gone gets out | 298 |
 | Whether the music of Industrial Action stops for a guest after the shift. For the host nothing was found that switches it off either | 297, by ear |
 
 The lists were read with a reader of our own from the game's data (`scenes-gameplay`, `player-base`, `blueprints`, `core`, `vfx`). None of that data is in the repository.
