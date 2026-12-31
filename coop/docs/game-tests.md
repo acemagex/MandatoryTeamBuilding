@@ -14,7 +14,7 @@ The offline tests can't see the game: whether a patch still catches what it shou
 
 - **A run that has passed isn't repeated** until the code that it shows has changed.
 - **A run that fails by its own fault** gets one mend. If it fails so again, it waits until somebody works on its feature.
-- **The short round in one go,** in [a place beside others](running-the-game.md): `test\game-run.ps1 E,F,N,M,I,L,S -Only 12,16,24,119,61,58,43,50,51,76 -Place`. No run in it is played only for its recording: N 61 and I 43 take E 12's ship when there is none of their own, and S 76 takes L 50's career. On 31 December 2026, with 0.55.0 on a second PC, all of it passed but for E 16, which wasn't played, and F 24, which gave no result: its host left before the ship had begun to load. The guest's test says when now, and has to run once.
+- **The short round in one go,** in [a place beside others](running-the-game.md): `test\game-run.ps1 E,F,N,M,I,L,S -Only 12,16,24,119,61,58,43,50,51,76 -Place`. No run in it is played only for its recording: N 61 and I 43 take E 12's ship when there is none of their own, and S 76 takes L 50's career. On 31 December 2026, with 0.55.0 on a second PC, all of it passed but for F 24, which gave no result: its host left before the ship had begun to load. The guest's test says when now, and has to run once.
 
 **All there is** is pieces A, B, C, E to M, P to T, V and W: 83 runs, about 4 hours. Not in it:
 
