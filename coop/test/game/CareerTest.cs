@@ -142,16 +142,24 @@ namespace ShipCoop
             return SalvageableUtility.TryGetValueForEntity(World.DefaultGameObjectInjectionWorld.EntityManager, part.Entity, Main.Instance.MainSettings.PlayerSettings.CreditsCurrencyAsset.ID, out value) ? value : 0;
         }
 
-        // Hosting: salvages and destroys parts in both players' names, the way the furnace and processor do.
+        // Part of a piece that is still joined. The game counts such a piece once and skips its parts, also one that is marked by itself.
+        static bool Held(StructurePart part)
+        {
+            var manager = World.DefaultGameObjectInjectionWorld.EntityManager;
+            return manager.HasComponent<StructureGroupMember>(part.Entity) && manager.GetComponentData<StructureGroupMember>(part.Entity).GroupIsValid;
+        }
+
+        // Hosting: salvages and destroys loose parts in both players' names, the way the furnace and processor do.
         public static IEnumerator Salvage(Coop coop, int count, Action<string> say)
         {
             var parts = Cutting.All().Where(p => coop.Share.GroupSize(p.Key) > 0 && EntityBlueprintComponent.IsValid(p.Value.EntityBlueprintComponent)).OrderBy(p => p.Key).ToArray();
             var worth = parts.Where(p => Worth(p.Value) > 100).ToArray();   // some parts are worth nothing, and a shift of only those pays 0
             var all = parts.Length;
-            if (worth.Length >= 20) parts = worth;
+            var loose = worth.Where(p => !Held(p.Value)).ToArray();
+            if (loose.Length >= count) parts = loose; else if (worth.Length >= 20) parts = worth;
             for (var i = 0; i < count; i++)
             {
-                var one = parts[(i * 7 + 3) % parts.Length];
+                var one = parts[i * parts.Length / count];   // spread over the ship, and never the same one twice
                 if (one.Value == null) continue;
                 if (i % 5 != 4) coop.Share.Touch(one.Key, i % 2);   // every fifth: nobody's
                 var manager = World.DefaultGameObjectInjectionWorld.EntityManager;
@@ -165,7 +173,7 @@ namespace ShipCoop
                 if (one.Value != null) DestroyObjectsSystem.TryMarkObjectForDestruction(one.Value.gameObject, 0);
                 yield return Steps.Seconds(0.2f);
             }
-            say("Salvaged, from " + all + " parts of which " + worth.Length + " have value. This game counted " + Campaign.Counted().ToString("N0") + ". " + Timer());
+            say("Salvaged, from " + all + " parts of which " + worth.Length + " have value and " + loose.Length + " of those are loose. This game counted " + Campaign.Counted().ToString("N0") + ". " + Timer());
         }
 
         static ShipCurrentSalvageProgress Progress { get { return World.DefaultGameObjectInjectionWorld.EntityManager.GetComponentData<ShipCurrentSalvageProgress>(ModuleService.Instance.CurrentManifest); } }
@@ -241,7 +249,7 @@ namespace ShipCoop
             }
             var chosen = pieces.OrderBy(p => p.Value.Min()).Take(count).ToArray();
             var taken = new HashSet<ulong>(pieces.SelectMany(p => p.Value));
-            var singles = Cutting.All().Where(p => p.Value != null && !taken.Contains(p.Key) && EntityBlueprintComponent.IsValid(p.Value.EntityBlueprintComponent) && !(manager.HasComponent<StructureGroupMember>(p.Value.Entity) && manager.GetComponentData<StructureGroupMember>(p.Value.Entity).GroupIsValid)).OrderBy(p => p.Key).Take(count).ToArray();
+            var singles = Cutting.All().Where(p => p.Value != null && !taken.Contains(p.Key) && EntityBlueprintComponent.IsValid(p.Value.EntityBlueprintComponent) && !Held(p.Value)).OrderBy(p => p.Key).Take(count).ToArray();
             say("Joined pieces found: " + pieces.Count + ", taking " + chosen.Length + " of " + string.Join(", ", chosen.Select(c => c.Value.Count.ToString()).ToArray()) + " parts" + (chosen.Length >= 3 ? "" : " FAIL: too few to test with"));
             for (var i = 0; i < chosen.Length; i++)
             {
