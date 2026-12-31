@@ -29,8 +29,10 @@ namespace ShipCoop
         // As a player does it: the job board's button, then the prompt's. -ChooseOld with -Crew: without the protection from the black Hab.
         internal static IEnumerator Press(string button, Action<string> say)
         {
+            var bay = ModuleService.Instance.CurrentShipPreview;
+            var free = button == "ClaimNewShipButtonClicked" && (bay == null || bay.bIsTutorialShip);
             Push(button);
-            yield return Confirm(button, say);
+            yield return Confirm(button, say, free);
         }
 
         // Only the button, for one that asks nothing.
@@ -40,11 +42,12 @@ namespace ShipCoop
         internal static PromptPopup Prompt() { return Resources.FindObjectsOfTypeAll<PromptPopup>().FirstOrDefault(p => p.gameObject.scene.IsValid() && p.IsSpawned); }
         static string Question() { var prompt = Prompt(); return prompt == null ? "nothing" : prompt.name; }   // the game names the box after what it asks
 
-        internal static IEnumerator Confirm(string after, Action<string> say)
+        // free: the bay has no ship that a new one would push out. Then the game takes the new one without a question, unless it is one of a lower hazard.
+        internal static IEnumerator Confirm(string after, Action<string> say, bool free = false)
         {
             yield return Steps.Seconds(1.5f);
             var prompt = Prompt();
-            if (prompt == null) { say("No prompt after " + after + ". RESULT FAIL"); yield break; }
+            if (prompt == null) { say(free ? "No question after " + after + ": the bay was empty, so the game takes the ship at once" : "No prompt after " + after + ". RESULT FAIL"); yield break; }
             prompt.Confirm();
         }
 
@@ -69,13 +72,46 @@ namespace ShipCoop
 
         static void Send(string what) { AccessTools.Method(AccessTools.TypeByName("Doozy.Engine.GameEventMessage"), "SendEvent", new[] { typeof(string) }).Invoke(null, new object[] { what }); }
 
-        static void Go(string place, string to)
+        static void Go(string place, string to) { Go(place, w => w.GoTo != null && w.GoTo.GameEvent == to); }
+
+        static void Go(string place, Func<NavigationOption, bool> to)
         {
             var spot = Resources.FindObjectsOfTypeAll<Hab3DLocationNavigation>().First(l => l.gameObject.scene.IsValid() && l.name == place);
             var ways = (System.Collections.Generic.List<NavigationOption>)AccessTools.Field(typeof(Hab3DLocationNavigation), "m_NavigationOptions").GetValue(spot);
-            var way = ways.First(w => w.GoTo != null && w.GoTo.GameEvent == to);
+            var way = ways.First(to);
             if (spot.gameObject.activeInHierarchy) AccessTools.Method(typeof(Hab3DLocationNavigation), "Navigate").Invoke(spot, new object[] { way });
             else InScene<Hab3DController>().BlendToCamera(way, true);   // from elsewhere in the room, without the stops on the way
+        }
+
+        // A button of the Hab's screens that is in sight.
+        static UIButton HabKey(string category, string name) { return Resources.FindObjectsOfTypeAll<UIButton>().FirstOrDefault(b => b.gameObject.scene.IsValid() && b.isActiveAndEnabled && b.ButtonCategory == category && b.ButtonName == name); }
+
+        // From the room to one of the terminal's screens, as a player goes: to the terminal, and there the button of its menu.
+        internal static IEnumerator ToTheTerminal(string button, string screen, Action<string> say)
+        {
+            Go("Comms_UI", "GoToEquipmentScreen");
+            for (var end = Time.realtimeSinceStartup + 20; Time.realtimeSinceStartup < end && HabKey("Hab Menu", button) == null; ) yield return null;
+            yield return Steps.Seconds(2);
+            var menu = Views(); var key = HabKey("Hab Menu", button); var takes = key != null && key.Interactable;
+            if (key != null) key.ExecuteClick(false);
+            for (var end = Time.realtimeSinceStartup + 10; Time.realtimeSinceStartup < end && !Shows(screen); ) yield return null;
+            Say(say, "AT THE TERMINAL, screens: " + string.Join(", ", menu) + "; its button " + button + " is there " + (key != null) + " and takes a press " + takes + ", then: " + string.Join(", ", Views()), Shows(screen));
+        }
+
+        // And back into the room, to the bed, where the game's line for START SHIFT is.
+        internal static IEnumerator BackToTheBed(Action<string> say)
+        {
+            var presses = 0;
+            for (; presses < 4; presses++)
+            {
+                var back = HabKey("General", "Back"); if (back == null) break;
+                back.ExecuteClick(false);
+                yield return Steps.Seconds(4);
+            }
+            var room = Views();
+            Go("Comms_UI", w => { var camera = (UnityEngine.Object)AccessTools.Field(typeof(NavigationOption), "m_CameraToGoTo").GetValue(w); return camera != null && camera.name == "Bed_Virtual_Camera"; });
+            yield return Steps.Seconds(6);
+            say("Back from the terminal after " + presses + " presses, screens: " + string.Join(", ", room) + ", and at the bed: " + string.Join(", ", Views()) + ". " + Held.Line());
         }
 
         // The message that greets the player in a box of its own, and waits for its button.

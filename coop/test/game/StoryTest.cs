@@ -876,14 +876,21 @@ namespace ShipCoop
             yield return Day(folder, 7, null, "PATCon_07_01_ReturnToNormal", true);
             yield return Day(folder, 8, "PATCon_08_00_WeaverSpaceTruck_DAY", "PATCon_08_01_KaitoOnEdge_BAYOnly", false);
 
-            // Lou and the truck: START SHIFT is off until that talk is over, and then the ship doctor is open.
+            // Lou and the truck: START SHIFT is off until the player has opened the truck's screen at the terminal. Her first words open the way to it.
             var stands = Story.Rank();
             yield return CrewTest.GetUp(folder, sSay);
             yield return Until(() => sDue.Contains(LouAsks), 30);
             bool due = sDue.Contains(LouAsks), off = sDue.Contains(StartOff);
             CareerTest.Shot(folder, 3);
-            yield return Until(() => Count(Lou) > 0 && Count(Doctor) > 0, 150);
-            Say("LOU AND THE TRUCK: the story stands at " + stands + " again, due " + due + ", START SHIFT off for it " + off + ", heard " + Count(Lou) + ", the ship doctor open " + Count(Doctor), stands == 0 && due && off && Count(Lou) > 0 && Count(Doctor) > 0);
+            yield return Until(() => Count(Doctor) > 0, 60);
+            int early = Count(Lou), open = Count(Doctor);
+            yield return CrewTest.ToTheTerminal("SpaceTruck", "Space Truck", sSay);
+            yield return Until(() => Count(Lou) > 0, 60);
+            CareerTest.Shot(folder, 5);
+            Say("LOU AND THE TRUCK: the story stands at " + stands + " again, due " + due + ", START SHIFT off for it " + off + ", the ship doctor open " + open + " after her first words and heard " + early + ", with the truck's screen heard " + Count(Lou),
+                stands == 0 && due && off && open > 0 && early == 0 && Count(Lou) > 0);
+            yield return Until(() => !SkipTalk.Speaks(), 60);
+            yield return CrewTest.BackToTheBed(sSay);
             yield return Look(5);
             yield return BoardTest.Hold(sSay);
             yield return Look(6);
