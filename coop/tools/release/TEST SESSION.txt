@@ -1,4 +1,4 @@
-{written for 0.55.0}
+{written for 0.56.0}
 Test session for {version} (build {build})
 ========================================
 
@@ -58,6 +58,8 @@ BEFORE YOU START
     crushed suit for both? Then once with small or slow parts: does it look less bad?
     Too much, too little, or right?
 [ ] Watch whoever has a hole or a stump. Do they fold over it, and does a free hand go there?
+[ ] A hole in the front of the belly has a new move, with both hands on it. Does it look right from
+    the front and from the side? Then the same with a tool in the right hand.
 [ ] Is the dead body of this shift still there in the next one, on the same ship, just as it was?
 [ ] In a career, lose an arm and buy a new one at the kiosk. Does it go on at once, and does the
     one who cut it off pay? With both arms gone, does the kiosk still open?
@@ -99,6 +101,8 @@ BEFORE YOU START
 [ ] The host goes to the door that ends the shift. Are they asked first? Is it grey for a guest?
 [ ] A guest goes to the main menu in the middle of a shift and comes back with GO THERE.
     Same ship, same state, and paid once?
+[ ] In a message whose CONTINUE is grey while a scene plays: one press of N. Does the scene stop, and
+    does CONTINUE work after a second?
 [ ] Is somebody at another point of the story? The host's story goes on for all. Later, alone:
     does your own career offer to skip what you did together?
 [ ] In a career, put a body into the furnace. Does it get pulled in, and does the team get $5?

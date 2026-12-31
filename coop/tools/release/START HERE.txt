@@ -1,11 +1,11 @@
-{written for 0.55.0}
+{written for 0.56.0}
 Mandatory Team Building {version} (build {build}) - play test
 ============================================================
 
 This is the co-op mod that was called "Comp. HSSB Co-Op". Its file is still ShipCoop.dll.
 
 EVERYONE needs exactly this one: version {version}, build {build}. It can't connect to any other,
-0.54.0 included: if you have that one, replace it on every PC before you play together.
+0.55.0 included: if you have that one, replace it on every PC before you play together.
 
 TRY THIS TOGETHER (first in a Free Play ship, where dying costs nothing)
 1. Cut an arm or a leg off each other with the splitsaw. Same stump and same limb for both?
@@ -31,7 +31,7 @@ INSTALL (every player)
    BepInEx\plugins\ShipCoop.dll; replace the old one if asked).
 4. Start the game. The main menu shows "Mandatory Team Building {version}" and build
    {build} at the bottom right. Everyone must show the same version and build.
-5. Whoever hosts: numbers that you changed in F8 > Values stay, also from 0.54.0, and the main
+5. Whoever hosts: numbers that you changed in F8 > Values stay, also from 0.55.0, and the main
    menu tells you: "... values are changed". To play with the usual ones, press "Reset all" at
    the top of F8. Yours are then kept in F8 > Values as "before the reset".
 
@@ -74,6 +74,15 @@ NEW IN {version}
 Tested on one PC, apart from what NOT SEEN IN THE GAME YET names below. None of it has been
 played between real PCs yet.
 
+- Whoever gets a hole in the front of the belly has a new move: they fold over it, press both hands
+  on it, let go one hand after the other, and straighten up. It is over in about 4 seconds.
+- Whoever joins in the middle of Industrial Action gets their suit back after it goes off. In 0.55.0
+  it stayed off halfway, and they could neither thrust nor turn until the next ship.
+- N also ends the scenes that play in the box of a message in the Hab, and CONTINUE works again a
+  second later. In 0.55.0 it only stopped the voice.
+
+NEW IN 0.55.0, if 0.54.0 was your last one
+
 - Whoever is crushed between two parts looks crushed: plates, pack and helmet are pressed flat
   over their whole face and split, and the visor cracks and bends in with them. How bad it is
   goes by how heavy and how fast the parts were. Nobody is squeezed flat as a whole any more.
@@ -94,46 +103,15 @@ played between real PCs yet.
   takes money without giving one, and alone it says why it doesn't sell any.
 - When the Hab loads again for the story, the loading screen goes on by itself.
 
-NEW IN 0.54.0, if 0.53.0 was your last one
-
-- CO-OP is in the game's own main menu and pause menu: host, invite, join, leave, go back to the
-  host's ship, who is there, and the crew's rules. F8 stays for test values and reports.
-- The host is asked before a shift ends for the whole crew, and before they leave the others
-  alone. For a guest the way home is grey: SITE LEAD ONLY.
-- Whoever comes out of the host's ship finds the way back: a career, then CO-OP, then GO THERE.
-- The story works in a crew. The host's story counts for everybody, and a guest's own scenes
-  wait. What you finish together is noted for each of you, and your own career then offers to
-  skip it. If somebody has something important due, the host reads it before the start.
-- The kiosk sells a new arm or leg for $100,000, also to somebody without hands. Whoever cut
-  the old one off pays.
-- A body shows what killed it: charred, frozen stiff, or with broken joints. Beside a reactor it
-  is burnt, too.
-- Everybody sees the others burn, freeze, choke and get shocked.
-- The dead stay: they lie there for whoever joins later, in the next shift on the same ship, and
-  after the game was closed.
-- Cut bodies show bones and organs. A splitsaw's cut sparks, sizzles and glows for a moment.
-- The new blood hangs together in ropes and drops and leaves painted stains.
-- Cries sound like a radio, and a cut that kills cuts the scream off.
-- The others' jets, tethers and scanner can be heard.
-- A guest sees that a reactor or a power cell is live, and finds pulled valves and switches as
-  they are, also after joining late.
-- A hand that holds a player closes around the arm or leg, and lies flat on the chest.
-- Names, pings, chat and messages look like the helmet's own display.
-
 NOT SEEN IN THE GAME YET
 We built this and expect it to work, but the last tests in the game didn't get to it. Look twice
 here, and press F9 if something is wrong:
 - Somebody who is crushed by real parts in a real shift: the look was tested on figures.
 - A limb torn off by a blast, and a stinger's hole in somebody who moves.
-- Much blood at once: whether it costs frames.
-- The story's own ship, Industrial Action, with a crew: the first talk, the goals and the end.
-  Also somebody who joins in the middle of it.
+- The story's own ship, Industrial Action, between real PCs. With a stand-in for the second player
+  it worked from the first talk to the end, also for somebody who joins in the middle of it.
   If the story goes wrong in a crew, the host and the guests can turn our part of it off: set
   StoryInCrew = false in BepInEx\config\local.shipcoop.cfg and start the game again.
-- A guest's next shift after an evening scene that the host's start cut off: the tests went up
-  to READY there, and not into that shift.
-- The host skips an evening of the story while the others are with them.
-- A career that lost steps of the story in an older version: the question whether to play them.
 - After closing the game's own OPTIONS in the main menu: does CO-OP still open?
 - For a guest: the pause key, after a shift that ended while their pause menu was open.
 
@@ -146,7 +124,8 @@ NOT FIXED OR NOT SHARED YET
 - When the host's story goes on with no ship in the bay, the Hab loads again for everyone. Your
   screen can be black for a moment before the room comes.
 - Guests don't see Lou's visit in the host's Hab. Your own career offers it later, to play or skip.
+- Two scenes of the story play for the host alone: Calyssia's speech, and the one with Hal Rhodes.
 - A guest can read "CHARACTER NAME, CHARACTER LOCATION, NO TEXT AVAILABLE" as the subtitle of
   what somebody says. Only the words are missing.
 
-Full details are in README.md. For coding agents: CHANGES SINCE 0.54.0.md.
+Full details are in README.md. For coding agents: CHANGES SINCE 0.55.0.md.

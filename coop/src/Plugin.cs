@@ -25,7 +25,7 @@ namespace ShipCoop
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Name = ModName.Name;
-        public const string Version = "0.55.0";
+        public const string Version = "0.56.0";
 
         const bool SkipIntroByDefault = false;   // stays false in anything shared; true in this PC's config file saves time while testing
 

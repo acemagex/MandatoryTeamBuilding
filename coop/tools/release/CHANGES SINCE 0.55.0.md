@@ -1,4 +1,4 @@
-{written for 0.55.0}
+{written for 0.56.0}
 # Mandatory Team Building: what changed from 0.55.0 to {version}
 
 For whoever works on the mod, people and coding agents: what is new, where its code is, and which page describes it. Players find the short list in `START HERE.txt`. The source is at https://github.com/acemagex/MandatoryTeamBuilding, and the paths here count from its folder `coop/`. The number at the end of a row is its pull request there, which says how it was checked, what went wrong, and what to look at first. How to work there is in `CONTRIBUTING.md` and `AGENTS.md`. What changed from 0.54.0 to 0.55.0 is in the zip of 0.55.0.
