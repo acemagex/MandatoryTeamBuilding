@@ -225,7 +225,7 @@ namespace ShipCoop
         static int Copies() { var folder = System.IO.Path.Combine(Keeping.Folder, Backups.Folder); return System.IO.Directory.Exists(folder) ? System.IO.Directory.GetDirectories(folder).Length : 0; }
         static bool HasMessage(string name) { var message = Resources.FindObjectsOfTypeAll<NarrativeMessageAsset>().FirstOrDefault(m => m.name == name); return message != null && Profile.NarrativeInventory.HasMessage(message); }
 
-        // The box about steps that were played with a friend, and the Hab that loads after its answer.
+        // The box about steps that were played with a friend, and the Hab that loads after its answer. Only SKIP writes into the career, so only SKIP copies the saves first.
         static IEnumerator AskedToSkip(string folder, int picture, bool skip, string with)
         {
             var prompt = CrewTest.Prompt(); var asks = prompt == null ? "nothing" : prompt.name; var known = List(Story.Known.Select(s => s.Note)); var copies = Copies();
@@ -238,7 +238,7 @@ namespace ShipCoop
             yield return Until(() => Game.Loading, 10);
             var loads = Game.Loading;
             yield return Opened("the Hab after the answer");
-            Say("ANSWERED " + (skip ? "SKIP" : "PLAY") + ": the Hab loaded again " + loads + ", copies of the saves " + copies + " then " + Copies(), loads && Copies() > 0);
+            Say("ANSWERED " + (skip ? "SKIP" : "PLAY") + ": the Hab loaded again " + loads + ", copies of the saves " + copies + " then " + Copies(), loads && (skip ? Copies() > 0 : Copies() == copies));
         }
 
         // START SHIFT takes its key, and the box doesn't come again.

@@ -80,6 +80,13 @@ namespace ShipCoop
         // The message that greets the player in a box of its own, and waits for its button.
         static HabCustomGreetingController Greeting() { return Resources.FindObjectsOfTypeAll<HabCustomGreetingController>().FirstOrDefault(p => p.gameObject.scene.IsValid() && p.gameObject.activeInHierarchy); }
 
+        // Its name, for the log: in the list of screens a message that stays looks the same as the next one.
+        static string MessageOf(HabCustomGreetingController mail)
+        {
+            var asset = (NarrativeMessageAsset)AccessTools.Field(typeof(HabCustomGreetingController), "mNarrativeAsset").GetValue(mail);
+            return asset == null ? "without a name" : asset.name;
+        }
+
         // Only out of bed and into the room. There the talks of the morning begin.
         internal static IEnumerator GetUp(string folder, Action<string> say)
         {
@@ -89,23 +96,32 @@ namespace ShipCoop
             CareerTest.Shot(folder, Pictures + 8);
             yield return Steps.Seconds(1);
             var hab = InScene<HabScreenController>();
-            // Each greeting screen's own button: the new messages, the costs, what is unread.
-            for (var i = 0; i < 12; i++)
+            // Each greeting screen's own button: the new messages, the costs, what is unread. A message that is still there after three presses doesn't go away by more of them.
+            string message = null; int messages = 0, presses = 0;
+            for (var i = 0; i < 40; i++)
             {
-                var mail = Greeting();
-                if (mail != null) { var button = AccessTools.Field(typeof(HabCustomGreetingController), "m_ContinueButton").GetValue(mail); AccessTools.Method(button.GetType(), "ExecuteClick").Invoke(button, new object[] { false }); }
+                var mail = Greeting(); var pressed = "";
+                if (mail != null)
+                {
+                    var name = MessageOf(mail);
+                    if (name == message) presses++; else { message = name; presses = 1; messages++; }
+                    if (presses > 3) break;
+                    var button = AccessTools.Field(typeof(HabCustomGreetingController), "m_ContinueButton").GetValue(mail);
+                    pressed = ", press " + presses + " on message " + messages + ", " + name + ", its button in sight " + ((Component)button).gameObject.activeInHierarchy;
+                    AccessTools.Method(button.GetType(), "ExecuteClick").Invoke(button, new object[] { false });
+                }
                 else if (Shows("Expenses")) { CareerTest.Shot(folder, Pictures + 6); yield return Steps.Seconds(1); hab.TriggerNextGreetingFlow(); }
                 else if (Shows("UnreadMessages") || Shows("New Sticker Popup")) ((DoozyEventSender)AccessTools.Field(typeof(HabScreenController), "m_GoToHabMenu").GetValue(hab)).SendEvent();
                 else if (Shows("Initial Popup")) Send("ContinueToHab");
                 else break;
                 yield return Steps.Seconds(3);
-                say("After the greeting's next step: " + string.Join(", ", Views()));
+                say("After the greeting's next step" + pressed + ": " + string.Join(", ", Views()));
             }
-            var greeted = Greeting() != null;   // more messages than steps. The box is out of sight once the view goes on, and then nothing at the terminal answers
+            var left = Greeting(); var waits = left == null ? null : MessageOf(left);   // the box is out of sight once the view goes on, and then nothing at the terminal answers
             Go("WakeUpMonitor_UI", "ExitGoodMorningScreen");
             yield return Steps.Seconds(4);
             var due = PlayerProfileService.Instance.Profile.HasPendingShiftExpenses;   // the countdown never begins by itself while this stays on
-            Say(say, "Got up, costs still due " + due + (greeted ? ", and a message still waited for its button" : "") + ". Screens: " + string.Join(", ", Views()), !due && !greeted);
+            Say(say, "Got up, costs still due " + due + (waits == null ? "" : ", and message " + messages + ", " + waits + ", still waited for its button") + ". Screens: " + string.Join(", ", Views()), !due && waits == null);
         }
 
         internal static IEnumerator ToTheBoard(string folder, Action<string> say)
