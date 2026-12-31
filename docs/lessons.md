@@ -477,6 +477,8 @@ Things that went wrong once and could again. One entry each: the rule, why, the 
 
 - **A limit in a test goes by the rule that it checks, not by a round number.** A player who is bumped at 2 m/s may leave at 3 m/s: their speed, and 1 m/s to come apart. The test wanted less than 3, so it passed or failed by a hair, and on 31 December 3.07 looked like a fault. Work the limit out from the dials, and leave room for how exactly it is measured. (2026-12-31)
 
+- **To compare how loud a sound is, play the same recording twice.** The mod picks another one each time, so that nothing sounds like a loop, and they aren't equally loud. The test of the volume for effects missed its limit by 0.1 dB that way on 31 December. (2026-12-31)
+
 ## Free sounds and other assets
 
 - **Read the text of the page too, not only its licence.** Of about 55 sounds marked CC0, one also asked to be named, one spoke of a further agreement, two were mixed from other people's sounds, and one was put there by somebody else than its maker. (2026-12-23)
