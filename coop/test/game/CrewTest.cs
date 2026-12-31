@@ -14,7 +14,7 @@ namespace ShipCoop
     static class CrewTest
     {
         public static bool On;   // crew=1 in the plan (-Crew)
-        const int Pictures = 20, More = 40;   // CareerTest and SlowTest have the numbers between them
+        const int Pictures = 20, More = 40, Mornings = 60;   // CareerTest and SlowTest have the numbers between them, and each morning has one of its own
 
         static void Say(Action<string> say, string what, bool ok) { say(what + ". RESULT " + (ok ? "PASS" : "FAIL")); }
         static bool Going { get { return !Campaign.InHab || Game.Loading || CareerTest.Working; } }
@@ -87,17 +87,46 @@ namespace ShipCoop
             return asset == null ? "without a name" : asset.name;
         }
 
+        // What keeps the room from answering. While the game moves the camera it takes every key and every button away, and gives them back when the camera has arrived.
+        static class Held
+        {
+            static readonly System.Reflection.FieldInfo sLevel = AccessTools.Field(AccessTools.TypeByName("Doozy.Engine.UI.UIButton"), "s_uiInteractionsDisableLevel");
+            static readonly Type sBrain = AccessTools.TypeByName("Cinemachine.CinemachineBrain");
+            static readonly Private<bool> sReal = new Private<bool>(sBrain, "m_IgnoreTimeScale");
+            static readonly System.Reflection.PropertyInfo sMoves = AccessTools.Property(sBrain, "IsBlending");
+            static readonly Private<int> sBlocks = new Private<int>(typeof(ActionBlockerService), "BlockAllInputsCounter");
+            static readonly Private<object> sTo = new Private<object>(typeof(Hab3DController), "mGoTo"), sFrom = new Private<object>(typeof(Hab3DController), "mFromCamera");
+            static readonly Private<bool> sPaused = new Private<bool>(typeof(Hab3DController), "mIsHabPaused");
+
+            public static bool Buttons { get { return (int)sLevel.GetValue(null) > 0; } }
+
+            public static void GiveBack() { ActionBlockerService.Instance.UnBlockAnyAndAllActions(true); sLevel.SetValue(null, 0); }
+
+            public static string Line()
+            {
+                var hab = InScene<Hab3DController>(); if (hab == null) return "no room";
+                var camera = (Behaviour)AccessTools.Property(typeof(Hab3DController), "CinemachineBrain").GetValue(hab, null);
+                return "Keys taken away " + sBlocks.Of(ActionBlockerService.Instance) + " times, buttons " + sLevel.GetValue(null) + ", camera on " + camera.isActiveAndEnabled + ", under way " + sMoves.GetValue(camera, null) +
+                    ", from somewhere " + (sFrom.Of(hab) != null) + ", to somewhere " + (sTo.Of(hab) != null) + ", in real time " + sReal.Of(camera) + ", the game's time " + Time.timeScale +
+                    ", room paused " + sPaused.Of(hab) + ", state " + GameSession.CurrentGameState + ", in front " + Application.isFocused;
+            }
+        }
+
+        static int sMornings;
+
         // Only out of bed and into the room. There the talks of the morning begin.
         internal static IEnumerator GetUp(string folder, Action<string> say)
         {
+            var morning = ++sMornings;
+            say("Morning " + morning + ", still in bed. " + Held.Line());
             Go("Entry_UI", "GoToGreetingScreen");
             yield return Steps.Seconds(6);
-            say("Woke up. Screens: " + string.Join(", ", Views()) + ". Costs due " + PlayerProfileService.Instance.Profile.HasPendingShiftExpenses);
-            CareerTest.Shot(folder, Pictures + 8);
+            say("Woke up. Screens: " + string.Join(", ", Views()) + ". Costs due " + PlayerProfileService.Instance.Profile.HasPendingShiftExpenses + ". " + Held.Line());
+            CareerTest.Shot(folder, Mornings + morning);
             yield return Steps.Seconds(1);
             var hab = InScene<HabScreenController>();
             // Each greeting screen's own button: the new messages, the costs, what is unread. A message that is still there after three presses doesn't go away by more of them.
-            string message = null; int messages = 0, presses = 0;
+            string message = null; int messages = 0, presses = 0; var stuck = false;
             for (var i = 0; i < 40; i++)
             {
                 var mail = Greeting(); var pressed = "";
@@ -105,7 +134,15 @@ namespace ShipCoop
                 {
                     var name = MessageOf(mail);
                     if (name == message) presses++; else { message = name; presses = 1; messages++; }
-                    if (presses > 3) break;
+                    if (presses > 3)
+                    {
+                        if (stuck || !Held.Buttons) break;
+                        // No button takes a press then, not from a player either. The morning has failed, but what comes after it can still be looked at.
+                        stuck = true; presses = 0;
+                        say("NO BUTTON ANSWERS on morning " + morning + ", so the test gives them back. " + Held.Line());
+                        Held.GiveBack();
+                        continue;
+                    }
                     var button = AccessTools.Field(typeof(HabCustomGreetingController), "m_ContinueButton").GetValue(mail);
                     pressed = ", press " + presses + " on message " + messages + ", " + name + ", its button in sight " + ((Component)button).gameObject.activeInHierarchy;
                     AccessTools.Method(button.GetType(), "ExecuteClick").Invoke(button, new object[] { false });
@@ -121,7 +158,7 @@ namespace ShipCoop
             Go("WakeUpMonitor_UI", "ExitGoodMorningScreen");
             yield return Steps.Seconds(4);
             var due = PlayerProfileService.Instance.Profile.HasPendingShiftExpenses;   // the countdown never begins by itself while this stays on
-            Say(say, "Got up, costs still due " + due + (waits == null ? "" : ", and message " + messages + ", " + waits + ", still waited for its button") + ". Screens: " + string.Join(", ", Views()), !due && waits == null);
+            Say(say, "Got up, costs still due " + due + (waits == null ? "" : ", and message " + messages + ", " + waits + ", still waited for its button") + (stuck ? ", and no button had answered" : "") + ". Screens: " + string.Join(", ", Views()) + ". " + Held.Line(), !due && waits == null && !stuck);
         }
 
         internal static IEnumerator ToTheBoard(string folder, Action<string> say)

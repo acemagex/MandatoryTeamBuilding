@@ -619,6 +619,7 @@ namespace ShipCoop
             return door == null ? "no door" : (bool)AccessTools.Field(typeof(ProcessMasterJackEntry), "mIsBlocked").GetValue(door) ? "closed" : "open";
         }
         static string Suit() { var suit = CrewTest.InScene<HUDRebootController>(); return suit == null ? "no suit" : AccessTools.Field(typeof(HUDRebootController), "mRebootState").GetValue(suit).ToString(); }
+        static bool Blinks() { var suit = CrewTest.InScene<HUDRebootController>(); return suit != null && Convert.ToInt32(AccessTools.Field(typeof(HUDRebootController), "mRandomCycleState").GetValue(suit)) != 0; }   // it goes off and on by itself
         static string StrikeNow() { return "goals counted here " + Story.Times(Finished) + ", way home " + Door() + ", suit " + Suit() + ", " + ShiftNow(); }
 
         // What a guest's career must not take from it. The two awards and the rail gate have names of their own.
@@ -649,6 +650,11 @@ namespace ShipCoop
                 yield return Look(4);
                 Say("GOAL " + goal + " of the host's: due " + List(sDue) + ", talking " + Talks() + ", " + StrikeNow(), Story.Times(Finished) == goal && Talks() && sDue.Contains("PATCon_CMP_A3_SC07_IndustrialAction_Goal0" + goal + "_Complete"));
                 CareerTest.Shot(folder, 1 + goal);
+                if (goal != 3) continue;
+                yield return Until(() => Story.Times(Goal + "Suit_Off") > 0 && Suit() == "Off", 40);   // its talk takes the suits off for 15 seconds
+                var went = Suit(); CareerTest.Shot(folder, 8);
+                yield return Until(() => Suit() == "On", 30);
+                Say("THE SUIT goes off in its talk and comes back: " + went + ", then " + StrikeNow(), went == "Off" && Suit() == "On");
             }
             yield return Until(() => GameSession.CurrentGameState == State.GameComplete, 300);
             Say("THE END comes with the host's: " + ShiftNow() + ", suits went off " + Story.Times(Goal + "Suit_Off") + ", salvage sites " + Story.Times(Goal + "SalvageSite_Off") + ". Switches: " + List(sSwitches),
@@ -673,13 +679,14 @@ namespace ShipCoop
             yield return Until(() => Story.Times(Triggered) > 0, 30);
             yield return Look(2);
             Say("IN THE MIDDLE: due " + List(sDue) + ", talking " + Talks() + ", " + StrikeNow(), Story.Times(Triggered) == 1 && Story.Times(Finished) == 3 && Door() == "closed" && !Talks() && !sDue.Contains(asks));
-            yield return Until(() => Suit() == "Off", 30);
+            yield return Until(() => Suit() == "Off", 120);   // the game lets 60 to 90 seconds go by first
             Say("THE SUITS go off by themselves after the third goal: " + StrikeNow(), Suit() == "Off");
             CareerTest.Shot(folder, 1);
             Forget();
             HazardTest.Order(coop, 30, Vector3.zero, 4);
             yield return Until(() => Story.Times(off) > 0, 60);
             yield return Look(8);
+            yield return Until(() => Suit() == "Off", 15);
             Say("THE FOURTH GOAL: due " + List(sDue) + ", talking " + Talks() + ", salvage sites off " + Story.Times(off) + " and on " + Story.Times(on) + ", " + StrikeNow(), Story.Times(Finished) == 4 && Talks() && Story.Times(off) > 0 && Story.Times(on) == 0 && Suit() == "Off" && Door() == "closed");
             CareerTest.Shot(folder, 2);
 
@@ -689,7 +696,7 @@ namespace ShipCoop
             CareerTest.Shot(folder, 3);
             var had = Story.Times(on);
             yield return Look(80);   // the talk that has begun goes on to its end, and would switch things again
-            Say("AND IT STAYS SO: salvage sites on " + Story.Times(on) + ", " + StrikeNow(), Door() == "open" && Suit() == "On" && Story.Times(on) == had && Campaign.AtWork);
+            Say("AND IT STAYS SO: salvage sites on " + Story.Times(on) + ", the suit goes off by itself " + Blinks() + ", " + StrikeNow(), Door() == "open" && Suit() == "On" && !Blinks() && Story.Times(on) == had && Campaign.AtWork);
             sSince = -1;
             NothingOf(before);
         }
