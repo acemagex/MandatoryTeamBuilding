@@ -124,6 +124,14 @@ namespace ShipCoop
             // What another thread still looks for when the belly is hit is for nobody.
             var waits = new List<Action>(); w = new Hurting(waits.Add, StomachClip()); w.Hit(InLimb(Bones.LeftHip, 0.4f, P3.Ahead)).For(0.3f); w.Hit(InBelly(Palms, 0)).For(0.1f); waits[0](); w.For(1.5f); Check(waits.Count == 1 && w.Hurts.Flinch.Hand(false)?.Bone == Bones.Pelvis && w.Off(false) < 0.005f, "the hand is on the belly and not on the leg");
             w = new Hurting(stomach: StomachClip()) { Left = new Grip { On = true, Number = 1, At = new P3(-0.25f, 1.3f, 0.45f) } }; w.For(1); w.Hit(InBelly(Palms, 0)).For(1); Check(w.Off(false) > 0.1f && w.Off(true) < 0.005f, "a hand that holds a part keeps it"); w.Left = new Grip(); w.For(1); Check(w.Off(false) < 0.03f, "and comes once it has let go: " + w.Off(false));
+            w = new Hurting(stomach: StomachClip()); w.Hit(InLimb(Bones.LeftHip, 0.4f, P3.Ahead)).For(2); w.Hit(InBelly(Palms, 0)).For(0.5f); Check(w.Off(true) < 0.005f && w.Off(false) > 0.02f, "the hand that was free is there when he has folded, and the one at the thigh takes its time: " + w.Off(true) + " and " + w.Off(false));
+            // A shot arm is held in front of the chest. From there its hand comes down on the belly from ahead, and never through it.
+            foreach (var arm in new[] { Bones.LeftShoulder, Bones.RightShoulder })
+            {
+                w = new Hurting(stomach: StomachClip()); w.Hit(InLimb(arm, 0.5f, P3.Ahead)).For(2); w.Hit(InBelly(Palms, 0)); var hand = arm + 2; float Ahead() { var j = w.Motion.Joints; return (j.Turned(Bones.Pelvis).Back * (j.At(hand) - j.At(Bones.Pelvis))).Z; } var from = Ahead();
+                var way = new List<float>(); for (var i = 0; i < 90; i++) { w.Step(); way.Add(Ahead()); } var most = Math.Min(from, way[89]) - way.Min();
+                Check(most < 0.02f, Bones.Names[hand] + " is " + most + " m further back than where it came from and where it lies, " + way.IndexOf(way.Min()) / 60f + " s after the hit");
+            }
             w = new Hurting(stomach: StomachClip()) { ClipHands = 1 }; w.Hit(InBelly(Palms, 0)).For(1); Check(w.Off(true) > 0.1f && w.Off(false) > 0.1f, "a clip that wants the hands has them");
             w = new Hurting(stomach: StomachClip()).Lose(RightLegOff); w.For(2.5f); w.Hit(InBelly(Palms, 0)).For(1); Check(w.Hurts.Flinch.Holds && !w.Hurts.Flinch.Whole && Math.Min(w.Off(true), w.Off(false)) < 0.02f, "who holds a stump goes on with that");
             w = new Hurting(stomach: StomachClip()); w.Hit(InBelly(Palms, 0)).For(1); w.Lose(LeftLegOff).For(2); Check(w.Hurts.Flinch.Holds && !w.Hurts.Flinch.Whole && w.Off(false) < 0.02f, "and a leg that comes off meanwhile takes the hand: " + w.Off(false));

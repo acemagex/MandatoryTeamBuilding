@@ -530,10 +530,11 @@ The owner, 31 December 2026: the new stomach hit is in, "it is refined enough fo
 - **Trunk, shoulders and head go as in the clip.** The head does so only for the others and until the player looks around, as with any hole. **The legs are left to whatever plays:** in the clip they are the idle's.
 - **Each hand is where the clip's hips see it** (`Bones.Pelvis`). While they press, the palms move by 1 cm there and by 10 cm as the chest sees them. So they stay on the belly when he looks around or a thruster fires. There is no search.
 - **Each follows the clip until it lets go of the belly,** the right one at 2.9 s and the left one at 3.1. From there it goes straight to where it floats, in 0.75 s. In the clip both go on to hang beside him, the left one nearly 3 cm into the pouch, and in the game they would have to come up from there.
-- **They come in 0.35 s,** as the clip begins with both hands in front of him. One that is just at another hole takes 0.75 s, and one that comes from a leg 1.2 s, or its elbow would snap.
+- **They come in 0.35 s,** as the clip begins with both hands in front of him. One that is just at another hole takes 0.75 s, and one that comes from a leg 1.2 s, or its elbow would snap. A hand that comes from somewhere else goes straight to where it will lie, and not after the clip's hand: that one comes from well in front of him, and on the way there from a shot arm it pushed the hand 7 cm into the belly.
 - **The jerk stays:** it is over before he has folded, and marks the moment of the hit. **The breathing is left out.** It would lift the palms off the belly, and the clip has a life of its own.
 - **Hit there again** while it plays, he goes on from where both hands lie on him, and doesn't straighten up in between. Any other hole, or a limb that comes off, takes over as always.
 - **Without the clip** the six poses play, and a hand is looked for.
+- **Measured on the suit,** in every frame, as the code plays it: the palms lie on the clip's place from 0.35 s on. The right hand is at most 1.5 cm in the suit and the left one 2.6, the clip's own are 1.5 and 2.7. While they lie there, no hand is more than 4 mm deeper than in the clip. The left forearm is 3.4 cm in, and in the clip 2.7. The fastest joint turns by 14.7° in 1/30 s.
 
 ### A stump, held by the code alone
 

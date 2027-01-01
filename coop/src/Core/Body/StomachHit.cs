@@ -15,12 +15,13 @@ namespace ShipCoop
         const float Still = 1.33f;                  // in the middle of the time that they lie still
         const float Fades = 0.5f;                   // seconds before and after the clip's end in which it goes over to what plays
         // How long a hand takes to it, against any other hole. In the clip they are in front of him from the start, so 0.35 s. One that may just be at another hole, or on its way back, takes its time, and most of all from a leg, or its elbow would snap.
+        // And it goes straight to where it will lie once he is folded. In the clip a hand comes from well in front of him: one that went after it there, by way of where it was, was pushed 7 cm into the belly.
         public const float Quick = 0.47f, FromLeg = 1.6f;
         // When each hand leaves the clip and goes back to what plays: as it lets go of the belly there. In the clip it goes on to hang beside him, on the left nearly 3 cm into the pouch. In the game it floats up in front of him, so from there it would go through the pouch once more, and with a second hole the elbow would go round behind him.
         const float LeavesRight = 2.9f, LeavesLeft = 3.1f;
         static readonly P3 sPalm = new P3(0.085f, -0.036f, 0);   // the middle of the palm's skin, from the right wrist
 
-        readonly IBodyMove mMove; readonly Joints mJoints; readonly BodyPose mPose = new BodyPose(); float mTakes = 1; readonly Press[] mHands = { new Press { Until = LeavesRight }, new Press { Until = LeavesLeft } };   // the right one first
+        readonly IBodyMove mMove; readonly Joints mJoints; readonly BodyPose mPose = new BodyPose(); readonly float[] mTakes = { 1, 1 }; readonly bool[] mComes = new bool[2]; readonly Press[] mHands = { new Press { Until = LeavesRight }, new Press { Until = LeavesLeft } };   // the right one first. mComes: from somewhere else, and not from rest
 
         public StomachHit(Skeleton body, IBodyMove move)
         {
@@ -50,10 +51,11 @@ namespace ShipCoop
             return least;
         }
 
-        // The hands for a new hole: they go along with every At from now on. null: that one doesn't come. takes: Quick, FromLeg or 1.
-        public Press[] Hands(int number, bool right, bool left, float takes)
+        // The hands for a new hole: they go along with every At from now on. null: that one doesn't come. rightTakes, leftTakes: Quick for one that was at rest, or else FromLeg or 1. goesOn: the clip plays already, for a hole before this one.
+        public Press[] Hands(int number, bool right, bool left, float rightTakes, float leftTakes, bool goesOn)
         {
-            mTakes = takes; for (var i = 0; i < 2; i++) { mHands[i].Number = number * 4 + 1; mHands[i].Lets = false; } return new[] { right ? mHands[0] : null, left ? mHands[1] : null };
+            mTakes[0] = rightTakes; mTakes[1] = leftTakes; for (var i = 0; i < 2; i++) { mHands[i].Number = number * 4 + 1; mHands[i].Lets = false; if (!goesOn) mComes[i] = mTakes[i] > Quick; }
+            At(Folded); return new[] { right ? mHands[0] : null, left ? mHands[1] : null };
         }
 
         // Looks at the clip at a moment: Turn, Bows and the hands are from there.
@@ -63,9 +65,9 @@ namespace ShipCoop
             var hips = mJoints.Turned(Bones.Pelvis).Back; var chest = mJoints.Turned(Bones.Spine3).Back;
             for (var i = 0; i < 2; i++)
             {
-                var h = mHands[i]; if (seconds > h.Until) continue;   // it goes from where it let go, and not from where the clip takes it then
+                var h = mHands[i]; if (seconds > h.Until || (mComes[i] && seconds < Folded)) continue;   // it goes back from where it let go, and not from where the clip takes it then. And what comes from elsewhere has its place there from the start, from Hands
                 int hand = i == 0 ? Bones.RightHand : Bones.LeftHand, first = hand - 2; var stands = mJoints.Turned(hand);
-                h.At = hips * (mJoints.At(hand) - mJoints.At(Bones.Pelvis)); h.Turn = (hips * stands).Unit; h.Wrist = mPose.Turn[hand]; h.Elbow = chest * (mJoints.At(first + 1) - mJoints.At(first)).Unit; h.Takes = seconds > h.Until - 0.2f ? 1 : mTakes;   // back again it takes its time
+                h.At = hips * (mJoints.At(hand) - mJoints.At(Bones.Pelvis)); h.Turn = (hips * stands).Unit; h.Wrist = mPose.Turn[hand]; h.Elbow = chest * (mJoints.At(first + 1) - mJoints.At(first)).Unit; h.Takes = seconds > h.Until - 0.2f ? 1 : mTakes[i];   // back again it takes its time
                 for (var k = 0; k < Bones.Fingers; k++) h.Fingers[k] = mPose.Turn[hand + 1 + k];
             }
         }
