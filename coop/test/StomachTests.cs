@@ -13,6 +13,7 @@ namespace ShipCoop
             Test("the whole move plays for a hole in the front of the belly, and for no other", StomachFits);
             Test("a hand with a tool in it, or one that is gone, stays away, and the other one does its part", StomachHands);
             Test("trunk and hands go as in the clip, so no hand is deeper in the suit than there, and the legs go on as they play", StomachFollows);
+            Test("a left hand alone lays all its fingers down, and two together lie as in the clip", StomachFingers);
             Test("nothing snaps, not even when another hole comes before it or after it", StomachSmooth);
             Test("hit again in the belly he stays folded, and any other hole gets the poses", StomachAgain);
             Test("after it everything is as before, at 30 and at 144 frames a second too", StomachEnds);
@@ -61,12 +62,37 @@ namespace ShipCoop
                     foreach (var hand in new[] { Bones.RightHand, Bones.LeftHand })
                     {
                         if (tool && hand == Bones.RightHand) continue; Close(On(j, hand), On(clip, hand), 0.004, "a wrist" + when); Close(On(j, hand - 1), On(clip, hand - 1), 0.01, "an elbow" + when);
-                        Check(Q4.Apart(j.Turned(Bones.Pelvis).Back * j.Turned(hand), clip.Turned(Bones.Pelvis).Back * clip.Turned(hand)) < 1.5f, "a hand has turned" + when); if (at > 0.9f && at < 2.3f) for (var k = 1; k <= Bones.Fingers; k++) Check(Q4.Apart(j.Pose.Turn[hand + k], pose.Turn[hand + k]) < 3, Bones.Names[hand + k] + when);
+                        Check(Q4.Apart(j.Turned(Bones.Pelvis).Back * j.Turned(hand), clip.Turned(Bones.Pelvis).Back * clip.Turned(hand)) < 1.5f, "a hand has turned" + when); if (at > 0.9f && at < 2.3f) for (var k = tool ? 7 : 1; k <= Bones.Fingers; k++) Check(Q4.Apart(j.Pose.Turn[hand + k], pose.Turn[hand + k]) < 3, Bones.Names[hand + k] + when);   // alone, its index and middle finger lie elsewhere: StomachFingers
                     }
                 }
             }
             // The legs are whatever plays. With the poses they are drawn up.
             var hit = new Reacting(StomachClip()) { Exact = true }.Hit(InBelly(Palms, 0)); for (var i = 0; i < 240; i++) { hit.Step(); foreach (var b in new[] { Bones.LeftHip, Bones.LeftKnee, Bones.LeftFoot, Bones.RightHip, Bones.RightKnee, Bones.RightFoot }) Check(Q4.Apart(hit.Pose.Turn[b], Hanging().Turn[b]) < 0.05f, Bones.Names[b] + " leaves what plays"); }
+        }
+
+        // Person with fingers as on the suit, to half a centimetre: their own lie too near each other to show that one stands off.
+        static Skeleton Handed()
+        {
+            var at = (P3[])Person().Rest.Clone(); var fingers = new[]   // index, middle, pinky, ring
+            {
+                new P3(0.12f, -0.005f, 0.065f), new P3(0.17f, -0.02f, 0.085f), new P3(0.2f, -0.03f, 0.1f), new P3(0.125f, -0.005f, 0.045f), new P3(0.185f, -0.02f, 0.055f), new P3(0.22f, -0.03f, 0.065f),
+                new P3(0.125f, -0.005f, -0.005f), new P3(0.17f, -0.025f, -0.01f), new P3(0.195f, -0.035f, -0.01f), new P3(0.125f, -0.005f, 0.02f), new P3(0.18f, -0.02f, 0.02f), new P3(0.215f, -0.03f, 0.025f)
+            };
+            foreach (var hand in new[] { Bones.LeftHand, Bones.RightHand }) for (var k = 0; k < fingers.Length; k++) at[hand + 1 + k] = at[hand] + new P3(hand == Bones.LeftHand ? -fingers[k].X : fingers[k].X, fingers[k].Y, fingers[k].Z);
+            return new Skeleton(at, Person().Eyes, Person().Standing);
+        }
+
+        static void StomachFingers()
+        {
+            const float Near = 0.06f; var body = Handed(); float Gap(Reacting h) => Presses.Gap(body, h.Motion.Pose, false);
+            void Lies(Reacting h, float seconds, string what) { for (var i = 1; i <= seconds * 60; i++) { h.Step(); Check(Gap(h) < Near, what + ": two fingertips are " + Gap(h) + " m apart, " + i / 60f + " s later"); } }
+            Lies(new Reacting(StomachClip()) { Tool = true }.Hit(InBelly(Palms, -0.05f)), 5, "with a tool in the right hand"); Lies(Whole().Hit(InBelly(Palms, -0.05f), right: false), 5, "without the right arm");
+            // In the clip two of them lie on the right hand. So it has to be there, and when it goes they come down.
+            var both = Whole().Hit(InBelly(Palms, 0)); both.For(1.2f); Check(Gap(both) > 0.08f, "on the other hand they are higher: " + Gap(both)); both.Tool = true; var was = (Q4[])both.Motion.Pose.Turn.Clone();
+            for (var i = 1; i <= 60; i++) { both.Step(); for (var k = 1; k <= Bones.Fingers; k++) { var joint = Bones.LeftHand + k; var by = Q4.Apart(was[joint], both.Motion.Pose.Turn[joint]); Check(by < 12.5f, Bones.Names[joint] + " turns by " + by + " degrees in one frame, " + i / 60f + " s after a tool came"); was[joint] = both.Motion.Pose.Turn[joint]; } }
+            Lies(both, 2, "once the right hand has a tool");
+            // And so it is when they come up a little, by the map of the suit.
+            var w = new Hurting(stomach: StomachClip()) { Tool = true }; w.Hit(InBelly(Palms, -0.05f)); for (var i = 0; i < 180; i++) { w.Step(); var gap = Presses.Gap(body, w.Motion.Pose, false); Check(gap < 0.065f, "with the map of the suit: " + gap + " m, " + i / 60f + " s after the hit"); }
         }
 
         static void StomachSmooth()

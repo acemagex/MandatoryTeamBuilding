@@ -22,10 +22,13 @@ namespace ShipCoop
         static readonly P3 sPalm = new P3(0.085f, -0.036f, 0);   // the middle of the palm's skin, from the right wrist
 
         readonly IBodyMove mMove; readonly Joints mJoints; readonly BodyPose mPose = new BodyPose(); readonly float[] mTakes = { 1, 1 }; readonly bool[] mComes = new bool[2]; readonly Press[] mHands = { new Press { Until = LeavesRight }, new Press { Until = LeavesLeft } };   // the right one first. mComes: from somewhere else, and not from rest
+        readonly float[] mUp;   // In the clip the left index and middle finger lie on the right hand, bent back by 60 degrees. Without that they stood in the air. So then they lie on the suit beside the ring finger, this many degrees above it
 
-        public StomachHit(Skeleton body, IBodyMove move)
+        // girth: of the whole suit, or null. By that the left hand's fingers are laid down when it is alone.
+        public StomachHit(Skeleton body, IBodyMove move, Girth girth = null)
         {
             mMove = move; mJoints = new Joints(body); foreach (var h in mHands) { h.Bone = Bones.Pelvis; h.Since = 0; h.Fingers = new Q4[Bones.Fingers]; }
+            At(Folded); mUp = Presses.Beside(girth, mJoints, false); mHands[1].Alone = new Q4[Bones.Fingers];
         }
 
         public float Leaves => mMove.Seconds - Fades;
@@ -69,6 +72,7 @@ namespace ShipCoop
                 int hand = i == 0 ? Bones.RightHand : Bones.LeftHand, first = hand - 2; var stands = mJoints.Turned(hand);
                 h.At = hips * (mJoints.At(hand) - mJoints.At(Bones.Pelvis)); h.Turn = (hips * stands).Unit; h.Wrist = mPose.Turn[hand]; h.Elbow = chest * (mJoints.At(first + 1) - mJoints.At(first)).Unit; h.Takes = seconds > h.Until - 0.2f ? 1 : mTakes[i];   // back again it takes its time
                 for (var k = 0; k < Bones.Fingers; k++) h.Fingers[k] = mPose.Turn[hand + 1 + k];
+                if (h.Alone != null) for (var k = 0; k < Bones.Fingers; k++) { var like = k < 6 ? h.Fingers[Presses.Ring + k % 3] : h.Fingers[k]; h.Alone[k] = k < 6 && k % 3 == 0 ? Presses.Lifted(false, mUp[k / 3]) * like : like; }
             }
         }
 
