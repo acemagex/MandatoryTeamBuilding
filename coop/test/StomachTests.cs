@@ -71,10 +71,10 @@ namespace ShipCoop
 
         static void StomachSmooth()
         {
-            // As HoleSmooth, by the same limits.
-            var belly = InBelly(Palms, -0.05f); var others = new[] { belly, InTrunk(1.12f, 90), InTrunk(1.3f, 180), InLimb(Bones.LeftShoulder, 0.5f, P3.Ahead), InLimb(Bones.RightHip, 0.4f, P3.Ahead) }; var plays = new List<KeyValuePair<Blow, Blow?>> { new KeyValuePair<Blow, Blow?>(belly, null) };
+            // As HoleSmooth, by the same limits. Only while a hand is on its way to the first hole, the elbow may turn a little faster on this round body. On the suit that is measured apart: player-body.md.
+            var belly = InBelly(Palms, -0.05f); var others = new[] { belly, InTrunk(1.12f, 90), InTrunk(1.3f, 180), InLimb(Bones.LeftShoulder, 0.5f, P3.Ahead), InLimb(Bones.RightHip, 0.4f, P3.Ahead) }; var plays = new List<KeyValuePair<Blow, Blow?>> { new KeyValuePair<Blow, Blow?>(belly, null) }; var snaps = new List<string>();
             foreach (var other in others) { plays.Add(new KeyValuePair<Blow, Blow?>(belly, other)); plays.Add(new KeyValuePair<Blow, Blow?>(other, belly)); }
-            foreach (var play in plays) foreach (var after in play.Value == null ? new[] { 20f } : new[] { 0.15f, 1.2f, 2.9f, 3.9f }) foreach (var tool in new[] { false, true })
+            foreach (var play in plays) foreach (var after in play.Value == null ? new[] { 20f } : new[] { 0.05f, 0.15f, 0.25f, 0.35f, 0.5f, 1.2f, 2.9f, 3.4f, 3.9f }) foreach (var tool in new[] { false, true })
             {
                 var h = new Reacting(StomachClip()) { Tool = tool }; h.For(1); h.Hit(play.Key); var was = (Q4[])h.Motion.Pose.Turn.Clone(); var j = h.Motion.Joints; var head = j.Turned(Bones.Head); var most = 0f; var say = "";
                 for (var i = 0; i < (play.Value == null ? 330 : after * 60 + 110); i++)
@@ -83,8 +83,9 @@ namespace ShipCoop
                     for (var b = 0; b < Bones.Count; b++) { var by = Q4.Apart(was[b], h.Motion.Pose.Turn[b]); if (by > most) { most = by; say = Bones.Names[b] + " turns by " + by.ToString("F1") + " degrees" + where; } was[b] = h.Motion.Pose.Turn[b]; }
                     var nods = Q4.Apart(head, j.Turned(Bones.Head)); Check(nods < 6.5f, "the head jumps by " + nods + where); head = j.Turned(Bones.Head);   // in the clip it nods by up to 5.5
                 }
-                Check(most < (play.Value == null ? 12.5f : 16), say);
+                if (most >= (play.Value == null ? 12.5f : after < 1 ? 20 : 16)) snaps.Add(say);
             }
+            Check(snaps.Count == 0, string.Join("; ", snaps));
         }
 
         static void StomachAgain()

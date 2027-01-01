@@ -63,7 +63,8 @@ namespace ShipCoop
             var hips = mJoints.Turned(Bones.Pelvis).Back; var chest = mJoints.Turned(Bones.Spine3).Back;
             for (var i = 0; i < 2; i++)
             {
-                var h = mHands[i]; int hand = i == 0 ? Bones.RightHand : Bones.LeftHand, first = hand - 2; var stands = mJoints.Turned(hand);
+                var h = mHands[i]; if (seconds > h.Until) continue;   // it goes from where it let go, and not from where the clip takes it then
+                int hand = i == 0 ? Bones.RightHand : Bones.LeftHand, first = hand - 2; var stands = mJoints.Turned(hand);
                 h.At = hips * (mJoints.At(hand) - mJoints.At(Bones.Pelvis)); h.Turn = (hips * stands).Unit; h.Wrist = mPose.Turn[hand]; h.Elbow = chest * (mJoints.At(first + 1) - mJoints.At(first)).Unit; h.Takes = seconds > h.Until - 0.2f ? 1 : mTakes;   // back again it takes its time
                 for (var k = 0; k < Bones.Fingers; k++) h.Fingers[k] = mPose.Turn[hand + 1 + k];
             }

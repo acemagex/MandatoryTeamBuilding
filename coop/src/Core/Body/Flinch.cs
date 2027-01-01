@@ -28,7 +28,7 @@ namespace ShipCoop
         float mTime, mSince;               // seconds since the hit, for the breath and the head: mAt goes back and forth while he holds a stump. And since this began, in which it takes over from what was there before
         Stump mStump; bool mClosed, mBack; float mRate = 1; readonly P3[] mMore = new P3[2]; float mLifts; readonly float[] mFree = new float[2];   // mMore: how much further the hip and the knee of a leg that is off go, and mLifts: how far that has come. mFree: how far each arm is brought forward, the right one first
         Blow mShot; float mShotAt = float.MaxValue;   // a hole that came while he holds a stump
-        readonly StomachHit mStomach; bool mWhole;   // the whole move for the belly, or null without its clip. mWhole: it plays, and not the poses
+        readonly StomachHit mStomach; bool mWhole, mLeads;   // the whole move for the belly, or null without its clip. mWhole: it plays, and not the poses. mLeads: a hand has set out for something since he was calm
 
         // poses: null when the clip isn't there. Then nothing ever moves. stomach: the whole move for the belly. Without it a hole there gets the poses, too.
         public Flinch(Skeleton body, IBodyMove poses, IBodyMove stomach = null)
@@ -46,7 +46,7 @@ namespace ShipCoop
         public int Number { get; private set; }      // another one for each hole
         public Blow Blow => mBlow;
 
-        public void End() { mAt = mShotAt = float.MaxValue; mWhole = false; mMuch = Bows = mFree[0] = mFree[1] = 0; mStump = new Stump(); }
+        public void End() { mAt = mShotAt = float.MaxValue; mWhole = mLeads = false; mMuch = Bows = mFree[0] = mFree[1] = 0; mStump = new Stump(); }
 
         // A hole that has just come. One that comes while the body still reacts to another takes over from there.
         // right, left: which hands are there and have nothing else to do. False: the hands have nothing to do for it.
@@ -54,7 +54,7 @@ namespace ShipCoop
         {
             if (mKeys == null || Bones.Limb(blow.Bone) == 5) return false;   // that kills
             if (Holds) { mShot = blow; mShotAt = 0; return false; }   // who holds a stump doesn't let go for a hole: the part that was hit gives way, and that's all
-            right &= !tool; mStump = new Stump(); mBusy = tool; var whole = mStomach != null && mStomach.Fits(blow, right, left); var takes = !On ? StomachHit.Quick : Bones.IsLeg(mBlow.Bone) ? StomachHit.FromLeg : 1; Starts(feel, blow, false, whole); if (whole) Lead(Number, mStomach.Hands(Number, right, left, takes)); return true;
+            right &= !tool; mStump = new Stump(); mBusy = tool; var whole = mStomach != null && mStomach.Fits(blow, right, left); var takes = !mLeads ? StomachHit.Quick : Bones.IsLeg(mBlow.Bone) ? StomachHit.FromLeg : 1; Starts(feel, blow, false, whole); if (whole) Lead(Number, mStomach.Hands(Number, right, left, takes)); return true;
         }
 
         // A limb that has just come off, as Stumps gives it.
@@ -183,7 +183,7 @@ namespace ShipCoop
         // The arm with a tool in it needs nothing: it lies on that side of the body already, and pressing would bring it 2 cm nearer to a hole there at most.
         Press[] mHands; int mHandsOf; public void Lead(int number, Press[] hands) { mHands = hands; mHandsOf = number; }
         public void Lead(int number, StumpHold held) { Lead(number, held.Hands); if (number != Number) return; mMore[0] = held.Hip; mMore[1] = held.Knee; mLifts = 0; }
-        public Press Hand(bool right) { var h = On && mHands != null && mHandsOf == Number ? mHands[right ? 0 : 1] : null; if (h == null || mAt < h.Since) return null; h.Lets = mAt >= h.Until; if (!mWhole) Eases(h, right); return h; }
+        public Press Hand(bool right) { var h = On && mHands != null && mHandsOf == Number ? mHands[right ? 0 : 1] : null; if (h == null || mAt < h.Since) return null; h.Lets = mAt >= h.Until; mLeads = true; if (!mWhole) Eases(h, right); return h; }
 
         // Nobody holds a wound with the same force all the time: hands that never moved on it looked like a statue's. With the breath the palm comes up by a few millimetres and the elbow goes out, and each finger lets go and presses again in its own time. Only ever away from the suit, so nothing sinks in deeper than Presses found it.
         void Eases(Press h, bool right)
