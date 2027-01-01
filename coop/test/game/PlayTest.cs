@@ -631,14 +631,15 @@ namespace ShipCoop
                 say("Bumping into them at " + speed + " m/s: hits " + (coop.Bump.Hits - hits) + ", nearest " + nearest.ToString("F2") + " m, then " + last.ToString("F2") + " m/s, health " + health + " then " + Health() + Verdict(coop.Bump.Hits > hits && nearest > 0.1f && last < 0.1f && Health() == health));
             }
 
-            // They fly into us.
+            // They fly into us. We take over their speed, and "Speed apart" on top of it so that we come apart. A tenth more, as their speed is read from where they are shown.
+            const float theirs = 2; var limit = (theirs + Dials.Bump.Part) * 1.1f;
             BeamTest.Aim(body, here, here + way);
             yield return Steps.Seconds(0.5f);
             BeamTest.Aim(body, here, here + way);
             var before = coop.Bump.Hits; var pushed = 0f;
-            yield return Glide(coop, here + way * 2.5f, here + way * 0.2f, 2, () => pushed = Mathf.Max(pushed, -Vector3.Dot(body.velocity, way)));
+            yield return Glide(coop, here + way * 2.5f, here + way * 0.2f, theirs, () => pushed = Mathf.Max(pushed, -Vector3.Dot(body.velocity, way)));
             for (var until = Time.time + 1; Time.time < until; ) { yield return null; pushed = Mathf.Max(pushed, -Vector3.Dot(body.velocity, way)); }
-            say("They bump into us at 2 m/s: hits " + (coop.Bump.Hits - before) + ", pushed away at up to " + pushed.ToString("F2") + " m/s, now " + Vector3.Distance(eyes.position, coop.BodyOf(them).position).ToString("F2") + " m apart" + Verdict(coop.Bump.Hits > before && pushed > 0.5f && pushed < 3 && Health() == health));
+            say("They bump into us at " + theirs + " m/s: hits " + (coop.Bump.Hits - before) + ", pushed away at up to " + pushed.ToString("F2") + " m/s, where " + limit.ToString("F2") + " is allowed, now " + Vector3.Distance(eyes.position, coop.BodyOf(them).position).ToString("F2") + " m apart" + Verdict(coop.Bump.Hits > before && pushed > 0.5f && pushed < limit && Health() == health));
 
             // Held in place with them inside us: no room.
             Order(coop, 1, here + way * 2.5f);

@@ -6,6 +6,7 @@ using System.Collections;
 using System.Diagnostics;
 using System.IO;
 using BBI.Unity.Game;
+using HarmonyLib;
 using UnityEngine;
 
 namespace ShipCoop
@@ -46,10 +47,10 @@ namespace ShipCoop
             yield return Record("nothing", () => { });
             var nothing = Most;
             yield return Record("own", () => OurSounds.Own(Heard.Break));
-            var own = Most;
+            var own = Most; var bone = OurSounds.Last;
             Check("a bone of one's own is heard", own > nothing + 6 && OurSounds.Last.EndsWith("_own"), Db(own) + ", and " + Db(nothing) + " without it");
             Set("settings_vol_sfx", 0.5f);
-            yield return Record("own-half", () => OurSounds.Own(Heard.Break));
+            yield return Record("own-half", () => Again(bone));
             Check("softer at half the volume for effects", Most < own - 3 && Most > own - 10, Db(Most));
             Set("settings_vol_sfx", 0);
             yield return Record("own-off", () => OurSounds.Own(Heard.Break));
@@ -125,6 +126,9 @@ namespace ShipCoop
             AkSoundEngine.SetState(SoundBank.Hash("In_Pressurised_Area"), SoundBank.Hash(there ? "true" : "false"));
             yield return Steps.Seconds(2.5f);
         }
+
+        // The same recording once more, on this player's own body. The mod never picks one twice in a row, and they aren't equally loud.
+        static void Again(string name) { AkSoundEngine.PostEvent(SoundBank.Hash(name), (GameObject)AccessTools.Method(typeof(OurSounds), "Body").Invoke(null, null)); }
 
         static IEnumerator Record(string name, Action play)
         {
