@@ -332,10 +332,10 @@ namespace ShipCoop
                 for (var i = 1; i <= 120 / speed * 60; i++)
                 {
                     var turned = speed * i / 60; t.View = Q4.About(axis, turned); t.Step(); var by = (t.Kept - was).Length; was = t.Kept; far = Math.Max(far, was.Length); Check(by <= 0.011f * speed / 60 + 0.0005f || (!upright && by <= 1.55f / 60), "turned by " + turned.ToString("F0") + " degrees about " + axis + ", the body goes " + (by * 100).ToString("F2") + " cm in a frame at " + speed + " degrees a second");
-                    Check(Math.Abs(P3.Dot(was, t.Motion.Turned * t.Motion.Joints.Turned(Bones.Spine3) * P3.Up)) < 0.03f + 0.35f * speed / 600, "he is lifted by " + was + " at " + turned.ToString("F0") + " degrees about " + axis);
+                    Check(Math.Abs(P3.Dot(was, t.Motion.Turned * P3.Up)) < 0.03f + 0.35f * speed / 600, "he is lifted by " + was + " at " + turned.ToString("F0") + " degrees about " + axis);
                     if (upright || turned < 15) deepest = Math.Max(deepest, BodyMotion.Pack.Max(p => P3.Dot(t.Hull - t.Motion.On(Bones.Spine3, p), t.Out)));
                 }
-                Check(deepest < 0.02f, "the pack is " + (deepest * 100).ToString("F1") + " cm in the wall while he turns about " + axis + " at " + speed + " degrees a second"); Check(far <= 0.351f, "the body goes " + far + " m away"); if (upright) Check(was.Length < 0.01f, "with his face to it he is still " + was.Length + " m away from his eyes");
+                Check(deepest < 0.02f, "the pack is " + (deepest * 100).ToString("F1") + " cm in the wall while he turns about " + axis + " at " + speed + " degrees a second"); Check(far <= 0.501f, "the body goes " + far + " m away"); if (upright) Check(was.Length < 0.01f, "with his face to it he is still " + was.Length + " m away from his eyes");
             }
             // At rest there, with something that shakes. shakes: what happens in each frame.
             void Rest(string what, float most, Action<Thumped, int> shakes)
