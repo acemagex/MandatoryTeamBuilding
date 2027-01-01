@@ -36,8 +36,8 @@ namespace ShipCoop
         // Another life: whole again, and somewhere else.
         public void End() { mHole = null; Flinch.End(); }
 
-        // In every frame, with the pose that plays: it is changed. tool: one that points where he looks is in the right hand. stumps: as they are now. motion: his.
-        public void Step(BodyFeel feel, float seconds, bool used, Q4 view, bool tool, Stumps stumps, BodyMotion motion, BodyPose pose)
+        // In every frame, with the pose that plays: it is changed. tool: one that points where he looks is in the right hand. stumps: as they are now. motion: his. hands, leftFree: as BodyClips.Hands and LeftFree, how far that pose has the hands to itself, and how much of it is only for changing the tool.
+        public void Step(BodyFeel feel, float seconds, bool used, Q4 view, bool tool, Stumps stumps, BodyMotion motion, BodyPose pose, float hands = 0, float leftFree = 0)
         {
             if (!Can) return; if (seconds > Stale) mHole = null; seconds = Math.Min(seconds, 1); tool &= !stumps.Lost(Bones.RightHand); mOther = tool == mTool ? 0 : mOther + seconds;
             // The last stump that is open is the one to hold, whatever made it that: a cut, a patch kit that closed a later one, a new limb from the kiosk, or a figure that is new. The right hand holds one only without a tool.
@@ -45,7 +45,7 @@ namespace ShipCoop
             else if (number != mHeld || !Flinch.Holds || (mOther > Settles && stumps.Last.Right)) Holds(feel, tool, stumps, motion, pose);
             if (mHole is Blow hole) { mHole = null; Bends(feel, hole, tool, stumps, motion, pose); }
             if (mSearch != null && mSearch.Ready) Take();
-            Flinch.Step(feel, seconds, used, view, pose);
+            float gets = 1 - mGiven, right = mLeg ? 1 : gets; Flinch.Step(feel, seconds, used, view, pose, hands * right, (hands - leftFree) * gets, leftFree * right);   // as Into says it
             if (Flinch.Holds) mLeg = Bones.IsLeg(stumps.Last.Bone); mGiven = Math.Max(0, Math.Min(1, mGiven + (Flinch.Holds ? seconds : -seconds) / Gives));
         }
 

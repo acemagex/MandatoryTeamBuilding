@@ -19,10 +19,12 @@ namespace ShipCoop
             Test("after it everything is as before, at 30 and at 144 frames a second too", StomachEnds);
             Test("without the clip, or with one that can't be right, a hole in the belly gets the six poses", StomachWithout);
             Test("the hands need no search, a grip and a clip that wants them go first, and a stump keeps its hand", StomachInPlay);
+            Test("a hand that leaves the wound for a tool goes round the thigh, and softly", StomachFetches);
             Test("the head goes with the clip only for the others, and until the player looks around", StomachHead);
         }
 
-        static IBodyMove sStomach; static IBodyMove StomachClip() => sStomach ??= ClipStore.Own(w => throw new Exception(w))[StomachHit.Name] ?? throw new Exception("the clip isn't there");
+        static ClipStore sOwnClips; static ClipStore OwnClips() => sOwnClips ??= ClipStore.Own(w => throw new Exception(w));
+        static IBodyMove sStomach; static IBodyMove StomachClip() => sStomach ??= OwnClips()[StomachHit.Name] ?? throw new Exception("the clip isn't there");
         static Reacting Whole() => new Reacting(StomachClip());
 
         // Straight from ahead, at this height and so far to the right. This body's arms are plain ones, so its palms come down on 0.92 m; the suit's do at 1.02.
@@ -161,6 +163,45 @@ namespace ShipCoop
             w = new Hurting(stomach: StomachClip()) { ClipHands = 1 }; w.Hit(InBelly(Palms, 0)).For(1); Check(w.Off(true) > 0.1f && w.Off(false) > 0.1f, "a clip that wants the hands has them");
             w = new Hurting(stomach: StomachClip()).Lose(RightLegOff); w.For(2.5f); w.Hit(InBelly(Palms, 0)).For(1); Check(w.Hurts.Flinch.Holds && !w.Hurts.Flinch.Whole && Math.Min(w.Off(true), w.Off(false)) < 0.02f, "who holds a stump goes on with that");
             w = new Hurting(stomach: StomachClip()); w.Hit(InBelly(Palms, 0)).For(1); w.Lose(LeftLegOff).For(2); Check(w.Hurts.Flinch.Holds && !w.Hurts.Flinch.Whole && w.Off(false) < 0.02f, "and a leg that comes off meanwhile takes the hand: " + w.Off(false));
+        }
+
+        // As PlayerBody has it: his clips play, and the one for changing a tool takes the hands. Hurting has only a body that hangs.
+        sealed class Fetching
+        {
+            public readonly WoundHold Hurts; public readonly Stumps Stumps = new Stumps(); public readonly BodyMotion Motion = new BodyMotion(Person()); public Tool Tool; readonly BodyFeel mFeel = new BodyFeel(); readonly BodyClips mClips = new BodyClips(OwnClips(), Person());
+            public Fetching(IBodyMove stomach) { Hurts = new WoundHold(Person(), new SixPoses(), PlainGirth(), null, null, stomach); For(0.5f); }
+            public Joints Step()
+            {
+                mClips.Step(mFeel, 1 / 60f, Push.None, Tool); var has = mClips.Shown != Tool.None; Hurts.Step(mFeel, 1 / 60f, false, Q4.None, has, Stumps, Motion, mClips.Pose, mClips.Hands, mClips.LeftFree);
+                var now = new BodyInput { Seconds = 1 / 60f, Eyes = new P3(0, 1.7f, 0), View = Q4.None, Tool = has, ClipHands = mClips.Hands, LeftFree = mClips.LeftFree, ClipHead = mClips.Head, ClipLegs = mClips.Legs }; Hurts.Into(ref now); Motion.Step(mFeel, now, mClips.Pose); return Motion.Joints;
+            }
+            public void For(float seconds) { for (var i = (int)Math.Round(seconds * 60); i > 0; i--) Step(); }
+
+            // How far the right hand with all its fingers is from the middle of the right thigh.
+            public float FromThigh()
+            {
+                var j = Motion.Joints; P3 hip = j.At(Bones.RightHip), thigh = j.At(Bones.RightKnee) - hip; var least = float.MaxValue;
+                for (var k = 0; k <= Bones.Fingers; k++) { var at = j.At(Bones.RightHand + k) - hip; least = Math.Min(least, (at - thigh * Math.Max(0, Math.Min(1, P3.Dot(at, thigh) / P3.Dot(thigh, thigh)))).Length); } return least;
+            }
+        }
+
+        static void StomachFetches()
+        {
+            // A tool is behind the hip, and the whole move leaves the thighs where they are. With the arm as far forward as on the belly the hand went there through the thigh, and with the arm as the clip has it too, only a second later. On the suit a hand nearer than about 13 cm to the thigh's middle is in it.
+            var wrong = new List<string>();
+            foreach (var whole in new[] { true, false }) foreach (var after in new[] { 0.9f, 1.2f, 1.6f, 1.9f })
+            {
+                var f = new Fetching(whole ? StomachClip() : null); if (!whole) f.Stumps.Lose(Bones.LeftElbow);   // the poses would give the hole to one hand, and that one may be the left
+                var blow = InBelly(Palms, 0); f.Hurts.Hole(blow.Bone, blow.At, blow.Way); f.For(after); Check(f.Hurts.Flinch.Whole == whole && f.Hurts.Flinch.Hand(true) != null, "the right hand is on it, " + after + " s after the hit" + (whole ? "" : ", with the poses"));
+                f.Tool = Tool.Cutter; var least = float.MaxValue; var when = 0f; var most = 0f; Q4 last = f.Motion.Joints.Pose.Turn[Bones.RightShoulder], before = last;
+                for (var i = 1; i <= 90; i++)
+                {
+                    var turn = f.Step().Pose.Turn[Bones.RightShoulder]; if (i > 1) most = Math.Max(most, Q4.Apart(before, turn)); before = last; last = turn; if (i < 9) continue;   // it has left the belly, where it lay near the thigh
+                    var off = f.FromThigh(); if (off < least) { least = off; when = i / 60f; }
+                }
+                if (least < 0.125f || most > 25) wrong.Add("with a tool " + after + " s after the hit" + (whole ? "" : " and the poses") + " the hand comes within " + (least * 100).ToString("F1") + " cm of the thigh's middle, " + when.ToString("F2") + " s later, and the shoulder turns by up to " + most.ToString("F1") + " degrees in two frames");
+            }
+            Check(wrong.Count == 0, string.Join("; ", wrong));
         }
 
         static void StomachHead()

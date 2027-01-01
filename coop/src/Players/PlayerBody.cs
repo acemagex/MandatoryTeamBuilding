@@ -233,7 +233,7 @@ namespace ShipCoop
             Clips.Step(feel, Mathf.Min(now.Seconds, 1), Motion.Against(push, now.View), tool, uses || now.RightHand.On);   // the first time after a while can be any length
             var aims = now.Tool || (Own && Points(Clips.Shown));
             Rolls.Step(Mathf.Min(now.Seconds, 1), Clips.Head > 0.5f ? Push.None : push, Clips.Pose, mKit.Girth, Motion.Joints, aims, Clips.Hands); now.ToolOut = Rolls.ToolOut;   // a clip that has the head has all of the body: a glove finds the leg that burns only there
-            Hurts.Step(feel, now.Seconds, now.Used, now.View, aims, mStumps, Motion, Clips.Pose);
+            Hurts.Step(feel, now.Seconds, now.Used, now.View, aims, mStumps, Motion, Clips.Pose, Clips.Hands, Clips.LeftFree);
             Thud.Step(feel, Mathf.Min(now.Seconds, 1), now.Used, now.View, Clips.Pose); now.Nods = Thud.Nods; now.Stop = Thud.Stop;
             mMay = Mathf.MoveTowards(mMay, mSlides ? 1 : 0, now.Seconds / Gives); now.Stuck = 1 - mMay; now.Slides = Mathf.Max(Thud.Slides, Rolls.Slides);
             now.ClipHands = Clips.Hands; now.LeftFree = Clips.LeftFree; now.ClipHead = Clips.Head; now.ClipLegs = Mathf.Max(Clips.Legs, Thud.Legs); if (holds) Hurts.Into(ref now); else now.Stump = mStumps.For(Clips.Lasts);
