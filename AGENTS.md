@@ -24,7 +24,7 @@ Windows only, as the game is. Run them from the root of your clone, as `powershe
 
 ## How work gets into `main`
 
-1. **Take an issue** and assign it to yourself: `gh issue edit <number> --add-assignee "@me"`. If GitHub refuses that, write a comment instead. No issue yet? Open one for anything larger than a small mend.
+1. **Take an issue** ([the board](https://github.com/users/acemagex/projects/2) shows what is free) and assign it to yourself: `gh issue edit <number> --add-assignee "@me"`. If GitHub refuses that, write a comment instead. No issue yet? Open one for anything larger than a small mend.
 2. **Work on a branch of your own,** or in a fork if you can't write to this repository, in small commits, one subject for each branch. Never commit on `main`, never skip the hook, force-push or rewrite commits that others have.
 3. **Check:** commit, push, then `tools\check.ps1 -Report`. Only who can write here may report. Everybody else runs it without `-Report`, or `coop\build.ps1 -Test` if they don't have the game.
 4. **Open one pull request for one finished step,** with every part of its form filled in. **The form is what lets us merge without waiting,** as it says what changed and how to take it back. What a player or the other side's agent would notice also gets its line in the list of changes, `coop\tools\release\CHANGES SINCE <last version>.md`, in the same pull request.

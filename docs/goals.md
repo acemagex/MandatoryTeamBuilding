@@ -236,7 +236,10 @@ The owner's answers to the choices in [Damage and death](../coop/docs/design/dam
 
 ## Decisions (2027-01-01)
 
-- **Strangers may find each other one day,** in a list of open crews ([issue 65](https://github.com/acemagex/MandatoryTeamBuilding/issues/65)): later, and only once the mod is ready for playing with people one doesn't know. What has to be in place before is in the issue. Friends only stays what everybody starts with.
+- **Whether strangers may find each other in a list of open crews isn't decided yet** ([issue 65](https://github.com/acemagex/MandatoryTeamBuilding/issues/65)). Until it is, online play is friends only.
+- **Team R.A.C.E. becomes a goal, for later** ([issue 64](https://github.com/acemagex/MandatoryTeamBuilding/issues/64)): a crew cuts up one ship against the clock. It comes after the moves and the safety between players. Its scoreboards are worldwide from the start: "We'll be able to manage it so if we notice cheating we'll solve that." The crew at the start decides the category, and nobody joins after that. Changed values in the dev menu keep a run off the scoreboard, friendly fire doesn't.
+- **A hand that presses on the suit may sink in a little.** "I think that the clipping is expected. Our hands are rigid, but in reality the flesh on the palms would deform when pushed against a surface, and that amount of clipping feels proportionally right." They said it about a glove that goes up to about 2 cm in.
+- **The pages become a website later,** once the mod is shared more widely ([issue 19](https://github.com/acemagex/MandatoryTeamBuilding/issues/19)). **A board on GitHub shows the open work** ([issue 20](https://github.com/acemagex/MandatoryTeamBuilding/issues/20)).
 - **The stomach hit:** its two hands lie a little further apart, so that all fingers lie flat on the suit, with empty hands too. The rest of the move is as approved.
 
 ## Limits

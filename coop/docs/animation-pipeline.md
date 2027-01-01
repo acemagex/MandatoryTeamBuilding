@@ -44,6 +44,8 @@ The parts up to "Only the weightless suit" are the same, word for word, in the m
 
 **No exception for fingers.** We lay the fingertips on the surface, and Cascadeur bends the joints. A rig whose hands lack joints for that gets them; no script curls fingers instead.
 
+**A hand that presses on the suit may sink in by up to about 2 cm,** as a real palm gives way and ours are rigid (the owner, 2027-01-01). No finger comes out on the other side, and the palm is never lifted off to avoid it. No collision boxes for such a hand: the owner compared twice, and chose the version without them both times.
+
 ## When a feature fails
 
 1. **Look at our own input first.** The turned wrist was our pose, not the filter.
