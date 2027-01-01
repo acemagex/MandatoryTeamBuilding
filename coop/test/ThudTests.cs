@@ -26,22 +26,34 @@ namespace ShipCoop
             Test("who flies into the hull has arms and legs out of it when he gets there, and not much sooner", ThudSoon);
             Test("a blow that is told late does the same, and one that is over is forgotten elsewhere", ThudLate);
             Test("who leans against a wall has the pack out of it, and doesn't jitter there", ThudLeans);
+            Test("the same as he really floats, also where the wall slants, and over a slanted floor nobody is lifted", ThudSlants);
+            Test("the last step to the hull, in which the look ahead leaves it out, changes nothing", ThudTouches);
         }
 
         // In the hips' axes: P3.Ahead is a blow in the face.
         sealed class Thumped
         {
             public readonly BodyFeel Feel = new BodyFeel(); public readonly Thud Thud = new Thud(Person()); public readonly BodyMotion Motion = new BodyMotion(Person()); public readonly BodyPose Pose = new BodyPose(); public Q4 View = Q4.None; public bool Used, Tool, Exact; public float Frame = 1 / 60f;
+            public bool Floats; float mFloats;   // in the move that plays when nothing else does, and not in the old stiff pose
+            public float? Next;   // metres behind the hull that the next thing is, 0 for nothing: BodySenses.Ahead leaves out what the ball round the eyes touches, so in the last step it sees only that
             public static readonly P3 Eyes = new P3(0, 1.7f, 0); public P3 Goes, Gone, Hull, Out;   // Goes: m/s. Hull, Out: where the hull is that he flies into, and which way is away from it
             public Thumped() { Step(); }
             public bool Feels; LineMeets mMeets;   // somebody looks behind the pack, at the same wall, as BodySenses does
             bool Meet(P3 from, P3 to, out P3 at, out P3 out_) { float a = P3.Dot(from - Hull, Out), b = P3.Dot(to - Hull, Out); out_ = Out; at = from + (to - from) * (a / (a - b)); return a > 0 && b < 0; }
-            Soon Comes { get { var fast = -P3.Dot(Goes, Out); return fast <= Feel.BlowFrom ? new Soon() : new Soon { In = Math.Max(0.001f, (P3.Dot(Eyes + Gone - Hull, Out) - 0.3f) / fast), Far = 0.3f, Off = Math.Max(0, P3.Dot(Eyes + Gone - Hull, Out) - 0.3f), Out = Out }; } }
+            Soon Comes
+            {
+                get
+                {
+                    var fast = -P3.Dot(Goes, Out); if (fast <= Feel.BlowFrom) return new Soon(); var off = P3.Dot(Eyes + Gone - Hull, Out) - 0.3f;
+                    if (Next != null && off < 0.001f) { if (Next <= 0) return new Soon(); off += Next.Value; }
+                    return new Soon { In = Math.Max(0.001f, off / fast), Far = 0.3f, Off = Math.Max(0, off), Out = Out };
+                }
+            }
             public P3 Eyes_ => Eyes + Gone;
             public P3 Kept => Motion.Place + Motion.Turned * Motion.Joints.Eyes - Eyes - Gone;   // how far the body stays away from where the eyes are
             public Joints Step()
             {
-                Gone += Goes * Frame; Pose.Copy(Hanging()); Thud.Step(Feel, Frame, Used, View, Pose);
+                Gone += Goes * Frame; mFloats += Frame; Pose.Copy(Floats ? Floating(mFloats) : Hanging()); Thud.Step(Feel, Frame, Used, View, Pose);
                 Motion.Step(Feel, new BodyInput { Seconds = Frame, Eyes = Eyes + Gone, View = View, Used = Used, Tool = Tool, Exact = Exact, ClipLegs = Thud.Legs, Nods = Thud.Nods, Slides = Thud.Slides, Stop = Thud.Stop, Soon = Comes, Behind = Feels && Out.Length > 0.5f ? Motion.Rear(Eyes + Gone, mMeets ??= Meet) : new Behind() }, Pose); return Motion.Joints;
             }
             public Thumped Hit(P3 to, float speed, bool push = false, bool along = false) { to = to.Unit; Thud.Hit(Feel, new Thump { To = to, Speed = speed, Push = push, At = push ? new P3() : Eyes + Gone + to * 0.3f, Out = push ? new P3() : -to, Far = push ? 0 : 0.3f, Along = along }); return this; }
@@ -49,6 +61,7 @@ namespace ShipCoop
             public P3 Chest => Motion.Joints.Turned(Bones.Pelvis).Back * (Motion.Joints.Turned(Bones.Spine3) * P3.Up);   // which way the chest is up, seen from the hips
             public float Bend => (float)(Math.Acos(Math.Max(-1, Math.Min(1, P3.Dot(Chest, CalmChest)))) * Q4.Degrees);
         }
+        static IBodyMove sDrift; static BodyPose Floating(float seconds) { sDrift ??= ClipStore.Own(w => { })[BodyClips.Drift]; var pose = new BodyPose(); pose.Copy(Person().Standing); sDrift.At(seconds, pose); return pose; }
         static P3? sCalmChest; static P3 CalmChest => sCalmChest ??= new Thumped().Chest;
         static readonly P3[] sSides = { P3.Ahead, -P3.Ahead, P3.Right, -P3.Right, P3.Up, -P3.Up, new P3(1, 0, 1), new P3(-1, 0.5f, -1), new P3(0.3f, 0.8f, 0.5f) };
 
@@ -337,6 +350,61 @@ namespace ShipCoop
             var goes = 0; Rest("and then he stays there", 1, (t, i) => { t.Hull = Thumped.Eyes - P3.Ahead * (i % 2 == 0 ? 0.3f : 0.26f); if (i > 20) { var now = t.Kept.Length; if (Math.Abs(now - sRests) > 0.0005f) goes++; } sRests = t.Kept.Length; }); Check(goes == 0, "between two walls that take turns he moves in " + goes + " frames");
         }
         static float sRests;
+
+        static P3 Slanted(float by) => new P3(0, (float)Math.Sin(by / Q4.Degrees), (float)Math.Cos(by / Q4.Degrees));   // away from a wall behind him that is nearer to his feet by so many degrees
+
+        static void ThudSlants()
+        {
+            // Floating, the chest leans ahead by 19 to 21 degrees and the seat hangs back. So the pack's lower end comes first, 17 cm earlier than in the stiff pose at a straight wall, and for the whole round of the move he stays there.
+            foreach (var slant in new[] { -15f, 0, 8, 15 }) foreach (var speed in new[] { 0.5f, 1.9f })
+            {
+                Thumped t = new Thumped { Feels = true, Floats = true }, blind = new Thumped { Floats = true }; t.For(1); blind.For(1); var out_ = Slanted(slant); t.Out = blind.Out = out_; var there = (int)Math.Ceiling(0.8f / speed * 60); t.Hull = blind.Hull = Thumped.Eyes - out_ * (0.3f + speed * there / 60); var body = t.Kept; var deepest = 0f;
+                for (var i = -there; i < 660 + there * 2; i++)
+                {
+                    var goes = i < 0 ? -speed : i < 660 ? 0 : speed; t.Goes = blind.Goes = out_ * goes; t.Step(); blind.Step(); var said = " after " + (i / 60f).ToString("F2") + " s at " + speed + " m/s, at a wall that is " + slant + " degrees nearer to his feet"; PackFree(t, t.Hull, out_, "it" + said);
+                    var now = t.Kept + t.Gone; var by = (now - body).Length; body = now; Check(by <= (speed + 0.1f) / 60, "the body goes " + (by * 60).ToString("F2") + " m/s" + said); if (i > 60 && i < 660) Check(by < 0.001f, "the body moves by " + (by * 1000).ToString("F1") + " mm in a frame" + said);
+                    deepest = Math.Max(deepest, BodyMotion.Pack.Max(p => P3.Dot(blind.Hull - blind.Motion.On(Bones.Spine3, p), out_)));
+                }
+                Check(deepest > (slant < 0 ? 0.15f : 0.3f), "without looking the pack is only " + (deepest * 100).ToString("F0") + " cm in a wall of " + slant + " degrees, so this proves nothing"); Check(t.Kept.Length < 0.001f, "the body stays " + t.Kept.Length + " m away from its eyes, at a wall of " + slant + " degrees");
+            }
+            // Further on it can't come all the way out. It goes aside as far as it may, and then less and less, and never up along his own body: from 58 degrees on that would be the only way.
+            foreach (var slant in new[] { 25f, 35, 45, 52, 60, 75, 90 })
+            {
+                var t = new Thumped { Feels = true, Floats = true, Out = Slanted(slant), Hull = Thumped.Eyes - Slanted(slant) * 0.3f }; t.For(3); var up = P3.Dot(t.Kept, P3.Up); Check(Math.Abs(up) < 0.001f, "over a floor that is " + slant + " degrees nearer to his feet he is lifted by " + up + " m");
+                Check(t.Kept.Length <= 0.501f && (slant < 58 ? t.Kept.Length > 0.03f : t.Kept.Length < 0.001f), "over a floor that is " + slant + " degrees nearer to his feet he goes " + t.Kept.Length + " m aside");
+            }
+            // All of him turns from a straight wall to lying on it, and back: never at once. He makes room with 1.5 m/s at most, and half a metre from his eyes the turn itself brings 0.5 m/s across that.
+            foreach (var speed in new[] { 20f, 60 })
+            {
+                var t = new Thumped { Feels = true, Floats = true, Used = true, Out = P3.Ahead, Hull = Thumped.Eyes - P3.Ahead * 0.3f }; t.For(1); var was = t.Kept;
+                for (var i = 1; i <= 160 / speed * 60; i++) { var turned = speed * i / 60; t.View = Q4.About(P3.Right, turned < 80 ? turned : 160 - turned); t.Step(); var by = (t.Kept - was).Length; was = t.Kept; Check(by <= 1.7f / 60, "turned by " + turned.ToString("F0") + " degrees at " + speed + " a second, the body goes " + (by * 100).ToString("F1") + " cm in a frame"); }
+                t.For(2); PackFree(t, t.Hull, t.Out, "the wall, after lying on it and getting up again");
+            }
+        }
+
+        static void ThudTouches()
+        {
+            // Run 226 on 1 January 2027: back first at 10 m/s the pack was 6.6 cm in the hull in two of four runs, and 2.0 cm free in the others. Whether the ball just touches the hull in that step is a matter of a hair.
+            foreach (var floats in new[] { false, true }) foreach (var speed in new[] { 3f, 5, 10, 20 }) foreach (var next in new float?[] { null, 0, 0.05f, 0.28f, 0.6f }) foreach (var late in new[] { 0, 6 })
+            {
+                Thumped t = new Thumped { Feels = true, Floats = floats, Next = next }, sees = new Thumped { Feels = true, Floats = floats }; const int there = 24; foreach (var one in new[] { t, sees }) { one.For(1); one.Goes = -P3.Ahead * speed; one.Out = P3.Ahead; one.Hull = one.Eyes_ - P3.Ahead * (0.3f + speed * there / 60); }
+                for (var i = 1 - there; i < 90; i++)
+                {
+                    // His own PC stops him there. The others see him stand still for a moment, and hear of the blow then.
+                    foreach (var one in new[] { t, sees }) { if (i == 1) one.Goes = new P3(); if (i == late + 1) { one.Hit(-P3.Ahead, speed); one.Goes = P3.Ahead * (speed * 0.05f); } one.Step(); }
+                    var said = ", " + (i / 60f).ToString("F2") + " s after he is there at " + speed + " m/s" + (floats ? ", floating" : "") + (next == null ? "" : next == 0 ? ", and the hull isn't seen any more" : ", and what is seen then is " + next * 100 + " cm behind the hull") + ", told " + late + " frames late"; PackFree(t, t.Hull, t.Out, "the hull" + said);
+                    // And it is all as if he had gone on seeing the hull. Seeing nothing, his arms and legs have a little less room for a moment.
+                    if (next != 0) for (var b = 0; b < Bones.Count; b++) Check(Q4.Apart(sees.Motion.Pose.Turn[b], t.Motion.Pose.Turn[b]) < 0.2f, Bones.Names[b] + " stands " + Q4.Apart(sees.Motion.Pose.Turn[b], t.Motion.Pose.Turn[b]).ToString("F1") + " degrees off" + said);
+                    Check((sees.Kept - t.Kept).Length < 0.002f, "the body is " + ((sees.Kept - t.Kept).Length * 100).ToString("F1") + " cm off" + said);
+                }
+            }
+            // Past the edge of something, the wall half a metre behind it counts, before he is there.
+            foreach (var speed in new[] { 3f, 10 })
+            {
+                var edge = new Thumped(); edge.For(1); edge.Goes = -P3.Ahead * speed; edge.Out = P3.Ahead; edge.Hull = edge.Eyes_ - P3.Ahead * (0.3f + 2); edge.For(2 / speed); PackFree(edge, edge.Hull, edge.Out, "what has the edge, at " + speed + " m/s");
+                edge.Hull -= P3.Ahead * 0.5f; edge.For(0.5f / speed); PackFree(edge, edge.Hull, edge.Out, "the wall behind an edge that he got past at " + speed + " m/s"); Check(edge.Kept.Length > 0.08f, "the body doesn't stop where its pack does"); Check(Math.Abs(P3.Dot(edge.Eyes_ - edge.Hull, edge.Out) - 0.3f) < 0.001f, "he isn't there, so this proves nothing");
+            }
+        }
 
         static readonly int[] sLimbEnds = { Bones.LeftKnee, Bones.RightKnee, Bones.LeftFoot, Bones.RightFoot, Bones.LeftElbow, Bones.RightElbow, Bones.LeftHand, Bones.RightHand };
 
