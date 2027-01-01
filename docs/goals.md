@@ -234,6 +234,11 @@ The owner's answers to the choices in [Damage and death](../coop/docs/design/dam
 - **Crushed, approved:** "I like all strengths. I would like the strengths of crushing to scale proportionally to the damage." The game has no damage number for it, so the strength grows with the push of the two things. A crushed helmet gets its own broken visor, bent in along with the helmet, and that one is approved as drawn, with its cracks: "Yes, as it is."
 - **Nobody waits for a review:** "Because rolling back is possible, neither me nor my friend need to wait on each other for reviews, as long as changes are documented." GitHub doesn't ask for one any more. Pull requests with a full form, both checks, and zips from `main` alone stay ([how](../AGENTS.md#how-work-gets-into-main)).
 
+## Decisions (2027-01-01)
+
+- **Strangers may find each other one day,** in a list of open crews ([issue 65](https://github.com/acemagex/MandatoryTeamBuilding/issues/65)): later, and only once the mod is ready for playing with people one doesn't know. What has to be in place before is in the issue. Friends only stays what everybody starts with.
+- **The stomach hit:** its two hands lie a little further apart, so that all fingers lie flat on the suit, with empty hands too. The rest of the move is as approved.
+
 ## Limits
 
 - Never commit the game's own files, or models, textures, sounds or animations taken from it. The mod loads those from each player's own copy. Extracted copies for local work go in `local/`, which git ignores.

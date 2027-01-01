@@ -229,7 +229,7 @@ tries it again. Closing the game before that loses it. If it was on the way to t
 
 1. The sounds of other players' tethers, scanners and jets.
 
-Online play stays friends only. There will be no public lobbies.
+Online play is friends only, and that stays the default. A list of open crews may come later, once the mod is ready for playing with people you don't know ([issue 65](https://github.com/acemagex/MandatoryTeamBuilding/issues/65)).
 
 ## Remove
 
