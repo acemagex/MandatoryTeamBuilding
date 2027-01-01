@@ -969,7 +969,7 @@ try {
             $slots = Get-Slots $SlotTool
             $trouble = @(if (-not $SlotTool) { } elseif ($withOthers) { Get-BesideTrouble $slots } else { Get-SlotTrouble $slots -InGap })
             if (-not $SlotTool) { }   # nobody keeps a gap that could close
-            elseif ($slots) { $silent = $null; $closed = if ($trouble -match '^(modpack server or build: (?!waiting for )|not beside this: )') { 2 } elseif ($trouble) { $closed + 1 } else { 0 } }
+            elseif ($slots) { $silent = $null; $closed = if ($trouble -match '^(modpack server or build: (?!waiting (?:for|as) )|not beside this: )') { 2 } elseif ($trouble) { $closed + 1 } else { 0 } }
             elseif (-not $silent) { $silent = $asked }
             $others = @(Get-OtherGames $HeavyNames $HeavyGB $SteamApps -Beside:$withOthers)
             if (Test-Path -LiteralPath $stop) { continue }

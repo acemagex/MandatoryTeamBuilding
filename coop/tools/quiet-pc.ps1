@@ -13,6 +13,9 @@
 #   "  bare-2  series by pid 15 since 05:40 UTC (what it is), until 06:10 UTC, now: run --bare ..."   many short servers in a row
 #   "  waiting for a build slot: pid 12 (what); pid 13 (what)"
 #   "  waiting for the whole computer: pid 14 (what)"
+# One or two small test games can also have the PC together. They measure nothing, but nothing else may start beside them:
+#   "  pack-1  client by pid 16 since 05:45 UTC (what it is (up to 12 min), 3.0 GB)"
+#   "  waiting as a test client: pid 17 (what, 3.0 GB), gives up 07:00 UTC, in 60 min"
 # To keep the PC free for us, the modpack's side takes all its own slots at once, under a name with $GapWords in it:
 #   "  pack-1  whole by pid 14 since 10:30 UTC (a quiet gap for the ShipCoop run (delegating session) (up to 20 min))"
 # While it still waits for the last slots, the ones it has look the same. Only its place in the queue tells.
@@ -39,7 +42,7 @@ function Get-Setting([string]$Name) {
 # Minutes until the gap or our place beside others ends, counted from the first slot that was taken for it. Nothing if there is none.
 function Get-GapLeft([string]$Slots, [datetime]$UtcNow = [datetime]::UtcNow) {
     $left = foreach ($line in $Slots -split "`r?`n") {
-        if (($line.Contains($GapWords) -or $line.Contains($BesideWords)) -and $line -match '^\s+(?!waiting for)\S+\s.*?\bsince (\d\d):(\d\d) UTC') {
+        if (($line.Contains($GapWords) -or $line.Contains($BesideWords)) -and $line -match '^\s+(?!waiting (?:for|as) )\S+\s.*?\bsince (\d\d):(\d\d) UTC') {
             $age = ($UtcNow.TimeOfDay - (New-Object TimeSpan ([int]$Matches[1]), ([int]$Matches[2]), 0)).TotalMinutes
             if ($age -lt -1) { $age += 1440 }   # it began before midnight
             # A place names its end. Only "whole" always says "up to", so without an end that counts.
@@ -57,18 +60,18 @@ function Get-GapLeft([string]$Slots, [datetime]$UtcNow = [datetime]::UtcNow) {
 # doesn't stay so. -NeedMinutes: that much of the gap has to be left.
 function Get-SlotTrouble([string]$Slots, [switch]$InGap, [double]$NeedMinutes = 0, [datetime]$UtcNow = [datetime]::UtcNow) {
     $lines = @($Slots -split "`r?`n" | Where-Object { $_ -match '^\s+\S' })
-    $slot = @($lines | Where-Object { $_ -notmatch '^\s+waiting for ' })
+    $slot = @($lines | Where-Object { $_ -notmatch '^\s+waiting (?:for|as) ' })
     if (-not $slot) { return "can't tell: the modpack's slot list gave no slots" }   # a failed command must not look like a free PC
     # Whatever isn't free or ours is in the way, also a kind of holder that nobody has thought of here.
     $slot | Where-Object { $_ -notmatch '^\s+\S+\s+free\s*$' -and -not $_.Contains($GapWords) } | ForEach-Object { "modpack server or build: $($_.Trim())" }
     # Those who wait can't start while all slots of their kind are ours.
     $ours = { param($kind) $all = @($slot | Where-Object { $_ -match "^\s+$kind(-\d+)?\s" }); $all.Count -gt 0 -and -not ($all | Where-Object { -not $_.Contains($GapWords) }) }
-    $waiting = @($lines | Where-Object { $_ -match '^\s+waiting for ' })
+    $waiting = @($lines | Where-Object { $_ -match '^\s+waiting (?:for|as) ' })
     $holders = @($slot | Where-Object { $_.Contains($GapWords) -and $_ -match '\bby pid (\d+)' } | ForEach-Object { [regex]::Match($_, '\bby pid (\d+)').Groups[1].Value })
     $taking = @($waiting | ForEach-Object { [regex]::Matches($_, '[:;] pid (\d+) \(') } | Where-Object { $holders -contains $_.Groups[1].Value })
     $open = (& $ours 'pack') -and (& $ours 'bare') -and (& $ours 'build') -and -not $taking
     foreach ($line in $waiting) {
-        $harmless = if ($line -match '^\s+waiting for the whole computer:') { $open } elseif ($line -match '^\s+waiting for an? (\w+) slot') { & $ours $Matches[1] } else { $false }
+        $harmless = if ($line -match '^\s+waiting (?:for the whole computer|as a test client):') { $open } elseif ($line -match '^\s+waiting for an? (\w+) slot') { & $ours $Matches[1] } else { $false }
         if (-not $harmless) { "modpack server or build: $($line.Trim())" }
     }
     $left = Get-GapLeft $Slots $UtcNow
@@ -76,19 +79,19 @@ function Get-SlotTrouble([string]$Slots, [switch]$InGap, [double]$NeedMinutes = 
     if ($null -ne $left -and $left -lt $NeedMinutes) { "only $([Math]::Floor([Math]::Max(0, $left))) minutes of the gap are left, this needs $([Math]::Ceiling($NeedMinutes))" }
 }
 
-function Test-Beside([string]$Slots) { [bool]($Slots -split "`r?`n" | Where-Object { $_ -match '^\s+(?!waiting for)\S' -and $_.Contains($BesideWords) }) }
+function Test-Beside([string]$Slots) { [bool]($Slots -split "`r?`n" | Where-Object { $_ -match '^\s+(?!waiting (?:for|as) )\S' -and $_.Contains($BesideWords) }) }
 
 # The same as Get-SlotTrouble, for our place beside others: servers and builds may run there, but nobody may play or measure.
 function Get-BesideTrouble([string]$Slots, [double]$NeedMinutes = 0, [datetime]$UtcNow = [datetime]::UtcNow) {
     $lines = @($Slots -split "`r?`n" | Where-Object { $_ -match '^\s+\S' })
-    $slot = @($lines | Where-Object { $_ -notmatch '^\s+waiting for ' })
+    $slot = @($lines | Where-Object { $_ -notmatch '^\s+waiting (?:for|as) ' })
     if (-not $slot) { return "can't tell: the modpack's slot list gave no slots" }
     if (-not (Test-Beside $Slots)) { 'there is no place for us beside the others' }
-    # Who takes the slots for the whole PC and still waits for the last ones, waits for ours too, and measures nothing until then.
-    $taking = @($lines | Where-Object { $_ -match '^\s+waiting for the whole computer:' } | ForEach-Object { [regex]::Matches($_, '[:;] pid (\d+)') } | ForEach-Object { $_.Groups[1].Value })
+    # Who takes the slots for the whole PC or a test client and still waits for the last ones, waits for ours too, and does nothing until then.
+    $taking = @($lines | Where-Object { $_ -match '^\s+waiting (?:for the whole computer|as a test client):' } | ForEach-Object { [regex]::Matches($_, '[:;] pid (\d+)') } | ForEach-Object { $_.Groups[1].Value })
     foreach ($line in $slot) {
         if ($line -match '^\s+\S+\s+(free\s*$|(run|series|build|place) by pid \d)' -or $line -match '^\s+other NeoForge server pid \d' -or $line.Contains($BesideWords)) { continue }
-        if ($line -match '^\s+\S+\s+whole by pid (\d+)' -and $taking -contains $Matches[1]) { continue }
+        if ($line -match '^\s+\S+\s+(?:whole|client) by pid (\d+)' -and $taking -contains $Matches[1]) { continue }
         "not beside this: $($line.Trim())"
     }
     $left = Get-GapLeft $Slots $UtcNow
@@ -109,14 +112,15 @@ function Get-Slots([string]$SlotTool, [double]$Seconds = 0) {
 }
 
 # Builds and tests wait here while a session has the whole PC: it measures something, and half a minute of compiling spoils
-# it. Twice a session of ours didn't look at the list by itself, so the scripts do. A gap that is kept for us only counts
-# while a run is under way in it: the game is open, or a build is in it that has to come out again.
+# it. They wait for a test client too, as no build may run beside one. Twice a session of ours didn't look at the list by itself,
+# so the scripts do. A gap that is kept for us only counts while a run is under way in it: the game is open, or a build is in it
+# that has to come out again.
 # They also wait while a game is open, and $AfterGame minutes longer, in case it is started again. For Minecraft the list says
 # both, and it knows the player's own from a hidden one that a session tests with. One that starts after another game has
 # closed can't know about that game.
 # On a PC without a list there is nothing to wait for. Nor with "none", for a build inside a slot of ours.
 $SlotToolHere = "$(@(Get-Setting mtb.slotList) | Select-Object -Last 1)"
-function Get-Whole([string]$Slots, [bool]$OurRun) { $Slots -split "`r?`n" | Where-Object { $_ -match '^\s+\S+\s+whole\b' -and ($OurRun -or -not $_.Contains($GapWords)) } }
+function Get-Whole([string]$Slots, [bool]$OurRun) { $Slots -split "`r?`n" | Where-Object { $_ -match '^\s+\S+\s+(?:whole|client)\b' -and ($OurRun -or -not $_.Contains($GapWords)) } }
 function Wait-ForTurn([string]$SlotTool = $SlotToolHere, [string]$Game = 'C:\Program Files (x86)\Steam\steamapps\common\Hardspace Shipbreaker', [int]$Seconds = 10,
                       [string]$SteamApps = $SteamGames, [double]$AfterGame = 5) {
     if (-not $SlotTool -or $SlotTool -eq 'none') { return }

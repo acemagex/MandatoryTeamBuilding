@@ -47,7 +47,7 @@ These are settings of git in your clone. They hold for all its worktrees, and ne
 | `git config --add mtb.gameName "<name of the program>*"` | A game to look out for that Steam doesn't know of. One line for each. Steam's games, and big programs in the usual folders of games, are found without it |
 | `git config mtb.slotList "<full path>"` | A list of who uses this PC, for one that several projects share |
 
-**With such a list,** `node <full path> slots` has to print it, in the form that `tools\quiet-pc.ps1` describes at its top. The scripts then go by that list and not by the processor. Builds wait while somebody has the whole PC, and `game-run.ps1` starts only in a gap that the list keeps for it, or with `-Place` in a place beside others. When the list isn't there any more or doesn't answer, nothing starts, as nobody knows whether the PC is free. After moving it, set the path again. Without a list `-Place` is refused, as nobody could keep one.
+**With such a list,** `node <full path> slots` has to print it, in the form that `tools\quiet-pc.ps1` describes at its top. The scripts then go by that list and not by the processor. Builds wait while somebody has the whole PC or a small test game of theirs runs, and `game-run.ps1` starts only in a gap that the list keeps for it, or with `-Place` in a place beside others. When the list isn't there any more or doesn't answer, nothing starts, as nobody knows whether the PC is free. After moving it, set the path again. Without a list `-Place` is refused, as nobody could keep one.
 
 ## Hidden, with `-Hidden`
 
