@@ -28,13 +28,15 @@ namespace ShipCoop
         static readonly Fuse sFuse = new Fuse(FeatureId.Harm);   // these are only looks: what hurts, and who threw whom, goes on without them
         static bool On => Harm.Able && !sFuse.Blown;
 
-        // Where this player's eyes are, seen from their body, and which way they look: as in OwnPose, which tells the others where they are. The camera itself is drawn up to a step behind the body, so at 10 m/s a
-        // place that is measured from it can be 20 cm too far away.
-        static Vector3 sArm; static Quaternion sTurn; static bool sKnown;
+        // Where this player's eyes are, seen from their body, and which way they look. The camera itself is drawn up to a step behind the body, so at 10 m/s a place that is measured from it can be 20 cm too far away.
+        // And the game puts it where the body is drawn only after every Update (Cinemachine, in LateUpdate). Here it still stands where the body was drawn in the frame before, so that is what it is measured from. Until 1 January 2027 it was measured from where
+        // the body is drawn now: then the eyes seemed to be as far behind as the player flies in a frame, 10 cm at 8.6 m/s with 83 frames a second, and the wall that they bend at stood up to that much in the hull (run 226).
+        static Vector3 sArm, sDrawn; static Quaternion sTurn, sDrawnTurn; static bool sKnown; static int sSeen;
         static void See()
         {
-            var body = Doing.MyBody(); var eyes = LynxCameraController.MainCameraTransform; sKnown = body != null && eyes != null; if (!sKnown) return;
-            var back = Quaternion.Inverse(body.transform.rotation); sArm = back * (eyes.position - body.transform.position); sTurn = back * eyes.rotation;
+            var body = Doing.MyBody(); var eyes = LynxCameraController.MainCameraTransform; if (body == null || eyes == null) { sKnown = false; return; }
+            Vector3 at = body.transform.position; var turn = body.transform.rotation; if (!sKnown || sSeen != Time.frameCount - 1) { sDrawn = at; sDrawnTurn = turn; }   // nothing is known of the frame before
+            var back = Quaternion.Inverse(sDrawnTurn); sArm = back * (eyes.position - sDrawn); sTurn = back * eyes.rotation; sDrawn = at; sDrawnTurn = turn; sSeen = Time.frameCount; sKnown = true;
         }
         static bool Eyes(out Vector3 at, out Quaternion view)
         {

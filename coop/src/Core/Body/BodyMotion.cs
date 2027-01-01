@@ -22,8 +22,8 @@ namespace ShipCoop
     // Far: metres from the eyes to it, at the blow. It never comes nearer. Along: a loose part, which goes on with him, or he behind it, so it stays that far away.
     public struct Stop { public float Much, Far; public int Number; public P3 At, Out; public bool Along; }
 
-    // The hull that the body is about to fly into. In: seconds until it gets there, 0 when there is nothing. Out: in the world, away from it. Far: metres that will then be between it and the eyes. Off: metres that it still has to go, straight towards it.
-    public struct Soon { public float In, Far, Off; public P3 Out; }
+    // The hull that the body is about to fly into. In: seconds until it gets there, 0 when there is nothing. Out: in the world, away from it. Far: metres that will then be between it and the eyes. Off: metres that it still has to go, straight towards it. Goes: what his eyes will go until then, in the world. Touches: the ball round them is at something hard already, which isn't this.
+    public struct Soon { public float In, Far, Off; public P3 Out, Goes; public bool Touches; }
 
     // The wall that the pack would be in, if there is one (On). At: a place on it, and Out: which way is away from it, both in the world. Corner: the pack's corner that is the deepest in there, in the resting suit.
     public struct Behind { public bool On; public P3 At, Out, Corner; }
@@ -512,18 +512,26 @@ namespace ShipCoop
         {
             if (now.Stop.Much > 0 && (mWall == null || mWall.Is.Number != now.Stop.Number)) { mWallBefore = mWall; mWall = new Wall { New = true }; }
             if (mWallBefore != null && (mWallBefore.Goes -= seconds / Fades) <= 0) mWallBefore = null;
-            if (now.Soon.In > 0 && now.Soon.In < MakesRoom)
+            var soon = now.Soon; if (mComing != null && soon.In > 0 && soon.Touches)
+            {
+                // The look ahead leaves out what the ball round his eyes touches. So in the frame in which he gets to the hull it sees what lies behind it instead, if he would be there within MakesRoom. Taken for the wall, that lets his pack go in one frame, and Rests
+                // only makes up for what his eyes have come nearer, and 2.5 cm: at 10 m/s that left 7.4 cm of it in the hull (run 226), however far behind it the next thing was.
+                // What he would have to go further into the hull for doesn't count, so a rib beside him doesn't either. What he can slide along the hull to does. His eyes can be a good deal further in for a moment, as the game moves a player by 17 cm in a step
+                // at 8.6 m/s, so the wall that he was seen coming to only has to be about here.
+                var out_ = mComing.Is.Out; if (Math.Abs(P3.Dot(now.Eyes - mComing.Face, out_) - mComing.Is.Far) < mComing.Is.Far && P3.Dot(soon.Goes, out_) < -0.002f) soon = new Soon { In = 0.001f, Far = mComing.Is.Far, Out = out_ };
+            }
+            if (soon.In > 0 && soon.In < MakesRoom)
             {
                 if (mComing == null || mComing.Goes < 1) mComing = new Wall { For = Leaves, Is = new Stop { Much = mComing == null ? 0 : mComing.Is.Much * Flinch.Smooth(mComing.Goes) } }; mStays = Waits;
-                mComing.Is = new Stop { Much = Math.Max(mComing.Is.Much, 1 - Flinch.Smooth(now.Soon.In / MakesRoom)), Out = now.Soon.Out, Far = now.Soon.Far, At = now.Eyes - now.Soon.Out * now.Soon.Far }; mComing.Face = mComing.Is.At - now.Soon.Out * now.Soon.Off;
+                mComing.Is = new Stop { Much = Math.Max(mComing.Is.Much, 1 - Flinch.Smooth(soon.In / MakesRoom)), Out = soon.Out, Far = soon.Far, At = now.Eyes - soon.Out * soon.Far }; mComing.Face = mComing.Is.At - soon.Out * soon.Off;
             }
             else if (mComing != null && (mStays -= seconds) <= 0 && (mComing.Goes -= seconds / Fades) <= 0) mComing = null;
             if (now.Stop.Much <= 0) mWall = null; else { mWall.Is = now.Stop; mWall.Face = now.Stop.At; }
 
             var free = Place; Keeps(mWallBefore, now.Eyes, now.Exact, seconds); Keeps(mComing, now.Eyes, now.Exact, seconds); Keeps(mWall, now.Eyes, now.Exact, seconds);
-            var struck = Math.Min(Thrown, (Place - free).Length); if (!now.Exact) Rests(now, seconds);
+            if (!now.Exact) Rests(now, seconds);
             // It goes back to the eyes no faster than this: which walls count can change at once.
-            var kept = Place - free; if (kept.Length < mKept.Length) kept = mKept + (kept - mKept).AtMost(Returns * seconds); mKept = kept = kept.AtMost(Math.Max(Farthest, struck)); Place = free + kept;
+            var kept = Place - free; if (kept.Length < mKept.Length) kept = mKept + (kept - mKept).AtMost(Returns * seconds); mKept = kept = kept.AtMost(Farthest); Place = free + kept;
         }
 
         // The pack's outline in the resting suit, in metres. It is stiff and goes with the chest, and slides down where the helmet would be in it.
@@ -542,7 +550,7 @@ namespace ShipCoop
         {
             var stood = Joints.Body.SkinTurned; var up = (Joints.Turned(Bones.Spine3) * stood[Bones.Spine3].Back).Back * (Joints.Turned(Bones.Head) * stood[Bones.Head].Back * P3.Up); return (float)Math.Atan2(-up.Z, up.Y) * Q4.Degrees;
         }
-        const float Returns = 1.5f, Farthest = 0.35f, Thrown = 0.5f; P3 mKept;   // m/s; metres, and as many where he flew into it: folded over and leaning, he reaches further behind him; and how far it was kept away from the eyes in the last frame
+        const float Returns = 1.5f, Farthest = 0.5f; P3 mKept;   // m/s; metres: floating at a wall that slants by 15 degrees towards his feet he needs 43 of these, and folded over after a hard push up to 39; and how far it was kept away from the eyes in the last frame
 
         void Keeps(Wall wall, P3 eyes, bool own, float seconds)
         {
@@ -560,7 +568,7 @@ namespace ShipCoop
         const float Gives = 1.5f, Settles = 0.6f; Behind mBehind; P3 mRested, mRests; float mSeen;
         void Rests(BodyInput now, float seconds)
         {
-            var up = Turned * Joints.Turned(Bones.Spine3) * P3.Up; float deep = Deep(mBehind, Place, up, out var way), seen = Deep(now.Behind, Place, up, out var other); mSeen -= seconds;
+            float deep = Deep(mBehind, Place, out var way), seen = Deep(now.Behind, Place, out var other); mSeen -= seconds;
             if (seen >= deep - 0.005f || mSeen <= 0) { deep = seen; way = other; mSeen = Waits; mBehind = now.Behind; }
             if (way.Length < 0.5f) way = mRests.Unit;   // no wall any more: back the way he came. What is left from another wall goes back by itself
             var rest = P3.Dot(mRests, way); var aside = mRests - way * rest;
@@ -570,20 +578,21 @@ namespace ShipCoop
             mRests = way * rest + aside.Unit * Math.Max(0, aside.Length - Settles * seconds); Place += mRests;
         }
 
-        // How far the body would have to go to have that corner out of it, and which way: straight away from the wall, but level with his chest, as his eyes stay where they are. So turning round at a wall moves him little by little.
+        // How far the body would have to go to have that corner out of it, and which way: straight away from the wall, but level with his hips, as his eyes stay where they are. So turning round at a wall moves him little by little.
         // The more a wall slants under or over him, the further that is, and from 30 degrees on it counts less and less: from 58 on he would only be lifted.
+        // By the hips, and not by the chest: that one leans ahead by itself, by 21 degrees while he floats and more when he thrusts or looks down. Seen from there a wall at 15 degrees would be one at 36, and the way out of it 7 cm longer.
         const float Slants = 0.5f, Lies = 0.85f;
-        float Deep(Behind it, P3 place, P3 up, out P3 way)
+        float Deep(Behind it, P3 place, out P3 way)
         {
-            way = new P3(); if (!it.On) return 0; float slants = P3.Dot(it.Out, up); var level = it.Out - up * slants; var across = level.Length; if (across < 0.1f) return 0;
+            way = new P3(); if (!it.On) return 0; var up = Turned * P3.Up; float slants = P3.Dot(it.Out, up); var level = it.Out - up * slants; var across = level.Length; if (across < 0.1f) return 0;
             way = level * (1 / across); return Math.Max(0, P3.Dot(it.At - place - Turned * Corner(it.Corner), it.Out) / across) * (1 - Flinch.Smooth((Math.Abs(slants) - Slants) / (Lies - Slants)));
         }
 
         // What the pack would be in with the body at these eyes, in the last frame's pose. It looks from the eyes to each corner of the pack: they are never in a wall themselves, and a line that starts in one doesn't see it.
         public Behind Rear(P3 eyes, LineMeets meets)
         {
-            var found = new Behind(); var most = 0f; P3 place = eyes - Turned * Joints.Eyes, up = Turned * Joints.Turned(Bones.Spine3) * P3.Up;
-            foreach (var corner in Pack) { if (!meets(eyes, place + Turned * Corner(corner), out var at, out var out_)) continue; var one = new Behind { On = true, At = at, Out = out_, Corner = corner }; var deep = Deep(one, place, up, out _); if (deep > most) { most = deep; found = one; } }
+            var found = new Behind(); var most = 0f; var place = eyes - Turned * Joints.Eyes;
+            foreach (var corner in Pack) { if (!meets(eyes, place + Turned * Corner(corner), out var at, out var out_)) continue; var one = new Behind { On = true, At = at, Out = out_, Corner = corner }; var deep = Deep(one, place, out _); if (deep > most) { most = deep; found = one; } }
             return found;
         }
 

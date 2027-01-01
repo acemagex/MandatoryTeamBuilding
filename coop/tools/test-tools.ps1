@@ -1220,6 +1220,11 @@ $deep = $own + ('\' + 'd' * 60) * 4; cmd /c "mkdir `"\\?\$deep`" & mklink /J `"$
         Test-Free 'a gap that only waits is not open' 1 'waiting for the whole computer: pid 3736(?s:.*)the gap for us isn''t open' ($calm + $queue + '3736 (a quiet gap for the ShipCoop run (delegating session) (up to 20 min))') -more '-InGap'
         Test-Free 'without a gap, a wait for the whole computer is not free' 1 'NOT free(?s:.*)waiting for the whole computer: pid 5' ($calm + $queue + '5 (a timed run (up to 30 min))')
         Test-Free 'a gap that still waits for the last slots is not open, though it looks taken' 1 'isn''t open yet: it still waits' ($whole + $queue + '3736 (a quiet gap for the ShipCoop run (delegating session) (up to 20 min))') -more '-InGap'
+        # Its words since January 2027: one or two small test games have the PC together.
+        $clients = "`n  waiting as a test client: pid 11 (a small client (up to 12 min), 3.0 GB), gives up 11:30 UTC, in 90 min; pid 12 (another (up to 9 min), 3.0 GB), gives up 11:40 UTC, in 100 min"
+        Test-Free 'our gap is free, whoever waits as a test client behind it' 0 'kept free for us for another 1[67] minutes' ($next + $clients) -more '-InGap -NeedMinutes 10'
+        Test-Free 'without a gap, a test client that waits is not free' 1 'NOT free(?s:.*)waiting as a test client: pid 11' ($calm + $clients)
+        Test-Free 'a test client that has the PC is not free' 1 'modpack server or build: pack-1 +client by pid 11' ($calm -replace 'pack-1  free', 'pack-1  client by pid 11 since {1} UTC (a small client (up to 12 min), 3.0 GB)')
         # What the hold of 2026-12-24 05:54 was called. The run in it was refused, and its words had to be changed first.
         $second = 'the second quiet gap for the ShipCoop run (delegating session) (up to 70 min)'
         $named = $whole -replace 'a quiet gap for the ShipCoop run \(delegating session\) \(up to 20 min\)', $second
@@ -1253,6 +1258,10 @@ $deep = $own + ('\' + 'd' * 60) * 4; cmd /c "mkdir `"\\?\$deep`" & mklink /J `"$
         Test-Place 'a place that is only waited for is none' 'there is no place for us' (($place -replace 'pack-2  place.*', 'pack-2  free') + "`n  waiting for a pack slot: pid 3736 (a place beside others for the ShipCoop run (up to 40 min))")
         Test-Place 'nothing goes beside someone who measures' 'not beside this: pack-3  whole by pid 4' ($place + "`n  pack-3  whole by pid 4 since 10:03 UTC (a timed run (up to 30 min))")
         Test-Place 'who still waits for the whole PC doesn''t measure yet' '' ($place + "`n  pack-3  whole by pid 4 since 10:03 UTC (a timed run (up to 30 min))`n  waiting for the whole computer: pid 8 (another); pid 4 (a timed run (up to 30 min))")
+        $client = "`n  pack-3  client by pid 11 since 10:03 UTC (a small client (up to 12 min), 3.0 GB)"
+        Test-Place 'nothing goes beside a test client that has the PC' 'not beside this: pack-3  client by pid 11' ($place + $client)
+        Test-Place 'a test client that still waits for the last slots doesn''t play yet' '' ($place + $client + $clients)
+        Assert (@(Get-Whole ($place + $client) $false).Count -eq 1 -and -not (Get-Whole ($place + $clients) $false)) 'builds wait for a test client that has the PC, and not for one that waits'
         Test-Place 'nothing goes beside a server that someone plays on' 'not beside this: pack-3  hold by pid 4' ($place + "`n  pack-3  hold by pid 4 since 10:03 UTC (hold)")
         Test-Place 'nothing goes beside a Minecraft client that the list names' 'not beside this: a Minecraft client runs' ($place + "`n  a Minecraft client runs outside the slots: pid 77 (no whole turn starts beside it)")
         Test-Place 'a list that says nothing is no place' "can't tell" 'something new'
