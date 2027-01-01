@@ -71,7 +71,7 @@ namespace ShipCoop
         }
 
         // Person with fingers as on the suit, to half a centimetre: their own lie too near each other to show that one stands off.
-        static Skeleton Handed()
+        static Skeleton SuitFingered()
         {
             var at = (P3[])Person().Rest.Clone(); var fingers = new[]   // index, middle, pinky, ring
             {
@@ -84,7 +84,7 @@ namespace ShipCoop
 
         static void StomachFingers()
         {
-            const float Near = 0.06f; var body = Handed(); float Gap(Reacting h) => Presses.Gap(body, h.Motion.Pose, false);
+            const float Near = 0.06f; var body = SuitFingered(); float Gap(Reacting h) => Presses.Gap(body, h.Motion.Pose, false);
             void Lies(Reacting h, float seconds, string what) { for (var i = 1; i <= seconds * 60; i++) { h.Step(); Check(Gap(h) < Near, what + ": two fingertips are " + Gap(h) + " m apart, " + i / 60f + " s later"); } }
             Lies(new Reacting(StomachClip()) { Tool = true }.Hit(InBelly(Palms, -0.05f)), 5, "with a tool in the right hand"); Lies(Whole().Hit(InBelly(Palms, -0.05f), right: false), 5, "without the right arm");
             // In the clip two of them lie on the right hand. So it has to be there, and when it goes they come down.

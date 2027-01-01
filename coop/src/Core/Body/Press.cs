@@ -417,12 +417,12 @@ namespace ShipCoop
         }
         // A hand that lies on the trunk alone, in a pose that was made for two: index and middle finger bend as the ring finger does, and come up at the knuckle until they are no deeper in the suit than that one. Says by how many degrees, the index finger first.
         // girth: null when nobody knows the suit. Then they only lie like the ring finger.
-        public const int Ring = 9; const float Above = 15;   // the ring finger's first joint among the 15 of a hand. And so many degrees a finger may stand above the one beside it, or their tips would be more than 6 cm apart
+        public const int Ring = 9; const float Steeper = 15;   // the ring finger's first joint among the 15 of a hand. And so many degrees a finger may stand above the one beside it, or their tips would be more than 6 cm apart
         public static float[] Beside(Girth girth, Joints stands, bool right)
         {
             var up = new float[2]; if (girth == null) return up; var hand = right ? Bones.RightHand : Bones.LeftHand; var bends = stands.Pose.Turn; Q4 first = bends[hand + 1 + Ring], second = bends[hand + 2 + Ring], third = bends[hand + 3 + Ring];
             float Deep(int which, float lifted) => Bent(stands.Body, hand, which, Lifted(right, lifted) * first, second, third).Max(p => girth.Depth(stands, Bones.Pelvis, stands.At(hand) + stands.Turned(hand) * p));
-            var allowed = Math.Max(-Finger, Deep(Ring / 3, 0)); var beside = 0f; for (var finger = 1; finger >= 0; finger--) { var by = 0f; while (by < beside + Above && Deep(finger, by) > allowed) by++; up[finger] = beside = by; }
+            var allowed = Math.Max(-Finger, Deep(Ring / 3, 0)); var beside = 0f; for (var finger = 1; finger >= 0; finger--) { var by = 0f; while (by < beside + Steeper && Deep(finger, by) > allowed) by++; up[finger] = beside = by; }
             return up;
         }
         public static Q4 Lifted(bool right, float by) => Q4.About(P3.Ahead * (right ? 1 : -1), by);
