@@ -22,8 +22,8 @@ namespace ShipCoop
     // Far: metres from the eyes to it, at the blow. It never comes nearer. Along: a loose part, which goes on with him, or he behind it, so it stays that far away.
     public struct Stop { public float Much, Far; public int Number; public P3 At, Out; public bool Along; }
 
-    // The hull that the body is about to fly into. In: seconds until it gets there, 0 when there is nothing. Out: in the world, away from it. Far: metres that will then be between it and the eyes. Off: metres that it still has to go, straight towards it.
-    public struct Soon { public float In, Far, Off; public P3 Out; }
+    // The hull that the body is about to fly into. In: seconds until it gets there, 0 when there is nothing. Out: in the world, away from it. Far: metres that will then be between it and the eyes. Off: metres that it still has to go, straight towards it. Goes: what his eyes will go until then, in the world. Touches: the ball round them is at something hard already, which isn't this.
+    public struct Soon { public float In, Far, Off; public P3 Out, Goes; public bool Touches; }
 
     // The wall that the pack would be in, if there is one (On). At: a place on it, and Out: which way is away from it, both in the world. Corner: the pack's corner that is the deepest in there, in the resting suit.
     public struct Behind { public bool On; public P3 At, Out, Corner; }
@@ -492,8 +492,7 @@ namespace ShipCoop
         const float Free = 0.02f, Fingers = 0.19f, Leaves = 0.35f, Fades = 0.25f; Wall mWall, mWallBefore;
         // Arms and boots reach further than the game's own shape for a player, so they would be in the hull before he strikes it. Only that much earlier do they make room, in seconds: sooner it would look as if he saw it coming.
         // Waits: seconds that they wait for the blow when he is there. Its message can be a little late, and it may never come.
-        // There: metres from it, or through it, that still count as being there.
-        public const float MakesRoom = 0.08f; const float Waits = 0.25f, There = 0.1f; Wall mComing; float mStays; public bool Sees => mComing != null;
+        public const float MakesRoom = 0.08f; const float Waits = 0.25f; Wall mComing; float mStays; public bool Sees => mComing != null;
         // Between two walls a limb can have to go from one side of the body to the other at once. No wall turns it faster than this, in degrees a second, unless it goes that fast without one; for a moment it may be inside then.
         const float Whips = 700; static readonly int[] sLimbs = { Bones.RightHip, Bones.LeftHip, Bones.RightShoulder, Bones.LeftShoulder }; readonly Q4[] mFree = new Q4[4], mStopped = new Q4[4]; readonly float[] mMay = new float[4]; bool mTurns;   // without the walls and with them, in the last frame, if there was one
         void Stops(BodyInput now, float seconds, float tool)
@@ -513,11 +512,13 @@ namespace ShipCoop
         {
             if (now.Stop.Much > 0 && (mWall == null || mWall.Is.Number != now.Stop.Number)) { mWallBefore = mWall; mWall = new Wall { New = true }; }
             if (mWallBefore != null && (mWallBefore.Goes -= seconds / Fades) <= 0) mWallBefore = null;
-            var soon = now.Soon; if (mComing != null && soon.In > 0)
+            var soon = now.Soon; if (mComing != null && soon.In > 0 && soon.Touches)
             {
-                // The look ahead leaves out what the ball round his eyes touches. So in the frame in which he gets to the hull it can see what lies behind it instead, and the wall would jump back there with his pack. Who has got past an edge is through that wall: then the next one counts.
-                var out_ = mComing.Is.Out; float off = P3.Dot(now.Eyes - mComing.Face, out_) - mComing.Is.Far, next = P3.Dot(now.Eyes - soon.Out * (soon.Far + soon.Off) - mComing.Face, out_);
-                if (Math.Abs(off) < There && next < -Free && P3.Dot(soon.Out, out_) > 0.5f) soon = new Soon { In = 0.001f, Far = mComing.Is.Far, Off = Math.Max(0, off), Out = out_ };
+                // The look ahead leaves out what the ball round his eyes touches. So in the frame in which he gets to the hull it sees what lies behind it instead, if he would be there within MakesRoom. Taken for the wall, that lets his pack go in one frame, and Rests
+                // only makes up for what his eyes have come nearer, and 2.5 cm: at 10 m/s that left 7.4 cm of it in the hull (run 226), however far behind it the next thing was.
+                // What he would have to go further into the hull for doesn't count, so a rib beside him doesn't either. What he can slide along the hull to does. His eyes can be a good deal further in for a moment, as the game moves a player by 17 cm in a step
+                // at 8.6 m/s, so the wall that he was seen coming to only has to be about here.
+                var out_ = mComing.Is.Out; if (Math.Abs(P3.Dot(now.Eyes - mComing.Face, out_) - mComing.Is.Far) < mComing.Is.Far && P3.Dot(soon.Goes, out_) < -0.002f) soon = new Soon { In = 0.001f, Far = mComing.Is.Far, Out = out_ };
             }
             if (soon.In > 0 && soon.In < MakesRoom)
             {

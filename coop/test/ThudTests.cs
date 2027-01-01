@@ -35,7 +35,8 @@ namespace ShipCoop
         {
             public readonly BodyFeel Feel = new BodyFeel(); public readonly Thud Thud = new Thud(Person()); public readonly BodyMotion Motion = new BodyMotion(Person()); public readonly BodyPose Pose = new BodyPose(); public Q4 View = Q4.None; public bool Used, Tool, Exact; public float Frame = 1 / 60f;
             public bool Floats; float mFloats;   // in the move that plays when nothing else does, and not in the old stiff pose
-            public float? Next;   // metres behind the hull that the next thing is, 0 for nothing: BodySenses.Ahead leaves out what the ball round the eyes touches, so in the last step it sees only that
+            public float? Next; public P3 NextOut = P3.Ahead;   // metres behind the hull that the next thing is, 0 for nothing, and which way is away from it: BodySenses.Ahead leaves out what the ball round the eyes touches, so in the last step it sees only that
+            public bool Smooth;   // the look ahead goes by the speed that the body has, which lags behind a little, as in BodySenses
             public static readonly P3 Eyes = new P3(0, 1.7f, 0); public P3 Goes, Gone, Hull, Out;   // Goes: m/s. Hull, Out: where the hull is that he flies into, and which way is away from it
             public Thumped() { Step(); }
             public bool Feels; LineMeets mMeets;   // somebody looks behind the pack, at the same wall, as BodySenses does
@@ -44,9 +45,9 @@ namespace ShipCoop
             {
                 get
                 {
-                    var fast = -P3.Dot(Goes, Out); if (fast <= Feel.BlowFrom) return new Soon(); var off = P3.Dot(Eyes + Gone - Hull, Out) - 0.3f;
-                    if (Next != null && off < 0.001f) { if (Next <= 0) return new Soon(); off += Next.Value; }
-                    return new Soon { In = Math.Max(0.001f, off / fast), Far = 0.3f, Off = Math.Max(0, off), Out = Out };
+                    var fast = -P3.Dot(Smooth ? Motion.Speed : Goes, Out); if (fast <= Feel.BlowFrom) return new Soon(); var off = P3.Dot(Eyes + Gone - Hull, Out) - 0.3f;
+                    if (Next != null && off < 0.001f) { off += Next.Value; if (Next <= 0 || off < 0.001f) return new Soon { Touches = true }; return new Soon { In = Math.Max(0.001f, off / fast), Far = 0.3f, Off = off * P3.Dot(Out, NextOut), Out = NextOut, Goes = Out * -off, Touches = true }; }
+                    return new Soon { In = Math.Max(0.001f, off / fast), Far = 0.3f, Off = Math.Max(0, off), Out = Out, Goes = Out * -off };
                 }
             }
             public P3 Eyes_ => Eyes + Gone;
@@ -385,14 +386,15 @@ namespace ShipCoop
         static void ThudTouches()
         {
             // Run 226 on 1 January 2027: back first at 10 m/s the pack was 6.6 cm in the hull in two of four runs, and 2.0 cm free in the others. Whether the ball just touches the hull in that step is a matter of a hair.
-            foreach (var floats in new[] { false, true }) foreach (var speed in new[] { 3f, 5, 10, 20 }) foreach (var next in new float?[] { null, 0, 0.05f, 0.28f, 0.6f }) foreach (var late in new[] { 0, 6 })
+            // next, slant: how far behind the hull the next thing is, and how steep: 80 degrees is a rib beside him. deeper: metres that his eyes are further in for three frames, as the game moves a player in steps of its own.
+            foreach (var floats in new[] { false, true }) foreach (var speed in new[] { 3f, 5, 10, 20 }) foreach (var (next, slant, deeper) in new (float?, float, float)[] { (null, 0, 0), (0, 0, 0), (0.05f, 0, 0), (0.28f, 0, 0), (0.6f, 0, 0), (0.05f, -80, 0), (0.28f, 65, 0), (0.28f, 0, 0.12f), (0.6f, 0, 0.12f), (0.28f, 80, 0.12f) }) foreach (var late in new[] { 0, 6 })
             {
-                Thumped t = new Thumped { Feels = true, Floats = floats, Next = next }, sees = new Thumped { Feels = true, Floats = floats }; const int there = 24; foreach (var one in new[] { t, sees }) { one.For(1); one.Goes = -P3.Ahead * speed; one.Out = P3.Ahead; one.Hull = one.Eyes_ - P3.Ahead * (0.3f + speed * there / 60); }
+                if (deeper > 0 && late == 0) continue; Thumped t = new Thumped { Feels = true, Floats = floats, Next = next, NextOut = Slanted(slant), Smooth = true }, sees = new Thumped { Feels = true, Floats = floats, Smooth = true }; const int there = 24; foreach (var one in new[] { t, sees }) { one.For(1); one.Goes = -P3.Ahead * speed; one.Out = P3.Ahead; one.Hull = one.Eyes_ - P3.Ahead * (0.3f + speed * there / 60); }
                 for (var i = 1 - there; i < 90; i++)
                 {
                     // His own PC stops him there. The others see him stand still for a moment, and hear of the blow then.
-                    foreach (var one in new[] { t, sees }) { if (i == 1) one.Goes = new P3(); if (i == late + 1) { one.Hit(-P3.Ahead, speed); one.Goes = P3.Ahead * (speed * 0.05f); } one.Step(); }
-                    var said = ", " + (i / 60f).ToString("F2") + " s after he is there at " + speed + " m/s" + (floats ? ", floating" : "") + (next == null ? "" : next == 0 ? ", and the hull isn't seen any more" : ", and what is seen then is " + next * 100 + " cm behind the hull") + ", told " + late + " frames late"; PackFree(t, t.Hull, t.Out, "the hull" + said);
+                    foreach (var one in new[] { t, sees }) { if (i == 0) one.Gone -= P3.Ahead * deeper; if (i == 3) one.Gone += P3.Ahead * deeper; if (i == 1) one.Goes = new P3(); if (i == late + 1) { one.Hit(-P3.Ahead, speed); one.Goes = P3.Ahead * (speed * 0.05f); } one.Step(); }
+                    var said = ", " + (i / 60f).ToString("F2") + " s after he is there at " + speed + " m/s" + (floats ? ", floating" : "") + (next == null ? "" : next == 0 ? ", and the hull isn't seen any more" : ", and what is seen then is " + next * 100 + " cm behind the hull and slanted by " + slant + " degrees") + (deeper > 0 ? ", " + deeper * 100 + " cm further in for three frames" : "") + ", told " + late + " frames late"; PackFree(t, t.Hull, t.Out, "the hull" + said);
                     // And it is all as if he had gone on seeing the hull. Seeing nothing, his arms and legs have a little less room for a moment.
                     if (next != 0) for (var b = 0; b < Bones.Count; b++) Check(Q4.Apart(sees.Motion.Pose.Turn[b], t.Motion.Pose.Turn[b]) < 0.2f, Bones.Names[b] + " stands " + Q4.Apart(sees.Motion.Pose.Turn[b], t.Motion.Pose.Turn[b]).ToString("F1") + " degrees off" + said);
                     Check((sees.Kept - t.Kept).Length < 0.002f, "the body is " + ((sees.Kept - t.Kept).Length * 100).ToString("F1") + " cm off" + said);

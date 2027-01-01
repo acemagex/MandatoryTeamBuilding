@@ -57,14 +57,16 @@ namespace ShipCoop
         {
             Vector3 goes = BodyMeshes.V(body.Motion.Speed), way = goes.normalized; var least = BodyFeel.Now.BlowFrom;
             if (goes.magnitude <= least) return; var count = Physics.SphereCastNonAlloc(BodyMeshes.V(now.Eyes), Ball, way, sAhead, goes.magnitude * BodyMotion.MakesRoom * 2, walls, QueryTriggerInteraction.Ignore);
-            // The first that would strike hard enough to be felt, by the same rule as in Debris: not a screw that floats before the hull. What the ball touches already has struck.
+            // The first that would strike hard enough to be felt, by the same rule as in Debris: not a screw that floats before the hull. What the ball touches already has struck, and the body is told that there is such a thing. Unity gives a distance of 0 for that, and no side.
+            var touches = false;
             for (var i = 0; i < count; i++)
             {
-                var hit = sAhead[i]; if (hit.distance <= 0 || Carried(hit)) continue;
-                var meets = hit.rigidbody == null ? goes : goes - hit.rigidbody.velocity; var fast = Vector3.Dot(meets, way); if (Vector3.Dot(meets, -hit.normal) * Debris.Hard(hit.collider) <= least || fast <= least) continue;
+                var hit = sAhead[i]; if (Carried(hit)) continue; var at = hit.distance <= 0;
+                var meets = hit.rigidbody == null ? goes : goes - hit.rigidbody.velocity; var fast = Vector3.Dot(meets, way); if (Vector3.Dot(meets, at ? way : -hit.normal) * Debris.Hard(hit.collider) <= least || fast <= least) continue; if (at) { touches = true; continue; }
                 var soon = Mathf.Max(0.001f, hit.distance / fast); if (now.Soon.In > 0 && now.Soon.In <= soon) continue;
-                now.Soon = new Soon { In = soon, Far = Ball, Off = hit.distance * Vector3.Dot(way, -hit.normal), Out = BodyMeshes.P(hit.normal) };
+                now.Soon = new Soon { In = soon, Far = Ball, Off = hit.distance * Vector3.Dot(way, -hit.normal), Out = BodyMeshes.P(hit.normal), Goes = BodyMeshes.P(way * hit.distance) };
             }
+            now.Soon.Touches = touches;
         }
 
         void Look(PlayerBody body, int walls)

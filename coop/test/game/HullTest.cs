@@ -138,11 +138,11 @@ namespace ShipCoop
             for (var f = 0; f < 5; f++) yield return null; ScreenCapture.CaptureScreenshot(Path.Combine(sFolder, "bodies-hull-" + name + ".png")); yield return null; yield return null;
         }
 
-        // What the look ahead can see there instead of the hull, as it leaves out what the ball touches.
+        // What the look ahead can see there instead of the hull, as it leaves out what the ball touches. And whether Unity says at all that it touches something, as BodySenses takes its word for it.
         static string Next()
         {
-            var next = 99f; foreach (var hit in Physics.SphereCastAll(At + Out * (Ball - Touches), Ball, -Out, 3, sWalls, QueryTriggerInteraction.Ignore)) if (hit.distance > 0) next = Mathf.Min(next, hit.distance);
-            return next > 9 ? "nothing" : "the next thing " + (next * 100).ToString("F0") + " cm";
+            var next = 99f; var touches = false; foreach (var hit in Physics.SphereCastAll(At + Out * (Ball - Touches), Ball, -Out, 3, sWalls, QueryTriggerInteraction.Ignore)) if (hit.distance > 0) next = Mathf.Min(next, hit.distance); else touches = true;
+            return (touches ? "" : "NOT TOLD THAT HE TOUCHES IT, ") + "with " + (next > 9 ? "nothing" : "the next thing " + (next * 100).ToString("F0") + " cm");
         }
 
         static IEnumerator Flies(bool back, float speed)
@@ -154,7 +154,7 @@ namespace ShipCoop
             sFigure.Body.GivesWay(-Out, speed, At, Ball); var bent = 0f; float slid = 0, leaps = 0, was = 0; var calm = Chest();
             for (var i = 1; i <= 72; i++) { Step(Ball + speed * 0.05f * Frame * i, Quaternion.LookRotation(back ? Out : -Out, Up)); after.Add(Deep()); bent = Mathf.Max(bent, Vector3.Angle(calm, Chest())); var down = sFigure.Body.PackSlid; slid = Mathf.Max(slid, down); leaps = Mathf.Max(leaps, Mathf.Abs(down - was)); was = down; if (i == 12) yield return Shot(name + "-folds"); else yield return null; }
             var most = new Depth(); most.Add(before); most.Add(after);
-            Check(what, most.Pack <= Most + sHigh && most.Rest <= Most + sHigh && bent > (speed < 10 ? 2 : 3) && (back ? slid < 0.001f : speed < 20 || slid > 0.035f) && leaps < 0.015f, "at contact " + contact.Says + ", with " + Next() + " behind the hull; on the way there " + before.Says + "; afterwards " + after.Says + "; the chest folds by " + bent.ToString("F0") + " degrees, and the pack slides down by " + (slid * 100).ToString("F1") + " cm, at most " + (leaps * 1000).ToString("F0") + " mm in a frame");
+            Check(what, most.Pack <= Most + sHigh && most.Rest <= Most + sHigh && bent > (speed < 10 ? 2 : 3) && (back ? slid < 0.001f : speed < 20 || slid > 0.035f) && leaps < 0.015f, "at contact " + contact.Says + ", " + Next() + " behind the hull; on the way there " + before.Says + "; afterwards " + after.Says + "; the chest folds by " + bent.ToString("F0") + " degrees, and the pack slides down by " + (slid * 100).ToString("F1") + " cm, at most " + (leaps * 1000).ToString("F0") + " mm in a frame");
         }
 
         // Whoever dies while the pack is down: it is still there in the first frame of the limp body, and goes back little by little. In the open, as nothing else matters here.
@@ -189,9 +189,15 @@ namespace ShipCoop
 
         // ---- The player themself: what the figures above take for granted
 
+        // The figures take it for a ball of 30 cm round the eyes. In this run the eyes stop at 34 or 35.
+        static string Round(Collider c)
+        {
+            var eyes = LynxCameraController.MainCameraTransform; var off = Quaternion.Inverse(eyes.rotation) * (c.bounds.center - eyes.position); return c.GetType().Name + " of " + (c.bounds.extents.x * 100).ToString("F0") + " cm, its middle " + (off.x * 100).ToString("F0") + " right, " + (off.y * 100).ToString("F0") + " up and " + (off.z * 100).ToString("F0") + " ahead of the eyes";
+        }
+
         static IEnumerator Myself()
         {
-            BeamTest.Ready(); var me = BeamTest.Body(); if (me != null) sSay("HULL the layers that count as a wall: " + System.Convert.ToString(sWalls, 2) + ", and the player's own are " + string.Join(", ", me.GetComponentsInChildren<Collider>().Where(c => !c.isTrigger).Select(c => c.gameObject.layer).Distinct())); var eyes = LynxCameraController.MainCameraTransform; var body = sCoop.Own.Body; if (me == null || body == null) { Check("the player's own knock", false, "a body " + (me != null) + ", drawn " + (body != null)); yield break; }
+            BeamTest.Ready(); var me = BeamTest.Body(); if (me != null) sSay("HULL the layers that count as a wall: " + System.Convert.ToString(sWalls, 2) + ", and the player's own are " + string.Join(", ", me.GetComponentsInChildren<Collider>().Where(c => !c.isTrigger).Select(c => c.gameObject.layer).Distinct()) + ". What strikes the hull: " + string.Join(", ", me.GetComponentsInChildren<Collider>().Where(c => !c.isTrigger).Select(Round))); var eyes = LynxCameraController.MainCameraTransform; var body = sCoop.Own.Body; if (me == null || body == null) { Check("the player's own knock", false, "a body " + (me != null) + ", drawn " + (body != null)); yield break; }
             foreach (var speed in new[] { 5f, 10f })
             {
                 var from = At + Out * 3; for (var f = 0; f < 20; f++) { BeamTest.Aim(me, from, At); yield return null; }
