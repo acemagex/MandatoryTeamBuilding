@@ -251,7 +251,7 @@ namespace ShipCoop
         // Clips that nothing plays by itself: a name that no rule here knows, or a beginning or end without the loop between them.
         public static List<string> Unused(ClipStore store)
         {
-            var known = new HashSet<string> { Drift, SwitchTool, ToolReady, PatOut, PushOff, Flinch.Poses };
+            var known = new HashSet<string> { Drift, SwitchTool, ToolReady, PatOut, PushOff, Flinch.Poses, StomachHit.Name };
             foreach (var h in sHits) if (h != null) known.Add(h);
             foreach (var rules in new[] { sLasting, sPushes }) foreach (var r in rules) if (store[r.Hold] != null) foreach (var part in sParts) known.Add(r.Move + part);
             var left = new List<string>(); foreach (var name in store.Names) if (!known.Contains(name)) left.Add(name);

@@ -43,7 +43,7 @@ namespace ShipCoop
         static void ClipsOfTheMod()
         {
             var wrong = new List<string>(); var own = ClipStore.Own(wrong.Add); Check(wrong.Count == 0, string.Join("; ", wrong));
-            foreach (var name in new[] { BodyClips.Drift, BodyClips.SwitchTool, "thrust_hold", Flinch.Poses }) Check(own[name] != null, "there is a clip " + name);
+            foreach (var name in new[] { BodyClips.Drift, BodyClips.SwitchTool, "thrust_hold", Flinch.Poses, StomachHit.Name }) Check(own[name] != null, "there is a clip " + name);
             foreach (var name in new[] { "burn_hold", "burn_b_hold" }) Check(own[name].Events.Any(e => e.Name == BodyClips.Hit), name + " says when a hand hits the suit");
             Check(own[BodyClips.PushOff].Events.Count(e => e.Name == BodyClips.LetGo) == 1, "pushing off says when the hands leave the wall");
             Check(string.Join(" ", own[BodyClips.SwitchTool].Events.Select(e => e.Name)) == "swap up", "changing the tool says when that is, and when the hand comes up");

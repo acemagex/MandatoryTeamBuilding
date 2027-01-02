@@ -1,5 +1,6 @@
 // How a living player reacts to a hole: the part that was hit gives way for a moment, then the body bends around the hole and hangs there, and only later it opens again. The owner has approved six poses
 // for a hole in the belly; from another side the same bend goes another way, with the same timing. The rule: docs\animation-pipeline.md, "What the mod's code works out". Which place a hand goes to: Press.cs.
+// A hole in the front of the belly, where the hands of the whole move for it lie, gets that instead: StomachHit.cs.
 // The same for a limb that is off (Lose): he bends over what is left of it and holds it until somebody has closed it. How the limb and the hand go: StumpHold.cs.
 // It goes on top of whatever plays, and every PC works it out from the wound's news alone.
 using System;
@@ -17,6 +18,7 @@ namespace ShipCoop
         const float Hug = 24;                                  // degrees that both shoulders come forward to hold an arm. Without it no hand gets round the chest plate. With a tool there is no such hand, and the arm that has it would be in the belly
         const float Twists = 26;                               // degrees that the chest turns to a leg that the hand from the other side holds. Turned by 10 that arm goes through the belly, and no hand finds a place
         const float Clears = 40;                               // degrees further forward that the arm whose hand holds the wound begins and ends, when he is bent as far as in the approved poses. From and to where the clip has it, the forearm went 5 cm into the belly
+        const float Passes = 35;                               // degrees further out that the right arm goes while it reaches for a tool, bent as far by the whole move for the belly. That one leaves the legs where they are, so the thigh is between the belly and the place behind the hip. With the arm further forward the hand went 9 cm into it, and with the arm as the clip has it nearly as far, a second later. In the poses the thigh is out of the way
         const float Peak = 0.06f;                              // seconds until the jerk is at its largest
         static readonly int[] sMoved = { Bones.Pelvis, Bones.Spine1, Bones.Spine2, Bones.Spine3, Bones.LeftHip, Bones.LeftKnee, Bones.LeftFoot, Bones.RightHip, Bones.RightKnee, Bones.RightFoot, Bones.LeftCollar, Bones.RightCollar };
         const int Hips = 0, Spine = 1, Left = 4, Right = 7, Collar = 10, Joint = 12;   // where they are in that row. A leg is its hip, its knee and its foot
@@ -25,32 +27,35 @@ namespace ShipCoop
         P3[][] mPlan; readonly P3[] mFrom = new P3[Joint], mNow = new P3[Joint]; float mFromMuch, mMuch, mAt = float.MaxValue, mGives, mLooks; Q4 mView; bool mSeen;
         Blow mBlow; bool mBusy; float mBows, mBowed;   // mBusy: with a tool in the right hand none comes to an arm that was hit. mBowed: how far the head hung when a second hole came
         float mTime, mSince;               // seconds since the hit, for the breath and the head: mAt goes back and forth while he holds a stump. And since this began, in which it takes over from what was there before
-        Stump mStump; bool mClosed, mBack; float mRate = 1; readonly P3[] mMore = new P3[2]; float mLifts; readonly float[] mFree = new float[2];   // mMore: how much further the hip and the knee of a leg that is off go, and mLifts: how far that has come. mFree: how far each arm is brought forward, the right one first
+        Stump mStump; bool mClosed, mBack; float mRate = 1; readonly P3[] mMore = new P3[2]; float mLifts; readonly float[] mFree = new float[2]; float mPasses;   // mMore: how much further the hip and the knee of a leg that is off go, and mLifts: how far that has come. mFree: how far each arm is brought forward, the right one first, and mPasses: the right one further out
         Blow mShot; float mShotAt = float.MaxValue;   // a hole that came while he holds a stump
+        readonly StomachHit mStomach; bool mWhole; readonly bool[] mLeads = new bool[2];   // the whole move for the belly, or null without its clip. mWhole: it plays, and not the poses. mLeads: the hand has set out for something since he was calm, the right one first
 
-        // poses: null when the clip isn't there. Then nothing ever moves.
-        public Flinch(Skeleton body, IBodyMove poses)
+        // poses: null when the clip isn't there. Then nothing ever moves. stomach: the whole move for the belly. Without it a hole there gets the poses, too.
+        public Flinch(Skeleton body, IBodyMove poses, IBodyMove stomach = null)
         {
-            mBody = body; mJoints = new Joints(body); if (poses == null) return; mKeys = new P3[sWhen.Length][]; var pose = new BodyPose();
+            mBody = body; mJoints = new Joints(body); if (poses == null) return; if (stomach != null) mStomach = new StomachHit(body, stomach); mKeys = new P3[sWhen.Length][]; var pose = new BodyPose();
             for (var k = 0; k < sWhen.Length; k++) { poses.At(k / 30f, pose); mKeys[k] = new P3[Joint]; for (var i = 0; i < Joint; i++) mKeys[k][i] = Log(pose.Turn[sMoved[i]]); }
         }
 
         public bool Knows => mKeys != null;          // the poses are there. Without them nothing moves
-        public bool On => mAt < Over;
+        public bool On => mAt < Ends;
+        public bool Whole => On && mWhole;           // the whole move for the belly plays, and leads the hands itself: there is no place to look for
+        float Ends => mWhole ? mStomach.Over : Over;
         public float At => mAt;                      // seconds since the hit, by the reaction's own clock
-        public float Bows { get; private set; }      // degrees that the head hangs down on top of where the player looks. Not on the own body
+        public float Bows { get; private set; }      // degrees that the head hangs down on top of where the player looks, or up below 0. Not on the own body
         public int Number { get; private set; }      // another one for each hole
         public Blow Blow => mBlow;
 
-        public void End() { mAt = mShotAt = float.MaxValue; mMuch = Bows = mFree[0] = mFree[1] = 0; mStump = new Stump(); }
+        public void End() { mAt = mShotAt = float.MaxValue; mWhole = mLeads[0] = mLeads[1] = false; mMuch = Bows = mFree[0] = mFree[1] = mPasses = 0; mStump = new Stump(); }
 
         // A hole that has just come. One that comes while the body still reacts to another takes over from there.
-        // False: the hands have nothing to do for it.
-        public bool Hit(BodyFeel feel, Blow blow, bool tool = false)
+        // right, left: which hands are there and have nothing else to do. False: the hands have nothing to do for it.
+        public bool Hit(BodyFeel feel, Blow blow, bool tool = false, bool right = true, bool left = true)
         {
             if (mKeys == null || Bones.Limb(blow.Bone) == 5) return false;   // that kills
             if (Holds) { mShot = blow; mShotAt = 0; return false; }   // who holds a stump doesn't let go for a hole: the part that was hit gives way, and that's all
-            mStump = new Stump(); mBusy = tool; Starts(feel, blow); return true;
+            right &= !tool; mStump = new Stump(); mBusy = tool; var whole = mStomach != null && mStomach.Fits(blow, right, left); var goesOn = whole && Whole; var busy = Bones.IsLeg(mBlow.Bone) ? StomachHit.FromLeg : 1; Starts(feel, blow, false, whole); if (whole) Lead(Number, mStomach.Hands(Number, right, left, mLeads[0] ? busy : StomachHit.Quick, mLeads[1] ? busy : StomachHit.Quick, goesOn)); return true;
         }
 
         // A limb that has just come off, as Stumps gives it.
@@ -66,10 +71,10 @@ namespace ShipCoop
         public bool Holds => On && mStump.Bone > 0 && !mClosed;
         public float LegsStay => On && Bones.IsLeg(mStump.Bone) ? mMuch : 0;   // how far the legs stay as they are here, whatever the body does: a hand holds one of them
 
-        void Starts(BodyFeel feel, Blow blow, bool again = false)
+        void Starts(BodyFeel feel, Blow blow, bool again = false, bool whole = false)
         {
-            Array.Copy(mNow, mFrom, Joint); mFromMuch = On ? mMuch : 0; mBlow = blow; mSince = 0; mMore[0] = mMore[1] = new P3(); mLifts = 0; Number++; mPlan = Plan(feel, blow, out var bows); if (again && On) return;   // the clocks go on, or he would open up and bend once more
-            mAt = 0; mTime = again ? Calm : 0; mBowed = again ? 0 : Bows; mBows = again ? 0 : bows; mShotAt = float.MaxValue; mSeen = false; mLooks = 1;
+            Array.Copy(mNow, mFrom, Joint); mFromMuch = On ? mMuch : 0; mBlow = blow; mSince = 0; mMore[0] = mMore[1] = new P3(); mLifts = 0; Number++; var bows = 0f; if (!whole) mPlan = Plan(feel, blow, out bows); var stays = whole && Whole; mWhole = whole; if (again && On) return;   // the clocks go on, or he would open up and bend once more
+            mAt = stays ? Math.Min(mAt, StomachHit.Folded) : 0; mTime = again ? Calm : 0; mBowed = again ? 0 : Bows; mBows = again ? 0 : bows; mShotAt = float.MaxValue; mSeen = false; mLooks = 1;
         }
         const float Calm = 10;   // seconds after which a jolt and a hanging head are long over
 
@@ -179,7 +184,7 @@ namespace ShipCoop
         // The arm with a tool in it needs nothing: it lies on that side of the body already, and pressing would bring it 2 cm nearer to a hole there at most.
         Press[] mHands; int mHandsOf; public void Lead(int number, Press[] hands) { mHands = hands; mHandsOf = number; }
         public void Lead(int number, StumpHold held) { Lead(number, held.Hands); if (number != Number) return; mMore[0] = held.Hip; mMore[1] = held.Knee; mLifts = 0; }
-        public Press Hand(bool right) { var h = On && mHands != null && mHandsOf == Number ? mHands[right ? 0 : 1] : null; if (h == null || mAt < h.Since) return null; h.Lets = mAt >= h.Until; Eases(h, right); return h; }
+        public Press Hand(bool right) { var h = On && mHands != null && mHandsOf == Number ? mHands[right ? 0 : 1] : null; if (h == null || mAt < h.Since) return null; h.Lets = mAt >= h.Until; mLeads[right ? 0 : 1] = true; if (!mWhole) Eases(h, right); return h; }
 
         // Nobody holds a wound with the same force all the time: hands that never moved on it looked like a statue's. With the breath the palm comes up by a few millimetres and the elbow goes out, and each finger lets go and presses again in its own time. Only ever away from the suit, so nothing sinks in deeper than Presses found it.
         void Eases(Press h, bool right)
@@ -193,29 +198,36 @@ namespace ShipCoop
 
         // ---- In each frame
 
-        // Changes the pose that plays. used: the player pushes, brakes or turns the body, and that goes first. view: where they look.
-        public void Step(BodyFeel feel, float seconds, bool used, Q4 view, BodyPose pose)
+        const float Begun = 0.01f;   // from here on a hand is on its way to where a clip wants it
+
+        // Changes the pose that plays. used: the player pushes, brakes or turns the body, and that goes first. view: where they look. right, left: how far a clip has that hand to itself, 0 to 1. fetches: how much of that is for changing the tool.
+        public void Step(BodyFeel feel, float seconds, bool used, Q4 view, BodyPose pose, float right = 0, float left = 0, float fetches = 0)
         {
             if (!On) { Bows = 0; return; }
             var by = seconds * feel.HoleSpeed; mTime += by; mSince += by; mAt += by * Rate(by); mLifts = Math.Min(1, mLifts + seconds / 0.5f); if (!On) { End(); return; }
             mGives = Toward(mGives, used ? 1 : 0, seconds / 0.5f); if (!mSeen) { mSeen = true; mView = view; } if (Q4.Apart(mView, view) > 10) mLooks = Math.Max(0, mLooks - seconds / 0.35f);
-            var takes = Smooth(mSince / Takes); mMuch = mFromMuch + (Smooth(mAt / Comes) * (1 - Smooth((mAt - sWhen[5]) / (Over - sWhen[5]))) - mFromMuch) * (mFromMuch > 0 ? takes : 1);
+            var last = mWhole ? mStomach.Leaves : sWhen[5]; var there = Smooth(mAt / Comes) * (1 - Smooth((mAt - last) / (Ends - last))); var takes = Smooth(mSince / Takes); mMuch = mFromMuch + (there - mFromMuch) * (mFromMuch > 0 ? takes : 1); if (mWhole) mStomach.At(mAt);
             var held = !Bones.IsLeg(mStump.Bone) ? -1 : Bones.Limb(mStump.Bone) == 1 ? Left : Right;   // that leg doesn't go back for a push: a hand is on it
             for (var i = 0; i < Joint; i++)
             {
-                mNow[i] = Lives(i, mAt, mTime); if (mFromMuch > 0) mNow[i] = P3.Mix(mFrom[i], mNow[i], takes);
+                mNow[i] = mWhole ? Stomach(feel, i, pose) : Lives(i, mAt, mTime); if (mFromMuch > 0) mNow[i] = P3.Mix(mFrom[i], mNow[i], takes);
                 var much = mMuch * (i == Hips || (i >= Left && i < Collar && (held < 0 || i < held || i > held + 2)) ? 1 - 0.65f * Smooth(mGives) : 1); pose.Turn[sMoved[i]] = Q4.Mix(pose.Turn[sMoved[i]], Exp(mNow[i]), much);
             }
-            // A hand that has its place isn't moved by this. The arm that was hit follows once it is let go, or at once when no hand comes to what is left of it.
+            // A hand that has its place isn't moved by this. The arm that was hit follows once it is let go, or at once when no hand comes to what is left of it. A hand that a clip has goes where that one says.
             float Folded(P3[] of) => of[Spine].X + of[Spine + 1].X + of[Spine + 2].X; var folded = Math.Max(0, Math.Min(1.1f, Folded(mNow) * mMuch / Math.Max(1, Folded(mKeys[2])))); var knows = mHands != null && mHandsOf == Number; var none = !knows || (mHands[0] == null && mHands[1] == null);
             for (var i = 0; i < 2; i++)
             {
-                var h = knows ? mHands[i] : null; var arm = i == 0 ? Bones.RightShoulder : Bones.LeftShoulder; var free = h != null ? !h.Loose || mAt >= h.Until : none && Bones.IsArm(mStump.Bone) && Bones.Limb(mStump.Bone) == Bones.Limb(arm) && !(i == 0 && mBusy);
+                var h = knows ? mHands[i] : null; var arm = i == 0 ? Bones.RightShoulder : Bones.LeftShoulder; var free = (i == 0 ? right : left) < Begun && (h != null ? !h.Loose || mAt >= h.Until : none && Bones.IsArm(mStump.Bone) && Bones.Limb(mStump.Bone) == Bones.Limb(arm) && !(i == 0 && mBusy));
                 mFree[i] = Toward(mFree[i], free ? 1 : 0, seconds / 0.3f); if (mFree[i] > 0) pose.Turn[arm] = Q4.About(P3.Right, -Clears * Smooth(mFree[i]) * folded) * pose.Turn[arm];
             }
-            Bows = (mBowed * (1 - Smooth(mTime / 0.8f)) + feel.HoleBow * mBows * Smooth((mTime - 0.1f) / 0.8f) * (1 - Smooth((mTime - feel.HoleBowFor) / 1.2f))) * Smooth(mLooks);
+            mPasses = Toward(mPasses, mWhole && fetches >= Begun ? 1 : 0, seconds / 0.2f); if (mPasses > 0) pose.Turn[Bones.RightShoulder] = Q4.About(P3.Ahead, Passes * Smooth(mPasses) * folded) * pose.Turn[Bones.RightShoulder];
+            Bows = (mWhole ? mBowed + (mStomach.Bows * feel.HoleBow / Usual * there - mBowed) * (mBowed == 0 ? 1 : takes) : mBowed * (1 - Smooth(mTime / 0.8f)) + feel.HoleBow * mBows * Smooth((mTime - 0.1f) / 0.8f) * (1 - Smooth((mTime - feel.HoleBowFor) / 1.2f))) * Smooth(mLooks);
             Jerk(feel, pose, mBlow, mTime); if (mShotAt < 1) { mShotAt += by; Jerk(feel, pose, mShot, mShotAt); }
         }
+
+        // The whole move has the hips, the back and the shoulders. The legs in it are the idle's, so they go on as they play.
+        const float Usual = 25;   // degrees of BodyFeel.HoleBow at which the head goes as in the clip
+        P3 Stomach(BodyFeel feel, int joint, BodyPose plays) => joint >= Left && joint < Collar ? Log(plays.Turn[sMoved[joint]]) : Log(mStomach.Turn(sMoved[joint])) * (joint < Collar ? feel.HoleFold : 1);
 
         // What was hit gives way along the beam, at once and only for a moment: a gunshot, not a blow.
         void Jerk(BodyFeel feel, BodyPose pose, Blow blow, float at)

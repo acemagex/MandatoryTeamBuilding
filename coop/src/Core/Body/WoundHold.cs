@@ -19,8 +19,8 @@ namespace ShipCoop
         Blow? mHole; int mFresh, mHeld; bool mTool, mLeg; float mOther, mGiven; Search mSearch;
         sealed class Search { public int Of; public Press[] Hands; public StumpHold Held; public Exception Wrong; public double Took; public volatile bool Ready; }
 
-        // poses: the clip named Flinch.Poses. girth: of the whole suit. Without one of the two nothing here ever moves. runs: takes a search to another thread; null: at once, on this one. wrong: is told once when a search goes wrong. From then on he only bends.
-        public WoundHold(Skeleton body, IBodyMove poses, Girth girth, Action<Action> runs = null, Action<Exception> wrong = null) { Flinch = new Flinch(body, poses); mGirth = girth; mRuns = runs; mWrong = wrong; }
+        // poses: the clip named Flinch.Poses. stomach: the one named StomachHit.Name; without it a hole in the belly gets the poses, too. girth: of the whole suit. Without the poses or the girth nothing here ever moves. runs: takes a search to another thread; null: at once, on this one. wrong: is told once when a search goes wrong. From then on he only bends.
+        public WoundHold(Skeleton body, IBodyMove poses, Girth girth, Action<Action> runs = null, Action<Exception> wrong = null, IBodyMove stomach = null) { Flinch = new Flinch(body, poses, stomach); mGirth = girth; mRuns = runs; mWrong = wrong; }
 
         public bool Can => mGirth != null && Flinch.Knows;
 
@@ -36,8 +36,8 @@ namespace ShipCoop
         // Another life: whole again, and somewhere else.
         public void End() { mHole = null; Flinch.End(); }
 
-        // In every frame, with the pose that plays: it is changed. tool: one that points where he looks is in the right hand. stumps: as they are now. motion: his.
-        public void Step(BodyFeel feel, float seconds, bool used, Q4 view, bool tool, Stumps stumps, BodyMotion motion, BodyPose pose)
+        // In every frame, with the pose that plays: it is changed. tool: one that points where he looks is in the right hand. stumps: as they are now. motion: his. hands, leftFree: as BodyClips.Hands and LeftFree, how far that pose has the hands to itself, and how much of it is only for changing the tool.
+        public void Step(BodyFeel feel, float seconds, bool used, Q4 view, bool tool, Stumps stumps, BodyMotion motion, BodyPose pose, float hands = 0, float leftFree = 0)
         {
             if (!Can) return; if (seconds > Stale) mHole = null; seconds = Math.Min(seconds, 1); tool &= !stumps.Lost(Bones.RightHand); mOther = tool == mTool ? 0 : mOther + seconds;
             // The last stump that is open is the one to hold, whatever made it that: a cut, a patch kit that closed a later one, a new limb from the kiosk, or a figure that is new. The right hand holds one only without a tool.
@@ -45,15 +45,16 @@ namespace ShipCoop
             else if (number != mHeld || !Flinch.Holds || (mOther > Settles && stumps.Last.Right)) Holds(feel, tool, stumps, motion, pose);
             if (mHole is Blow hole) { mHole = null; Bends(feel, hole, tool, stumps, motion, pose); }
             if (mSearch != null && mSearch.Ready) Take();
-            Flinch.Step(feel, seconds, used, view, pose);
+            float gets = 1 - mGiven, right = mLeg ? 1 : gets; Flinch.Step(feel, seconds, used, view, pose, hands * right, (hands - leftFree) * gets, leftFree * right);   // as Into says it
             if (Flinch.Holds) mLeg = Bones.IsLeg(stumps.Last.Bone); mGiven = Math.Max(0, Math.Min(1, mGiven + (Flinch.Holds ? seconds : -seconds) / Gives));
         }
 
         void Bends(BodyFeel feel, Blow hole, bool tool, Stumps stumps, BodyMotion motion, BodyPose pose)
         {
-            if (!Flinch.Hit(feel, hole, tool)) return; var girth = motion.Girth = stumps.Left(mGirth); var stands = Flinch.Stands(pose, motion, tool);
             // A hand that holds a part or a player counts as free: it keeps that, and comes to the hole once it has let go.
-            bool right = !tool && !stumps.Lost(Bones.RightHand), left = !stumps.Lost(Bones.LeftHand); Look(s => s.Hands = Presses.Find(girth, stands, hole, s.Of, right, left));
+            bool right = !tool && !stumps.Lost(Bones.RightHand), left = !stumps.Lost(Bones.LeftHand); if (!Flinch.Hit(feel, hole, tool, right, left)) return; var girth = motion.Girth = stumps.Left(mGirth);
+            if (Flinch.Whole) { mSearch = null; return; }   // its clip knows where the hands go
+            var stands = Flinch.Stands(pose, motion, tool); Look(s => s.Hands = Presses.Find(girth, stands, hole, s.Of, right, left));
         }
 
         void Holds(BodyFeel feel, bool tool, Stumps stumps, BodyMotion motion, BodyPose pose)
@@ -90,11 +91,12 @@ namespace ShipCoop
         }
 
         // The very first search takes much longer than any other, as its code has to be made ready. So one of each kind is done beforehand, off the game's own thread.
-        public static void Prepare(Girth girth, Skeleton body, IBodyMove poses)
+        public static void Prepare(Girth girth, Skeleton body, IBodyMove poses, IBodyMove stomach = null)
         {
-            var feel = new BodyFeel(); var motion = new BodyMotion(body); var stumps = new Stumps(); var hold = new WoundHold(body, poses, girth); var pose = new BodyPose(); var before = Slowest;
+            var feel = new BodyFeel(); var motion = new BodyMotion(body); var stumps = new Stumps(); var hold = new WoundHold(body, poses, girth, null, null, stomach); var pose = new BodyPose(); var before = Slowest;
             void Step() { pose.Copy(body.Standing); hold.Step(feel, 1 / 60f, false, Q4.None, false, stumps, motion, pose); var now = new BodyInput { Seconds = 1 / 60f, View = Q4.None }; hold.Into(ref now); motion.Step(feel, now, pose); }
             hold.Hole(Bones.Spine1, body.SkinTurned[Bones.Spine1].Back * new P3(0, 0.05f, 0.2f), body.SkinTurned[Bones.Spine1].Back * -P3.Ahead); Step(); Step();
+            hold.Hole(Bones.Spine2, body.SkinTurned[Bones.Spine2].Back * new P3(0, 0.05f, -0.2f), body.SkinTurned[Bones.Spine2].Back * P3.Ahead); Step(); Step();   // that one gets the poses and a search, whatever the first one got
             stumps.Lose(Bones.LeftKnee, body.From[Bones.LeftFoot] * 0.4f, body.From[Bones.LeftFoot].Unit, 1); hold.Lost(1); Step(); Step(); Slowest = before;
         }
     }

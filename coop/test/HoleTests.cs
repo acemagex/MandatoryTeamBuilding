@@ -121,11 +121,11 @@ namespace ShipCoop
 
         sealed class Reacting
         {
-            public readonly BodyFeel Feel = new BodyFeel(); public readonly Flinch Flinch = new Flinch(Person(), new SixPoses()); public readonly BodyMotion Motion = new BodyMotion(Person()) { Girth = PlainGirth() }; public readonly BodyPose Pose = new BodyPose(); public Q4 View = Q4.None; public bool Used, Tool, Exact; public float Frame = 1 / 60f;
+            public readonly BodyFeel Feel = new BodyFeel(); public readonly Flinch Flinch; public readonly BodyMotion Motion = new BodyMotion(Person()) { Girth = PlainGirth() }; public readonly BodyPose Pose = new BodyPose(); public Q4 View = Q4.None; public bool Used, Tool, Exact; public float Frame = 1 / 60f;
             public Press[] Hands = new Press[2];
-            public Reacting() { Step(); }
+            public Reacting(IBodyMove stomach = null) { Flinch = new Flinch(Person(), new SixPoses(), stomach); Step(); }
             public Joints Step() { Pose.Copy(Hanging()); Flinch.Step(Feel, Frame, Used, View, Pose); Motion.Step(Feel, new BodyInput { Seconds = Frame, Eyes = new P3(0, 1.7f, 0), View = View, Used = Used, Tool = Tool, Exact = Exact, Bows = Flinch.Bows, ClipLegs = Flinch.LegsStay, RightPress = Flinch.Hand(true), LeftPress = Flinch.Hand(false) }, Pose); return Motion.Joints; }
-            public Reacting Hit(Blow blow, bool right = true, bool left = true) { if (!Flinch.Hit(Feel, blow, Tool)) return this; Hands = Presses.Find(PlainGirth(), Flinch.Stands(Hanging(), Motion, Tool), blow, Flinch.Number, right && !Tool, left); Flinch.Lead(Flinch.Number, Hands); return this; }
+            public Reacting Hit(Blow blow, bool right = true, bool left = true) { if (!Flinch.Hit(Feel, blow, Tool, right, left)) return this; if (Flinch.Whole) { Hands = new[] { Flinch.Hand(true), Flinch.Hand(false) }; return this; } Hands = Presses.Find(PlainGirth(), Flinch.Stands(Hanging(), Motion, Tool), blow, Flinch.Number, right && !Tool, left); Flinch.Lead(Flinch.Number, Hands); return this; }
             public StumpHold Held; public Reacting Lose(Stump on, bool free = true)
             {
                 if (!Flinch.Lose(Feel, on, Tool)) return this; Motion.Girth = PlainGirth().Without(on); var stands = Flinch.Stands(Hanging(), Motion, Tool, out var drawn); Held = Presses.Hold(PlainGirth(), stands, drawn, on, Flinch.Number, free && !(on.Right && Tool)); Flinch.Lead(Flinch.Number, Held); return this;

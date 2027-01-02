@@ -444,7 +444,7 @@ namespace ShipCoop
             var view = Hips.Away;
             foreach (var b in sSpine) Joints.Turn(b, view.Part(feel.SpineShare * ours / sSpine.Length));
             var head = Q4.Mix(view, Joints.Turned(Bones.Head), Between(now.ClipHead));
-            if (!now.Exact && now.Bows > 0) head = head * Q4.About(P3.Right, now.Bows);
+            if (!now.Exact && now.Bows != 0) head = head * Q4.About(P3.Right, now.Bows);
             if (!now.Exact) head = Flinch.Exp(now.Nods) * head;
             Face(feel, head);
             Place = now.Eyes - Turned * Joints.Eyes; mMoved = new P3(); Near(now, seconds);
@@ -749,6 +749,7 @@ namespace ShipCoop
 
         const float Closes = 0.15f;   // seconds in which fingers close round what they grip
         // The hand goes to the grip and back in a moment, stays on one that moves, and goes over to another one.
+        const float Barely = 0.08f;   // of its way: a hand that has set out for a hole no further than that goes straight to the next one, and not by way of the first
         void Follows(BodyFeel feel, float seconds, int which, Goal goal)
         {
             var h = mHolds[which]; h.Fresh = false;
@@ -756,7 +757,7 @@ namespace ShipCoop
             {
                 var led = goal.Goes == Goes.World ? 0 : 1; if (led > 0) h.Ease = goal.Ease; else if (h.Ease <= 0) h.Ease = feel.StumpEase;
                 float stands = goal.Turned ? 1 : 0, by = seconds / Math.Max(0.01f, feel.GripEase);
-                if (h.Much <= 0) { h.Gone = 1; h.Way = h.Leaned = h.Bent = new P3(); h.Closed = 0; h.Shut = goal.Shuts ? 0 : 1; h.Began = goal.Wrist ?? Q4.None; h.Round = new Turning(); h.Stands = stands; h.Led = led; h.Slow = led > 0; }
+                if (h.Much <= (h.On && led > 0 && h.Goes != Goes.World && h.Number != goal.Number ? Barely : 0)) { h.Gone = 1; h.Way = h.Leaned = h.Bent = new P3(); h.Closed = 0; h.Shut = goal.Shuts ? 0 : 1; h.Began = goal.Wrist ?? Q4.None; h.Round = new Turning(); h.Stands = stands; h.Led = led; h.Slow = led > 0; }
                 else if (!h.On || h.Number != goal.Number)
                 {
                     h.Fresh = true; h.Bent = h.Goes == Goes.World ? new P3() : Joints.Turned(Bones.Spine3).Back * h.Elbow; h.Slow = led > 0 || h.Goes != Goes.World; h.Gone = 0; h.Came = h.At; h.Way = h.At - Nears(h, goal); h.Began = h.Bends; h.Turned = goal.Turned && goal.Wrist == null && h.Stands > 0 ? h.Turn : (Q4?)null; h.Turns = h.Turned != null ? (h.Turn * goal.Turn.Back).Unit : Q4.None;
