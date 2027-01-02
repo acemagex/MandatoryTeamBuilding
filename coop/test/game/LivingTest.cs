@@ -107,8 +107,12 @@ namespace ShipCoop
             yield return Fire(CuttingToolController.CutterMode.Scalpel, () => Them.Bone(Bones.Spine2).position, 5, "hole-burning"); yield return Until(1.5f, () => sTold.Any(w => w.Is == WoundKind.Hole)); yield return Shot("hole");
             sSay("HOLE in another player, by the stinger's trigger: half through after " + sHalf.ToString("F2") + " s, claimed after " + sTook.ToString("F2") + "; " + Hits + "; told " + Told + "; spots that are still hot " + sCoop.Burns.Spots.Count + "; glows drawn half-way " + sGlow + ": " + sDrawn
                 + Passed(AllCounted && Hitting.Claimed == sClaimed + 1 && sTold.Any(w => w.Is == WoundKind.Hole) && Them != null && sHalf > 0 && sGlow > 0 && sDrawn.Contains("Chestplate") && sTook >= Dials.Cutters.Burn && sTook < Dials.Cutters.Burn + 1));
-            // The plate is the outermost layer there: a glow on the cloth under it was drawn, and nobody saw it. There is nothing left to burn, so a beam that stays does no more.
-            yield return Fire(CuttingToolController.CutterMode.Scalpel, () => Them.Bone(Bones.Spine2).position, Dials.Cutters.Burn * 2.5f, "hole-stays"); sSay("THE SAME SPOT for " + sTook.ToString("F1") + " s more: " + Hits + Passed(Hitting.Claimed == sClaimed && sHalf < 0 && Them != null));
+            // The plate is the outermost layer there: a glow on the cloth under it was drawn, and nobody saw it. There is nothing left to burn, so a beam that stays does no more to the trunk.
+            // But whoever is hit presses a hand on the wound (docs\design\player-body.md), and a beam that stays goes through that hand. Only that one may get a hole, while it lies there: a hand reaches 0.2 m from its wrist, and the glove a little further.
+            const float There = 0.25f; var hole = sTold.FirstOrDefault(w => w.Is == WoundKind.Hole); float left = 99, right = 99; Func<int, float> off = hand => hole.Is == WoundKind.Hole ? Vector3.Distance(Them.Bone(hand).position, Them.Bone(hole.Bone).TransformPoint(hole.At)) : 99;
+            yield return Fire(CuttingToolController.CutterMode.Scalpel, () => { left = off(Bones.LeftHand); right = off(Bones.RightHand); return Them.Bone(Bones.Spine2).position; }, Dials.Cutters.Burn * 2.5f, "hole-stays");
+            var again = Hitting.Claimed - sClaimed; yield return Until(1.5f, () => sTold.Count >= again); var onHand = sTold.Count == again && sTold.All(w => w.Is == WoundKind.Hole && (w.Bone == Bones.LeftHand && left < There || w.Bone == Bones.RightHand && right < There));
+            sSay("THE SAME SPOT for " + sTook.ToString("F1") + " s more: " + Hits + "; told " + Told + "; the left wrist was " + left.ToString("F2") + " m from the hole and the right one " + right.ToString("F2") + Passed(Them != null && (again == 0 ? sHalf < 0 : AllCounted && onHand)));
         }
 
         static DeadBody Body(int player) => sCoop.Dead.All.LastOrDefault(d => !d.Limb && d.Player == player);
