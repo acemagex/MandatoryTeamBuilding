@@ -486,7 +486,7 @@ Things that went wrong once and could again. One entry each: the rule, why, the 
 
 - **A test that salvages parts by itself has to take loose ones.** The game counts a joined piece once and skips its single parts, also when one of them is marked by itself. Career tests took every seventh part of a list, so in every shift of one run some didn't count, and one whole shift paid 0. That looked like a fault in the pay. The cause is read from the log and the code, and not proven by a run yet. (2026-12-31)
 
-- **A limit in a test goes by the rule that it checks, not by a round number.** A player who is bumped at 2 m/s may leave at 3 m/s: their speed, and 1 m/s to come apart. The test wanted less than 3, so it passed or failed by a hair, and on 31 December 3.07 looked like a fault. Work the limit out from the dials, and leave room for how exactly it is measured. (2026-12-31)
+- **A limit in a test goes by the rule that it checks, not by a round number.** A player who is bumped at 2 m/s may leave at 3 m/s: their speed, and 1 m/s to come apart. The test wanted less than 3, so it passed or failed by a hair, and on 31 December 3.07 looked like a fault. Work the limit out from the dials, and leave room for how exactly it is measured. (2026-12-31) The same for how long a hand takes: a test wanted it still 2 cm from the belly after half a second, and with a new clip the whole way was only 2.1. It looks at the share of the way that is left now, which hangs on the time alone. (2027-01-01)
 
 - **To compare how loud a sound is, play the same recording twice.** The mod picks another one each time, so that nothing sounds like a loop, and they aren't equally loud. The test of the volume for effects missed its limit by 0.1 dB that way on 31 December. (2026-12-31)
 
