@@ -488,6 +488,8 @@ Things that went wrong once and could again. One entry each: the rule, why, the 
 
 - **A reaction is measured at several moments of the idle, or its number has room to the limit.** The bench always hits at the same moment of it. In the game it can be any, and the jerk of an elbow was up to 4° more at another one. (2027-01-02)
 
+- **When two measures of one thing differ, have each of them name the place.** One said that a glove was 0.9 cm in the suit, and the other 3.4. The second one's deepest point was the cuff behind the wrist, which the first one didn't count. Both were right. (2027-01-02)
+
 - **Whoever moves a hand in a clip measures the whole arm, not only the glove.** The stomach hit's hands were laid anew, and every glove was within its limit. The left elbow had moved by 14 cm with that, inward and back, and the forearm was 6 cm in the suit, where it was 3 before. Nobody looked at it before the measurement on the suit, a day after the clip was chosen. (2027-01-02)
 
 - **A limit in a test goes by the rule that it checks, not by a round number.** A player who is bumped at 2 m/s may leave at 3 m/s: their speed, and 1 m/s to come apart. The test wanted less than 3, so it passed or failed by a hair, and on 31 December 3.07 looked like a fault. Work the limit out from the dials, and leave room for how exactly it is measured. (2026-12-31) The same for how long a hand takes: a test wanted it still 2 cm from the belly after half a second, and with a new clip the whole way was only 2.1. It looks at the share of the way that is left now, which hangs on the time alone. (2027-01-01)

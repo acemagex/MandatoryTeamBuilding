@@ -537,17 +537,18 @@ The owner, 31 December 2026: the new stomach hit is in, "it is refined enough fo
 - **The jerk stays:** it is over before he has folded, and marks the moment of the hit. **The breathing is left out.** It would lift the palms off the belly, and the clip has a life of its own.
 - **Hit there again** while it plays, he goes on from where both hands lie on him, and doesn't straighten up in between. Any other hole, or a limb that comes off, takes over as always.
 - **Without the clip** the six poses play, and a hand is looked for.
-- **Measured on the suit,** in every frame, as the code plays it (2 January 2027). While the hands lie there, none is more than 7 mm deeper in the suit than in the clip. The fastest joint turns by 17.8° in 1/30 s. The fingertips of the left hand are at most 5.8 cm apart, and of the right one 4.2.
+- **Measured on the suit,** in every frame, as the code plays it (2 January 2027). While the hands lie there, none is more than 11 mm deeper in the suit than in the clip. The fastest joint turns by 12.2° in 1/30 s, and that changes by 6.8° at most. Hit at another moment of the idle it is 12.5 and 6.9. The fingertips of the left hand are at most 5.8 cm apart, and of the right one 4.2.
 
-  | Deepest in the suit, cm | First version | These hands | The clip itself |
-  |---|---|---|---|
-  | Right hand | 1.5 | 1.6 | 1.6 |
-  | Left hand | 2.6 | **3.4** | 3.5 |
-  | Right forearm | 2.1 | 0.9 | 2.7, before the hit |
-  | Left forearm | 3.4 | **6.2** | 6.3 |
+  | Deepest in the suit, cm | First version | Hands apart, elbow close | As it is now | The clip itself |
+  |---|---|---|---|---|
+  | Right hand | 1.5 | 1.6 | 1.6 | 1.6 |
+  | Left hand, with the glove's cuff | 2.6 | 3.4 | 3.6 | 3.6 |
+  | Right forearm | 2.1 | 0.9 | 0.9 | 2.7, before the hit |
+  | Left forearm | 3.4 | **6.2** | 3.8 | 3.6 |
 
-- **Worse than with the first version, and open:** the left forearm and the left palm lie deeper in him. The clip has the left elbow 10 cm nearer to him and 10 cm further back than before. The right one lies where it was.
-- **The left elbow came with a jerk, and that is mended, but not built and not measured on the suit yet.** Its turn in 1/30 s changed by 24.1° from one moment to the next, 0.28 s after the hit, where it was 8.3 and our limit is 14. The clip itself is smooth there. The code kept the forearm clear of the trunk on its way and let it go again as the hand arrived, all within 0.1 s. Where the forearm comes to lie close to him, that pushed the hand 5 cm aside. Worked out from the joints and the suit's map, over the whole of the idle: 24 to 28° before, 4 now, and no point of the arm goes deeper on its way. With the elbow back where the first version had it, it would be 10 to 15° without this, and 6 with it.
+- **The left forearm is deepest as he begins to let go,** 2.8 s after the hit. At eight moments before that it is 2.3 to 3.3 cm in, just above the wrist. The left hand is deepest at the glove's cuff behind the wrist, and not at the palm, as it was with the first version. Of its fingers the thumb is 2.2 cm in, and the others 1.3 or less.
+- **Why the left elbow stands out:** with the hands further apart it had come 10 cm nearer to him and 10 cm further back. Since 2 January 2027 it is again within 4 cm of where the first version had it.
+- **Why a hand from rest comes straight:** with the elbow close to him it came with a jerk. Its turn in 1/30 s changed by 24.1° from one moment to the next, 0.28 s after the hit, and our limit is 14. The clip is smooth there. The code kept the forearm clear of the trunk on its way and let it go again as the hand arrived, all within 0.1 s, which pushed the hand 5 cm aside. With the elbow out it would still be 17 to 22°, worked out from the joints. Measured without that, no joint changes by more than 6.9°.
 
 ### A stump, held by the code alone
 
