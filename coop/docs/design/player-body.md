@@ -532,12 +532,21 @@ The owner, 31 December 2026: the new stomach hit is in, "it is refined enough fo
 - **Each follows the clip until it lets go of the belly,** the right one at 2.9 s and the left one at 3.1. From there it goes straight to where it floats, in 0.75 s. In the clip both go on to hang beside him, the left one nearly 3 cm into the pouch, and in the game they would have to come up from there.
 - **All fingers lie flat, and each hand lies as it would alone** (the owner's wish, and their yes to these hands, 1 January 2027). So nothing changes for one hand when the other has a tool, or is gone. In the first version two fingers of the left one lay on the right one, and stood in the air without it.
 - **They come in 0.35 s,** as the clip begins with both hands in front of him. One that is just at another hole takes 0.75 s, and one that comes from a leg 1.2 s, or its elbow would snap. A hand that comes from somewhere else goes straight to where it will lie, and not after the clip's hand: that one comes from well in front of him, and would push it aside on its way.
-- **Known, and left as it is:** hit in the belly 2 s after a shot in the upper arm, the free hand crosses the shot arm's forearm, as that comes down to the belly too. The hand is up to 7 cm in it, for 0.17 s (measured with the first version of the clip).
-- **For a tool the right hand goes round the thigh.** The tool is behind the hip, and the legs stay where they are while he is folded over them. So with the arm as far forward as on the belly the hand went through the thigh, 9 cm deep and for half a second. With the arm as the tool change has it, it would do so a second later. Now the arm goes up to 35° further out while that clip plays, as far as he is folded (`Flinch.Passes`). That is worked out from the joints and not measured on the suit yet. In the six poses the thighs are out of the way, and the arm goes as the clip has it. The left hand stays on the belly.
+- **Known, and left as it is:** hit in the belly 2 s after a shot in the upper arm, the free hand crosses the shot arm's forearm, as that comes down to the belly too. The hand is up to 5 cm in it, for 0.1 s.
+- **For a tool the right hand goes round the thigh.** The tool is behind the hip, and the legs stay where they are while he is folded over them. So with the arm as far forward as on the belly the hand went through the thigh, 9 cm deep and for half a second. With the arm as the tool change has it, it would do so a second later. Now the arm goes up to 35° further out while that clip plays, as far as he is folded (`Flinch.Passes`). On the suit, with a tool 1.2, 1.6 and 2.4 s after the hit, the hand is nowhere more than 1.6 cm in anything now. Without this it is 9 and 11 cm in the thigh after 1.2 and 1.6 s. It turns by 20.6° in 1/30 s at most, with this and without. In the six poses the thighs are out of the way, and the arm goes as the clip has it. The left hand stays on the belly.
 - **The jerk stays:** it is over before he has folded, and marks the moment of the hit. **The breathing is left out.** It would lift the palms off the belly, and the clip has a life of its own.
 - **Hit there again** while it plays, he goes on from where both hands lie on him, and doesn't straighten up in between. Any other hole, or a limb that comes off, takes over as always.
 - **Without the clip** the six poses play, and a hand is looked for.
-- **Measured on the suit,** with the hands of the first version; with these ones it isn't measured yet. In every frame, as the code plays it: the palms lie on the clip's place from 0.35 s on. The right hand is at most 1.5 cm in the suit and the left one 2.6, the clip's own are 1.5 and 2.7. While they lie there, no hand is more than 4 mm deeper than in the clip. The left forearm is 3.4 cm in, and in the clip 2.7. The fastest joint turns by 14.7° in 1/30 s.
+- **Measured on the suit,** in every frame, as the code plays it (2 January 2027). While the hands lie there, none is more than 7 mm deeper in the suit than in the clip. The fastest joint turns by 17.8° in 1/30 s. The fingertips of the left hand are at most 5.8 cm apart, and of the right one 4.2.
+
+  | Deepest in the suit, cm | First version | These hands | The clip itself |
+  |---|---|---|---|
+  | Right hand | 1.5 | 1.6 | 1.6 |
+  | Left hand | 2.6 | **3.4** | 3.5 |
+  | Right forearm | 2.1 | 0.9 | 2.7, before the hit |
+  | Left forearm | 3.4 | **6.2** | 6.3 |
+
+- **Worse than with the first version, and open:** the left forearm and the left palm lie deeper in him, and the left elbow comes with a jerk. Its turn in 1/30 s changes by 24.1° from one moment to the next, 0.28 s after the hit. It was 8.3, and our limit is 14. All of that is on the left, where the clip has the elbow 10 cm nearer to him and 10 cm further back than before. The right one lies where it was.
 
 ### A stump, held by the code alone
 
