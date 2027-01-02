@@ -19,7 +19,8 @@ namespace ShipCoop
         // Hosting: every feature fails once. The game and the rest of the mod go on, and in a second ship everything is there again.
         public static IEnumerator Host(Coop coop, LevelAsset.LevelData next, Action<string> say)
         {
-            var on = coop.Features.All.Where(coop.Features.IsOn).ToArray(); var not = coop.Features.All.Except(on).ToArray();
+            // The hint that shows the key for skipping goes off with the skipping, as it should. So it breaks first: afterwards it couldn't any more.
+            var on = coop.Features.All.Where(coop.Features.IsOn).OrderBy(id => id == FeatureId.SkipHint ? 0 : 1).ToArray(); var not = coop.Features.All.Except(on).ToArray();
             say("On in this ship: " + Names(on) + ". Not on: " + Names(not) + Verdict(on.Length > 0 && !not.Except(sSettings).Any()));
             var failed = new List<FeatureId>();
             foreach (var id in on)
