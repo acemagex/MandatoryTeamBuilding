@@ -71,8 +71,8 @@ THE CHECKLIST (F7)
 - The list starts empty again with every new version.
 
 NEW IN {version}
-Tested on one PC, apart from what NOT SEEN IN THE GAME YET names below. None of it has been
-played between real PCs yet.
+Tested on two PCs, each by itself with a stand-in for the other players, apart from what NOT SEEN
+IN THE GAME YET names below. None of it has been played between real PCs yet.
 
 - Whoever gets a hole in the front of the belly has a new move: they fold over it, press both hands
   on it, let go one hand after the other, and straighten up. It is over in about 4 seconds.
@@ -80,6 +80,8 @@ played between real PCs yet.
   it stayed off halfway, and they could neither thrust nor turn until the next ship.
 - N also ends the scenes that play in the box of a message in the Hab, and CONTINUE works again a
   second later. In 0.55.0 it only stopped the voice.
+- Whoever leans on a slanted wall or flies into the hull no longer has their pack or body deep in it
+  for the others.
 
 NEW IN 0.55.0, if 0.54.0 was your last one
 
