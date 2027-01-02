@@ -354,12 +354,16 @@ namespace ShipCoop
 
         static IEnumerator TryToEnd(Action<string> say)
         {
+            if (HostWasFaster) { say("THE HOST WAS FASTER: the shift was over before this player's test got to its end, so nobody tried to end it here, and its pay can't be compared. What took so long stands above. RESULT FAIL"); yield break; }
             yield return Try("the usual trigger", false, SendToHab, say);
             yield return Try("a prompt", true, ByPrompt, say);
             yield return Try("a change of state", false, ByState, say);
             yield return Try("an information popup", true, ByInfo, say);
             yield return Try("the clock", false, ByClock, say);
         }
+
+        // The host's shift ends by the clock of a recording, and it doesn't wait for a slow guest.
+        static bool HostWasFaster => Campaign.News != null && Campaign.News.State == ShiftState.Ended;
 
         // ---- What each shift paid (B-022): never an earlier shift's numbers again
 
@@ -384,7 +388,7 @@ namespace ShipCoop
             var told = Campaign.Told();
             var again = sPaid.Any(p => Math.Abs(p - paid) < 1);
             sPaid.Add(paid);
-            var text = "Shift " + shift + " paid " + paid.ToString("N0") + ", the career got " + got.ToString("N0") + ". ";
+            var text = "Shift " + shift + " paid " + paid.ToString("N0") + (double.IsNaN(got) ? ", and what the career had before isn't known. " : ", the career got " + got.ToString("N0") + ". ");
             if (told == null) { say(text + "No numbers from the host FAIL"); return; }
             if (again) text += "The same as an earlier shift FAIL. ";
             if (paid < 1) text += "Nothing to compare FAIL. ";
@@ -572,9 +576,10 @@ namespace ShipCoop
             else
             {
                 // Only the host may end it.
+                var had = HostWasFaster ? double.NaN : Credits;   // from before the tries, as the host's end can come and pay meanwhile
                 yield return TryToEnd(say);
                 say("Still working after trying to end the shift: " + Working + ". " + Timer());
-                yield return EndAndGoHome(coop, folder, 2, 1, -1, say);
+                yield return EndAndGoHome(coop, folder, 2, 1, -1, say, had);
                 say("Counted here: " + Campaign.Counted().ToString("N0") + ". " + Campaign.Summary());
                 if (coop.Session == null || coop.Session.State != Link.Connected) { say("The host is gone, starting a shift alone"); StartShift(); yield return Until(() => Working, 60, "a shift alone"); say("Working alone. " + Timer()); yield break; }
                 if (EveningTest.On) { yield return EveningTest.WithHost(coop, folder, say); yield return NextShift(coop, false, 2, folder, say); yield break; }   // they go to work with the host after it, so nothing holds them back
