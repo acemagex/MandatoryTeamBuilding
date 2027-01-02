@@ -107,8 +107,12 @@ namespace ShipCoop
             yield return Fire(CuttingToolController.CutterMode.Scalpel, () => Them.Bone(Bones.Spine2).position, 5, "hole-burning"); yield return Until(1.5f, () => sTold.Any(w => w.Is == WoundKind.Hole)); yield return Shot("hole");
             sSay("HOLE in another player, by the stinger's trigger: half through after " + sHalf.ToString("F2") + " s, claimed after " + sTook.ToString("F2") + "; " + Hits + "; told " + Told + "; spots that are still hot " + sCoop.Burns.Spots.Count + "; glows drawn half-way " + sGlow + ": " + sDrawn
                 + Passed(AllCounted && Hitting.Claimed == sClaimed + 1 && sTold.Any(w => w.Is == WoundKind.Hole) && Them != null && sHalf > 0 && sGlow > 0 && sDrawn.Contains("Chestplate") && sTook >= Dials.Cutters.Burn && sTook < Dials.Cutters.Burn + 1));
-            // The plate is the outermost layer there: a glow on the cloth under it was drawn, and nobody saw it. There is nothing left to burn, so a beam that stays does no more.
-            yield return Fire(CuttingToolController.CutterMode.Scalpel, () => Them.Bone(Bones.Spine2).position, Dials.Cutters.Burn * 2.5f, "hole-stays"); sSay("THE SAME SPOT for " + sTook.ToString("F1") + " s more: " + Hits + Passed(Hitting.Claimed == sClaimed && sHalf < 0 && Them != null));
+            // The plate is the outermost layer there: a glow on the cloth under it was drawn, and nobody saw it. There is nothing left to burn, so a beam that stays does no more to the trunk.
+            // But whoever is hit presses a hand on the wound (docs\design\player-body.md), and a beam that stays goes through that hand. Only that one may get a hole, while it lies there: a hand reaches 0.2 m from its wrist, and the glove a little further.
+            const float There = 0.25f; var hole = sTold.FirstOrDefault(w => w.Is == WoundKind.Hole); float left = 99, right = 99; Func<int, float> off = hand => hole.Is == WoundKind.Hole ? Vector3.Distance(Them.Bone(hand).position, Them.Bone(hole.Bone).TransformPoint(hole.At)) : 99;
+            yield return Fire(CuttingToolController.CutterMode.Scalpel, () => { left = off(Bones.LeftHand); right = off(Bones.RightHand); return Them.Bone(Bones.Spine2).position; }, Dials.Cutters.Burn * 2.5f, "hole-stays");
+            var again = Hitting.Claimed - sClaimed; yield return Until(1.5f, () => sTold.Count >= again); var onHand = sTold.Count == again && sTold.All(w => w.Is == WoundKind.Hole && (w.Bone == Bones.LeftHand && left < There || w.Bone == Bones.RightHand && right < There));
+            sSay("THE SAME SPOT for " + sTook.ToString("F1") + " s more: " + Hits + "; told " + Told + "; the left wrist was " + left.ToString("F2") + " m from the hole and the right one " + right.ToString("F2") + Passed(Them != null && (again == 0 ? sHalf < 0 : AllCounted && onHand)));
         }
 
         static DeadBody Body(int player) => sCoop.Dead.All.LastOrDefault(d => !d.Limb && d.Player == player);
@@ -179,26 +183,57 @@ namespace ShipCoop
 
         static IEnumerator OwnShot()
         {
-            int stings = Harm.Stings, puffs = Gusts.Blown; var pushed = Gusts.Pushed; const int Arm = Bones.LeftShoulder; yield return Shoots("shoot", Arm, () => Harm.Stings > stings); var way = sCoop.Own.Body.Bone(Arm).rotation * -BodyMeshes.V(HandPlay.Ahead(sCoop, Arm)); var from = sMe.position; float at = Time.time, lasts = Dials.Wounds.AirLasts;
-            yield return Pushed(); var first = sMe.velocity; var said = ""; for (var i = 1; i <= 4; i++) { yield return Steps.Seconds(0.25f); said += (i > 1 ? ", " : "") + Cm(sMe.velocity.magnitude); }
+            int stings = Harm.Stings, puffs = Gusts.Blown; var pushed = Gusts.Pushed; const int Arm = OwnArm; yield return Shoots("shoot", Arm, () => Harm.Stings > stings); var way = sCoop.Own.Body.Bone(Arm).rotation * -BodyMeshes.V(HandPlay.Ahead(sCoop, Arm)); var from = sMe.position; float at = Time.time, lasts = Dials.Wounds.AirLasts;
+            yield return Pushed(); var first = sMe.velocity; var said = "";
+            // The air takes them along the beam for many metres, and the game holds back whoever has something heavy close ahead. So they fly beside that, where nothing is.
+            var home = from; var free = Free(from, way.normalized); if (free.HasValue) { from = free.Value; sMe.transform.position = from; } sHeld = 0; sAhead = null;
+            sBeam = way.normalized; sBlown = Vector3.zero; sGave = Gusts.Pushed; sSwung = 0;
+            for (var i = 1; i <= 4; i++) { yield return Flies(from, Time.time + 0.25f); said += (i > 1 ? ", " : "") + Cm(sMe.velocity.magnitude); }
             sSay("OWN HOLE: " + Warned + Passed(InTime)); sSay("OWN HOLE: hits " + (Harm.Stings - stings) + ", this player gets " + Cm(first.magnitude) + " of " + Cm(Dials.Wounds.Nudge) + ", " + Vector3.Angle(first, way).ToString("F0") + "\u00b0 off the beam; after each quarter of a second " + said + "; moved " + (Vector3.Distance(from, sMe.position) * 100).ToString("F1") + " cm in that second; the clip that plays: " + (sCoop.Own.Body.Clips.Added ?? "none")
                 + Passed(Harm.Stings == stings + 1 && first.magnitude > Dials.Wounds.Nudge * 0.7f && first.magnitude < Dials.Wounds.Nudge * 1.2f + 0.06f && Vector3.Angle(first, way) < 20));
             var spin = sMe.angularVelocity; var strong = Gusts.Blown - puffs; var seen = Gusts.Seen(LynxCameraController.MainCamera); yield return Shot("own-air-first"); yield return Flies(from, at + lasts * 0.6f); var thin = Gusts.Blown; var since = Time.time; yield return Flies(from, at + lasts * 0.9f); var each = (Gusts.Blown - thin) / (Time.time - since); yield return Shot("own-air");
             sSay("OWN AIR: " + strong + " puffs in the first second, and of those near by then this player sees " + seen + "; " + each.ToString("F1") + " in each from " + (since - at).ToString("F1") + " s on; breath " + Dying.Now.Breathless.ToString("F2") + ", near death " + Dying.Now.Near.ToString("F2") + ", visor " + (OwnVisor.Broken ? "broken" : "whole") + Passed(strong > 30 && each > 3 && each < 27 && Dying.Now.Breathless < 0.05f && Dying.Now.Near == 0 && !OwnVisor.Broken));
-            yield return Flies(from, at + lasts + 0.5f); var late = Gusts.Blown; float push = Gusts.Pushed - pushed, all = Vector3.Dot(sMe.velocity - first, way.normalized), aside = Vector3.ProjectOnPlane(sMe.velocity - first, way.normalized).magnitude, turned = (sMe.angularVelocity - spin).magnitude; yield return Flies(from, Time.time + 1); late = Gusts.Blown - late;
+            yield return Flies(from, at + lasts + 0.5f); var late = Gusts.Blown; var blown = first + sBlown; float push = Gusts.Pushed - pushed, ended = Vector3.Dot(sMe.velocity, blown.normalized), aside = Vector3.ProjectOnPlane(sMe.velocity, blown.normalized).magnitude, along = Vector3.Dot(sMe.velocity, sBeam), turned = (sMe.angularVelocity - spin).magnitude; yield return Flies(from, Time.time + 1); late = Gusts.Blown - late;
             // The game slows down whoever hasn't used their thrusters for some seconds, until they are slow enough for it. This player hasn't since long before the hole, and the air counts as thrusters: so it begins some seconds after the last of it.
             var game = UnityEngine.Object.FindObjectOfType<PlayerMotion>(); float slow = new Private<PlayerMotion, float>("m_MinVelocity").Of(game), brakes = new Private<PlayerMotion, float>("m_AutoBrakingForce").Of(game), waits = new Private<PlayerMotion, float>("m_AutoBreakDelay").Of(game);
-            float hole = Dials.Wounds.AirHole * lasts * 3 / 7, had = Vector3.Dot(first, way.normalized), ends = had + hole;
+            float hole = Dials.Wounds.AirHole * lasts * 3 / 7, ends = blown.magnitude;
             yield return Flies(from, at + lasts + waits - 0.3f); var kept = sMe.velocity.magnitude; yield return Flies(from, at + lasts + waits + 1.5f); float braked = sMe.velocity.magnitude, should = brakes > 0 ? Mathf.Max(slow, kept - 1.5f * brakes) : kept;
-            sSay("OWN PUSH by the air: " + push.ToString("F2") + " m/s given of " + hole.ToString("F2") + "; at the end " + (had + all).ToString("F2") + " m/s along the beam of " + ends.ToString("F2") + ", and " + aside.ToString("F2") + " aside; turning " + turned.ToString("F2") + " rad/s more; puffs after the end " + late
-                + Passed(Mathf.Abs(push - hole) < 0.1f * hole && Mathf.Abs(had + all - ends) < 0.1f * ends && aside < 0.3f && turned < 0.05f && late == 0));
+            sSay("OWN PUSH by the air: " + push.ToString("F2") + " m/s given of " + hole.ToString("F2") + "; at the end " + ended.ToString("F2") + " m/s the way the hole pushed, of " + ends.ToString("F2") + ", and " + aside.ToString("F2") + " aside of that; the hole turned by up to " + sSwung.ToString("F0") + "\u00b0 with its arm, so along the beam it is " + along.ToString("F2") + "; turning " + turned.ToString("F2") + " rad/s more; puffs after the end " + late + "; " + (free.HasValue ? "flown " + Vector3.Distance(home, from).ToString("F0") + " m from there, where nothing was ahead" : "no free place was found near there") + ", and the game held them back in " + sHeld + " frames" + (sHeld == 0 ? "" : ", first because of " + sAhead)
+                + Passed(Mathf.Abs(push - hole) < 0.1f * hole && Mathf.Abs(ended - ends) < 0.1f * ends && aside < 0.3f && turned < 0.05f && late == 0));
             sSay("OWN PUSH and the game's brake: " + kept.ToString("F2") + " m/s until the brake may begin, " + waits.ToString("F1") + " s after the air is gone, and 1.5 s later " + braked.ToString("F2") + " of " + should.ToString("F2") + ", as it takes " + brakes.ToString("F2") + " m/s\u00b2 down to " + slow.ToString("F2")
-                + Passed(kept > slow * 1.2f && Mathf.Abs(kept - (had + all)) < 0.1f * kept && Mathf.Abs(braked - should) < 0.3f));
+                + Passed(kept > slow * 1.2f && Mathf.Abs(kept - ended) < 0.1f * kept && Mathf.Abs(braked - should) < 0.3f));
+            sMe.transform.position = home;
             sSay("OWN BREATH: gone " + Dying.Now.Breathless.ToString("F2") + ", " + (Time.time - at - lasts).ToString("F1") + " s after the last of the air, and not while it leaked" + Passed(Dying.Now.Breathless > 0.5f));
         }
 
         // Until that time of the game's, and never far from there: the air alone takes this player about 50 m. Being put back changes nothing of how fast they are.
-        static IEnumerator Flies(Vector3 from, float until) { while (Time.time < until) { yield return null; if (Vector3.Distance(sMe.position, from) > 3) sMe.transform.position = from; } }
+        static IEnumerator Flies(Vector3 from, float until)
+        {
+            var game = UnityEngine.Object.FindObjectOfType<PlayerMotion>(); var ahead = new Private<PlayerMotion, bool>("mSquishyCollideActivated"); var layers = new Private<PlayerMotion, LayerMask>("m_SquishyCollideLayerMask");   // the game looks along their way, 0.75 m ahead
+            while (Time.time < until)
+            {
+                yield return null; var goes = sCoop.Own.Body.Bone(OwnArm).rotation * -BodyMeshes.V(HandPlay.Ahead(sCoop, OwnArm)).normalized; sBlown += goes * (Gusts.Pushed - sGave); sGave = Gusts.Pushed; sSwung = Mathf.Max(sSwung, Vector3.Angle(goes, sBeam));
+                if (ahead.Of(game))
+                {
+                    sHeld++; if (sAhead == null) sAhead = !Physics.Raycast(sMe.position, sMe.velocity, out var hit, 1, layers.Of(game), QueryTriggerInteraction.Ignore) ? "something that is gone by now" : hit.rigidbody == null ? hit.collider.name + ", which is fixed" : hit.rigidbody.name + ", " + hit.rigidbody.mass.ToString("F0") + " kg";
+                }
+                if (Vector3.Distance(sMe.position, from) > 3) sMe.transform.position = from;
+            }
+        }
+        static int sHeld; static string sAhead;   // frames in which the game held this player back, and what was ahead in the first of them
+        // The air pushes away from where the hole points at that moment, and that isn't the beam's way for long: an arm that was hit goes in front of the chest for some 6 s (Presses.InFront), and the hole with it. So each frame's push is added up the way the hole pointed then.
+        const int OwnArm = Bones.LeftShoulder; static Vector3 sBeam, sBlown; static float sGave, sSwung;   // the beam's way; what the air should have given since the hit, in m/s; Gusts.Pushed when that was last looked at; and how far the hole has turned at most, in degrees
+
+        // The nearest place beside that one from where nothing stands or floats within a metre of the next 5 m that way.
+        static Vector3? Free(Vector3 from, Vector3 way)
+        {
+            var turned = Quaternion.LookRotation(way);
+            for (var far = 4; far <= 20; far += 4) foreach (var aside in new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right })
+            {
+                var place = from + turned * aside * far; if (!Physics.CheckCapsule(place, place + way * 5, 1, Physics.AllLayers, QueryTriggerInteraction.Ignore)) return place;
+            }
+            return null;
+        }
 
         static IEnumerator Head()
         {

@@ -25,7 +25,7 @@ namespace ShipCoop
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Name = ModName.Name;
-        public const string Version = "0.55.0";
+        public const string Version = "0.56.0";
 
         const bool SkipIntroByDefault = false;   // stays false in anything shared; true in this PC's config file saves time while testing
 
@@ -50,7 +50,7 @@ namespace ShipCoop
             // Before the first setting: one that is new to the file is written into it at once.
             if (testing) Config.SaveOnConfigSet = false;
             coop.Moves = ClipStore.Own(coop.Log.LogWarning);
-            coop.Kit = new BodyKit(coop.Log, coop.Moves[Flinch.Poses]);
+            coop.Kit = new BodyKit(coop.Log, coop.Moves[Flinch.Poses], coop.Moves[StomachHit.Name]);
             coop.Own = new OwnBody(coop.Kit, coop.Moves, coop.Suits.Paint, coop.Log);
             coop.Dead = new Bodies(coop);
             coop.GoreLevel = Config.Bind("Game", "Gore", Gore.Full, "What you see of wounds: Full (flesh and blood), Reduced (dark, burnt ends) or Off (ends closed with cloth). Only the looks on your PC change: what is cut off is there for everyone. The F8 menu has it too.");

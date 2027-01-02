@@ -44,6 +44,8 @@ The parts up to "Only the weightless suit" are the same, word for word, in the m
 
 **No exception for fingers.** We lay the fingertips on the surface, and Cascadeur bends the joints. A rig whose hands lack joints for that gets them; no script curls fingers instead.
 
+**A hand that presses on the suit may sink in by up to about 2 cm at the palm,** as a real one gives way and ours are rigid (the owner, 2027-01-01). Fingers stay within 1 cm, as they are only 2 cm thick and would vanish. Nothing comes out on the other side, and the palm is never lifted off to avoid it. No collision boxes for such a hand: the owner compared twice, and chose the version without them both times.
+
 ## When a feature fails
 
 1. **Look at our own input first.** The turned wrist was our pose, not the filter.
@@ -91,7 +93,7 @@ The rule above is about clips. While the game runs, the mod's own code has alway
 
 **Since 2026-12-25 that includes how a living player reacts to a hole,** by the owner's decision ([goals](../../docs/goals.md#decisions-2026-12-25)): the jerk, the bend round the hole, the knees, the hand on it and its fingers. **The same goes for a hard impact:** how far the body folds by its speed, and how it leans away from the blow for a moment (the owner's yes, 2026-12-26). **Since 2026-12-27 also holding a stump and rolling** ([goals](../../docs/goals.md#decisions-2026-12-27)). **Since 2026-12-29 also the cramps of whoever died from current,** after the owner had seen a film of them from the game: whole limbs lock, tremble to all sides and let go ([how](design/damage-and-death.md#17-how-the-dead-look)). For these five, and only these, the code may work out poses, and "Scripts never work out a pose", "No exception for fingers" and the ban on working out what Cascadeur works out don't apply.
 
-- **The acting still comes from Cascadeur.** The owner approved six key poses for the belly. A hit from the front has to look like them, and hits from elsewhere borrow their timing.
+- **The acting still comes from Cascadeur.** The owner approved six key poses for the belly. A hit from the front still looks like them, except in the front of the belly: there a finished move from Cascadeur plays since 0.56.0. Hits from elsewhere borrow their timing.
 - **What the owner sees first** is a video of what the code does, before any of it goes into the game. Clipping is measured on every frame, and somebody who isn't told what it is watches it before. What fails twice stops and goes to the planning session.
 - **Any other move needs the owner's word first.** Six groups stay with Cascadeur: choking; burning and putting it out; thrusting; bracing and pushing off; being pulled by air; the three quiet ones. A group goes through the four steps as one.
 

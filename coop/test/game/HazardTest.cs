@@ -173,11 +173,15 @@ namespace ShipCoop
         internal static void Do(string name, Entity e) { using (var commands = new EntityCommandBuffer(Unity.Collections.Allocator.TempJob)) { AccessTools.Method(typeof(ElementalSystemBase), name, new[] { typeof(Entity), typeof(Entity), typeof(EntityCommandBuffer) }).Invoke(Elements, new object[] { e, Entity.Null, commands }); commands.Playback(Manager); } }
         internal static void Undo(string name, Entity e) { try { using (var commands = new EntityCommandBuffer(Unity.Collections.Allocator.TempJob)) { AccessTools.Method(typeof(ElementalSystemBase), name, new[] { typeof(Entity), typeof(EntityCommandBuffer) }).Invoke(Elements, new object[] { e, commands }); commands.Playback(Manager); } } catch (Exception) { } }
 
-        // All parts that have the component, nearest first, each with a place next to it.
+        // What comes out of this tank when it bursts goes further than that. In meters, from its skin.
+        static bool Reaches(StructurePart part, float far) { var tank = Manager.GetComponentData<ExplosiveComponent>(part.Entity); return tank.ElementalBounds > far && tank.ElementalStrength > 0; }
+
+        // All parts that have the component, nearest first, each with a place next to it. What can explode only when that is asked for: then those whose cold or heat comes past that place, and coolant before anything else.
         static List<KeyValuePair<StructurePart, Vector3>> Candidates(Type kind, Vector3 near, float gap, int most)
         {
             var found = new List<KeyValuePair<StructurePart, Vector3>>();
-            foreach (var part in Cutting.All().Select(p => p.Value).Where(p => EntityBlueprintComponent.IsValid(p.EntityBlueprintComponent) && Manager.HasComponent(p.Entity, ComponentType.ReadOnly(kind)) && !Manager.HasComponent<ExplosiveComponent>(p.Entity)).OrderBy(p => Vector3.Distance(p.transform.position, near)).Take(40))
+            foreach (var part in Cutting.All().Select(p => p.Value).Where(p => EntityBlueprintComponent.IsValid(p.EntityBlueprintComponent) && Manager.HasComponent(p.Entity, ComponentType.ReadOnly(kind)) && Manager.HasComponent<ExplosiveComponent>(p.Entity) == (kind == typeof(ExplosiveComponent)) && (kind != typeof(ExplosiveComponent) || Reaches(p, gap + 0.2f)))
+                .OrderBy(p => kind == typeof(ExplosiveComponent) && Manager.GetComponentData<ExplosiveComponent>(p.Entity).ExplosiveType != ElementalType.Coolant).ThenBy(p => Vector3.Distance(p.transform.position, near)).Take(40))
             {
                 var spot = Beside(part, gap);
                 if (spot.HasValue) found.Add(new KeyValuePair<StructurePart, Vector3>(part, spot.Value));
@@ -187,11 +191,11 @@ namespace ShipCoop
         }
 
         // One elemental hazard: set a part going next to the player and see what it does to them. Not every part passes it on,
-        // so up to five parts are tried.
-        static IEnumerator Element(string what, Type kind, string add, string remove, Type onPlayer, string icon, bool onPart, Rigidbody body, Action<string> say)
+        // so up to five parts are tried. byHost: the host says that the part goes, or none any more when it is null. Then two parts are enough.
+        static IEnumerator Element(string what, Type kind, string add, string remove, Type onPlayer, string icon, bool onPart, Rigidbody body, Action<string> say, Action<StructurePart> byHost = null)
         {
-            var parts = Candidates(kind, body.position, 0.8f, 5);
-            if (parts.Count == 0) { say(what + ": no such part in this ship. RESULT SKIP"); yield break; }
+            var parts = Candidates(kind, body.position, 0.8f, byHost == null ? 5 : 2);
+            if (parts.Count == 0) { say(what + ": no such part in this ship" + (byHost == null ? "" : " that a host could have giving it off: not tested as a guest") + ". RESULT SKIP"); yield break; }
             var tried = new List<string>();
             foreach (var one in parts)
             {
@@ -202,7 +206,8 @@ namespace ShipCoop
                 var before = Health(); var air = Oxygen();
                 try
                 {
-                    using (var commands = new EntityCommandBuffer(Unity.Collections.Allocator.TempJob))
+                    if (byHost != null) byHost(part);
+                    else using (var commands = new EntityCommandBuffer(Unity.Collections.Allocator.TempJob))
                     {
                         AccessTools.Method(typeof(ElementalSystemBase), add, new[] { typeof(Entity), typeof(Entity), typeof(EntityCommandBuffer) }).Invoke(Elements, new object[] { onPart ? part.Entity : Player(), Entity.Null, commands });
                         commands.Playback(Manager);
@@ -221,11 +226,12 @@ namespace ShipCoop
                 }
                 var hud = Hud();
                 var states = States(Player());
-                Undo(remove, part.Entity); Undo(remove, Player());
+                if (byHost != null) byHost(null); else Undo(remove, part.Entity);
+                Undo(remove, Player());
                 body.position = at + Vector3.up * 6;
                 yield return Steps.Seconds(1);
                 if (!caught && tried.Count < parts.Count - 1) { tried.Add(name); continue; }
-                say(what + (onPart ? " next to " : " on the player, by ") + name + (tried.Count > 0 ? " (didn't pass it on: " + string.Join(", ", tried.ToArray()) + ")" : "") + ": the player caught it " + caught + ", health " + before.ToString("F0") + " down to " + lowest.ToString("F0") +
+                say(what + (onPart ? " next to " : " on the player, by ") + name + (byHost == null ? "" : ", by the host's word") + (tried.Count > 0 ? " (didn't pass it on: " + string.Join(", ", tried.ToArray()) + ")" : "") + ": the player caught it " + caught + ", health " + before.ToString("F0") + " down to " + lowest.ToString("F0") +
                     ", oxygen " + air.ToString("F0") + " to " + Oxygen().ToString("F0") + ", player then: " + states + ", effects: " + Effects() + Verdict(caught && lowest < before));
                 say(what + " on the HUD: " + hud + Verdict(hud.Contains(icon)));
                 Noticed(what, say, false, false, false, what == "Fire" ? HurtCause.Fire : what == "Cold" ? HurtCause.Cold : HurtCause.Current);
@@ -415,18 +421,20 @@ namespace ShipCoop
 
             cuts = Harm.Cuts; yield return CutOff(coop, other, Bones.RightElbow, 204); yield return CutOff(coop, other, Bones.LeftElbow, 205); Kit(); Heal(); yield return Steps.Seconds(0.5f); none = Harm.Cuts >= cuts + 2 && OwnWounds.Mine.Lost(OpenWounds.ToolArm) && OwnWounds.Mine.Lost(OpenWounds.OtherArm);
             var dead = Blocked; var buttons = Resources.FindObjectsOfTypeAll<InteractableObject>().Where(b => b.gameObject.scene.IsValid() && b.gameObject.activeInHierarchy).ToArray(); var kiosks = buttons.Where(LostArms.IsKiosk).ToArray(); var button = kiosks.FirstOrDefault(b => b.transform.parent == shop.transform.parent || shop.transform.IsChildOf(b.transform.parent));
-            bool seen = false, opened = false; var was = sBody.position;
+            bool seen = false, opened = false; var was = sBody.position; int looks = 0, lost = 0;
             if (button != null)
             {
                 var collider = button.GetComponentInChildren<Collider>(); var at = collider == null ? button.transform.position : collider.bounds.center; var face = button.transform;
-                foreach (var way in new[] { -face.forward, face.forward, face.right, -face.right, face.up, -face.up }) { for (var end = Time.time + 0.6f; Time.time < end && !seen; ) { BeamTest.Aim(sBody, at + way * 1.5f, at); yield return null; seen = LostArms.AtKiosk(); } if (seen) { was = at + way * 1.5f; break; } }
+                // In front of it first, where a player stands. Pressed against its narrow side, physics pushed the player out again with every step, and the look left the button: the game then waits until the key is let go.
+                const float Away = 1.1f;   // from the button to the eyes, in metres. The game reaches 1.25
+                foreach (var way in new[] { face.right, -face.right, -face.forward, face.forward, face.up, -face.up }) { for (var end = Time.time + 0.6f; Time.time < end && !seen; ) { BeamTest.Aim(sBody, at + way * Away, at); yield return null; seen = LostArms.AtKiosk(); } if (seen) { was = at + way * Away; break; } }
                 for (var end = Time.time + 0.3f; Time.time < end; ) { BeamTest.Aim(sBody, was, at); yield return null; }
-                if (seen && !Blocked) { BeamTest.Ready(); BeamTest.Press((int)GameplayActions.GameplayActionSet.Interact); for (var end = Time.time + 2; Time.time < end && !shop.IsVendingMachineUIControllerActive; ) { BeamTest.Aim(sBody, was, at); yield return null; } BeamTest.Release(); }   // a test's press goes around the game's block, so that is asked for
+                if (seen && !Blocked) { BeamTest.Ready(); BeamTest.Press((int)GameplayActions.GameplayActionSet.Interact); for (var end = Time.time + 2; Time.time < end && !shop.IsVendingMachineUIControllerActive; ) { BeamTest.Aim(sBody, was, at); yield return null; looks++; if (!shop.IsVendingMachineUIControllerActive && !LostArms.AtKiosk()) lost++; } BeamTest.Release(); }   // a test's press goes around the game's block, so that is asked for
                 opened = shop.IsVendingMachineUIControllerActive; Shot("NoHands"); yield return Steps.Seconds(0.5f);
                 if (opened) yield return ByKeys(coop, other, shop, was, at, say);
             }
             shop.Deactivate(); Main.EventSystem.Post(GameStateChangedEvent.GetEvent(GameSession.GameState.Gameplay)); yield return Until(2, () => GameSession.CurrentGameState == GameSession.GameState.Gameplay); Kit(); Heal(); Harm.TestFocus = null;
-            say("Without hands: both new arms came off " + none + ", the key for buttons is dead in the open " + dead + ", " + kiosks.Length + " of " + buttons.Length + " buttons here are a kiosk's, seen " + seen + ", and its key opens it " + opened + Verdict(none && dead && kiosks.Length >= 1 && kiosks.Length < buttons.Length && seen && opened));
+            say("Without hands: both new arms came off " + none + ", the key for buttons is dead in the open " + dead + ", " + kiosks.Length + " of " + buttons.Length + " buttons here are a kiosk's, seen " + seen + ", and its key opens it " + opened + " (the look left the button in " + lost + " of " + looks + " frames while it was held)" + Verdict(none && dead && kiosks.Length >= 1 && kiosks.Length < buttons.Length && seen && opened));
         }
 
         // Still without a hand, and with real keys: down the list to the new limb and out again with a gamepad, in again and down and buying it with the keyboard. Then the tool arm goes once more, as the next death has to bring it back.
@@ -662,14 +670,14 @@ namespace ShipCoop
                     Verdict(usual > 3 && twice > usual * 1.8f && twice < usual * 2.2f && after < 0.5f));
                 yield return Strength(coop, 100, open);
             }
-            var wasTethered = false; var nearest = 99f; var started = -1f; var took = 0f; var start = 0f;
+            var wasTethered = false; var nearest = 99f; var started = -1f; var took = 0f; var start = 0f; var next = 0f;
             for (var until = Time.time + 14; Time.time < until && t.Broken == broken; )
             {
                 if (c.Tethered && !wasTethered) { wasTethered = true; started = Time.time; start = Vector3.Distance(body.position, standAt); }
                 if (wasTethered) nearest = Mathf.Min(nearest, Vector3.Distance(body.position, standAt));
-                // Taps, about five a second, once it has pulled for a moment.
+                // Five taps a second, once it has pulled for a moment. By the clock: counted in frames it was 12 a second at 140 frames, and 5 at 60.
                 var s = started;
-                Catching.TestTap = () => s >= 0 && Time.time - s > 1.5f && Time.frameCount % 12 == 0;
+                Catching.TestTap = () => { if (s < 0 || Time.time - s < 1.5f || Time.realtimeSinceStartup < next) return false; next = Time.realtimeSinceStartup + 0.2f; return true; };
                 yield return null;
             }
             Catching.TestTap = null;
@@ -868,7 +876,12 @@ namespace ShipCoop
             sTold.Clear();
             yield return Element("Fire", typeof(FlammableComponent), "AddBurningComponent", "RemoveBurningComponent", typeof(BurningComponent), "Burning", false, body, say);   // forcing fire onto parts crashed the game in its fire spreading, so straight onto the player
             yield return Element("Electricity", typeof(ElectrifiableComponent), "AddElectrifiedComponent", "RemoveElectrifiedComponent", typeof(ElectrifiedComponent), "Electrified", false, body, say);
-            yield return Element("Cold", typeof(FreezableComponent), "AddFreezingComponent", "RemoveFrozenComponent", typeof(FrozenComponent), "Frozen", true, body, say);
+            if (host) yield return Element("Cold", typeof(FreezableComponent), "AddFreezingComponent", "RemoveFrozenComponent", typeof(FrozenComponent), "Frozen", true, body, say);
+            // Which parts give off cold is the host's to say (Cold.FollowChills): what a guest's own PC makes cold is warm again within half a second. So the stand-in says it, and of a tank that can burst, as a guest's PC takes it for no other part. The name of the game's own way is here only for the check of the names: byHost goes instead of it.
+            else yield return Element("Cold", typeof(ExplosiveComponent), "AddFreezingComponent", "RemoveFrozenComponent", typeof(FrozenComponent), "Frozen", true, body, say, part =>
+            {
+                var its = part == null ? 0 : Cutting.NameEver(part); Order(coop, 36, new Vector3(its >> 48, its >> 32 & 0xffff, its >> 16 & 0xffff), its & 0xffff);
+            });
             say("What the others were told of this player: " + string.Join(", ", sTold.OrderBy(e => e).Select(e => e.ToString()).ToArray()) + Verdict(sTold.Contains(ShipCoop.Element.Fire) && sTold.Contains(ShipCoop.Element.Current)));   // not every ship has something cold
 
             // A knock: flying fast into the ship.

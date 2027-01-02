@@ -38,6 +38,7 @@
 "assets/clips/choke_start.clip","the animation session, with Cascadeur","our own animation, from our own key poses, solved in Cascadeur. The plan of the poses, choking_loop.py, isn't in this repository yet"
 "assets/clips/hit_belly.clip","the animation session","our own animation, from poses in prototypes/suit-moves/moves.py"
 "assets/clips/hit_belly_poses.clip","the animation session, with Cascadeur","our own poses, six of them, solved in Cascadeur. Their plan, hit_keys.py, isn't in this repository"
+"assets/clips/hit_stomach.clip","the animation session, with NVIDIA Kimodo and Cascadeur","our own animation: a draft made with NVIDIA Kimodo, whose licence claims no rights in what the model makes, finished by us in Cascadeur. Its hands were laid anew there on 1 January 2027, further apart, and its left elbow on 2 January 2027, further out"
 "assets/clips/stump_arm_left_hold.clip","the animation session","our own animation, from poses in prototypes/suit-moves/moves.py"
 "assets/clips/stump_arm_left_start.clip","the animation session","our own animation, from poses in prototypes/suit-moves/moves.py"
 "assets/clips/stump_arm_right_hold.clip","the animation session","our own animation, from poses in prototypes/suit-moves/moves.py"

@@ -234,6 +234,18 @@ The owner's answers to the choices in [Damage and death](../coop/docs/design/dam
 - **Crushed, approved:** "I like all strengths. I would like the strengths of crushing to scale proportionally to the damage." The game has no damage number for it, so the strength grows with the push of the two things. A crushed helmet gets its own broken visor, bent in along with the helmet, and that one is approved as drawn, with its cracks: "Yes, as it is."
 - **Nobody waits for a review:** "Because rolling back is possible, neither me nor my friend need to wait on each other for reviews, as long as changes are documented." GitHub doesn't ask for one any more. Pull requests with a full form, both checks, and zips from `main` alone stay ([how](../AGENTS.md#how-work-gets-into-main)).
 
+## Decisions (2026-12-31)
+
+- **The new stomach hit** is approved: "It is refined enough for now", the owner says. It plays for a hole in the front of the belly, from 0.56.0 on ([how](../coop/docs/design/player-body.md#a-hole-in-the-front-of-the-belly)).
+
+## Decisions (2027-01-01)
+
+- **Whether strangers may find each other in a list of open crews isn't decided yet** ([issue 65](https://github.com/acemagex/MandatoryTeamBuilding/issues/65)). Until it is, online play is friends only.
+- **Team R.A.C.E. becomes a goal, for later** ([issue 64](https://github.com/acemagex/MandatoryTeamBuilding/issues/64)): a crew cuts up one ship against the clock. It comes after the moves and the safety between players. Its scoreboards are worldwide from the start: "We'll be able to manage it so if we notice cheating we'll solve that." The crew at the start decides the category, and nobody joins after that. Changed values in the dev menu keep a run off the scoreboard, friendly fire doesn't.
+- **A hand that presses on the suit may sink in a little.** "I think that the clipping is expected. Our hands are rigid, but in reality the flesh on the palms would deform when pushed against a surface, and that amount of clipping feels proportionally right." They said it about a glove that goes up to about 2 cm in.
+- **The pages become a website later,** once the mod is shared more widely ([issue 19](https://github.com/acemagex/MandatoryTeamBuilding/issues/19)). **A board on GitHub shows the open work** ([issue 20](https://github.com/acemagex/MandatoryTeamBuilding/issues/20)).
+- **The stomach hit:** its two hands lie a little further apart, so that all fingers lie flat on the suit, with empty hands too. The rest of the move is as approved. The owner saw old beside new the same day and took it as it is, with the tip of the left thumb 1.6 cm in the suit.
+
 ## Limits
 
 - Never commit the game's own files, or models, textures, sounds or animations taken from it. The mod loads those from each player's own copy. Extracted copies for local work go in `local/`, which git ignores.

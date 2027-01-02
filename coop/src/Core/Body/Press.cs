@@ -26,6 +26,7 @@ namespace ShipCoop
         public int Wraps;                // how many of the four fingers have closed round something, a limb or an edge. The others lie flat
         public P3 Palm(bool right) { return At + Turn * new P3(right ? 0.085f : -0.085f, -0.036f, 0); }   // the middle of the palm's skin, as the bone sees it
         public bool Open;                // it lies on a stump: beyond it there is nothing left that the hand has to go round
+        public bool Straight;            // from where it hangs beside him nothing is in its way, so on its way there it isn't kept clear of the body
         public float Costs, Gains; public bool Beside;   // parts of that: for a heel that is up, and what it is better by because the fingers have something to hold. And whether another hand was there first
     }
 
@@ -414,6 +415,17 @@ namespace ShipCoop
             float In(P3 at) { if (near == null) return girth.Depth(stands, part, at) + (other ? Gloved : Finger); var most = -1f; foreach (var p in near) most = Math.Max(most, girth.Depth(stands, p, at, true)); return most + Gloved; }
             float Share(float by, int k) { return other && by < 0 ? sBack[k] : sShare[k]; }
         }
+        // How far apart the tips of two fingers are that lie beside each other, at most, and without the thumb. In a flat hand that is up to 6 cm, and with a finger that stands in the air about 9. For tests.
+        public static float Gap(Skeleton body, BodyPose pose, bool right)
+        {
+            var hand = right ? Bones.RightHand : Bones.LeftHand; P3 index = Tip(0), middle = Tip(1), pinky = Tip(2), ring = Tip(3); return Math.Max((index - middle).Length, Math.Max((middle - ring).Length, (ring - pinky).Length));
+
+            P3 Tip(int finger)
+            {
+                var joint = hand + 1 + finger * 3; var turn = pose.Turn[joint]; var at = body.From[joint] + turn * body.From[joint + 1]; turn = turn * pose.Turn[joint + 1]; return at + turn * body.From[joint + 2] + turn * pose.Turn[joint + 2] * body.From[joint + 2] * 0.8f;
+            }
+        }
+
         const float Lifts = 0.015f;   // so many metres, of its last two joints together, a straight finger may stay off the suit
         static readonly float[] sShare = { 0.55f, 0.9f, 0.6f }, sBack = { 1, 0.2f, 0.1f }; static readonly float[] sFollows = { 0.65f, 0.25f };   // the last one: how far a finger's end bends with its middle joint: by itself, and pressed against something
     }

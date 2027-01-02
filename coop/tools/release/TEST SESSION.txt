@@ -1,10 +1,11 @@
-{written for 0.55.0}
+{written for 0.56.0}
 Test session for {version} (build {build})
 ========================================
 
 About two hours. Part 1 is in Free Play, where dying costs nothing. For the rest play a career
 shift, as fire and electricity can't hurt anyone in Free Play.
 You don't have to do everything, or in this order. Part 1 matters most, then 2 and 3.
+Each test has a number. Say it when you tell us about one: "A9: too weak".
 
 ANYTHING WRONG? Press F9 right away, on the PC where it happened AND on the host's PC.
 A box opens: say in a few words what went wrong, then Enter. Esc sends it without.
@@ -21,121 +22,128 @@ BEFORE YOU START
 1. CUTTERS, LIMBS AND THE DEAD (Free Play, with "Friendly fire" on in CO-OP > Crew rules)
     Meant so: in Free Play a lost limb kills after 15 seconds and no patch kit helps. And
     nobody can be hurt for 5 seconds after they have come back.
-[ ] The host cuts a guest's arm off, then a guest cuts the host's. Is it the same arm for both?
-[ ] Does the stump bleed, and does the loose arm float in the same place for both?
-[ ] Without the right arm: no tools? With the left one gone: do the tools still work?
-[ ] Burn a hole in someone with the stinger: keep it on one spot for a second. Does the hole
+[ ] A3  The host cuts a guest's arm off, then a guest cuts the host's. Is it the same arm for both?
+[ ] A4  Does the stump bleed, and does the loose arm float in the same place for both?
+[ ] A5  Without the right arm: no tools? With the left one gone: do the tools still work?
+[ ] A6  Burn a hole in someone with the stinger: keep it on one spot for a second. Does the hole
     sit where you aimed, for both? Does the spot glow for both before that?
-[ ] The one who is hit: did you notice in time that your suit got hot, and could you get away?
-[ ] Is somebody who drifts past too easy or too hard to hit?
-[ ] A hole gives whoever is hit a small push. Too weak, too strong, or right?
-[ ] Cut someone in two. Do both see the same two halves, in the same place?
-[ ] Cut someone in two with one swing. Two halves, and no thin slice between them?
-[ ] Look out of your own dead body. Are you back at the start after 3 seconds?
-[ ] Get killed while your shop is open, then in the pause menu, then with another window in
+[ ] A7  The one who is hit: did you notice in time that your suit got hot, and could you get away?
+[ ] A8  Is somebody who drifts past too easy or too hard to hit?
+[ ] A9  A hole gives whoever is hit a small push. Too weak, too strong, or right?
+[ ] A10  Cut someone in two. Do both see the same two halves, in the same place?
+[ ] A11  Cut someone in two with one swing. Two halves, and no thin slice between them?
+[ ] A12  Look out of your own dead body. Are you back at the start after 3 seconds?
+[ ] A13  Get killed while your shop is open, then in the pause menu, then with another window in
     front (Alt+Tab). Do you die at once each time, and is there only one body for both?
-[ ] One carries a dead body while the other watches from close by. Does it stay in their hands?
+[ ] A14  One carries a dead body while the other watches from close by. Does it stay in their hands?
     Swap roles: the host watches a guest too.
-[ ] Cut a body that the other one holds. The same pieces for both?
-[ ] Take hold of each other by hand (Z or X): in front, at the back, on an arm, on a leg. Is the
-    hand near the place for whoever watches? Does breaking free work?
+[ ] A15  Cut a body that the other one holds. The same pieces for both?
+[ ] A16  Take hold of each other by hand (Z or X): in front, at the back, on an arm, on a leg. Is
+    the hand near the place for whoever watches? Does breaking free work?
     (On the chest the fingers reach over the side of the plate. That is known.)
-[ ] Pull a dead body along by hand, and throw it. The same for both?
-[ ] Fly into a wall, slowly and then fast, while the other watches. Does the body fold and lean
+[ ] A17  Pull a dead body along by hand, and throw it. The same for both?
+[ ] A18  Fly into a wall, slowly and then fast, while the other watches. Does the body fold and lean
     away from the blow, and come back? Too much, too little, or right?
-[ ] Did you ever cut someone on your screen and nothing happened, or they were whole again
+[ ] A19  Did you ever cut someone on your screen and nothing happened, or they were whole again
     after 2 seconds? Press F9 on BOTH PCs.
-[ ] Set "Gore" to reduced or off on one PC. Does only that PC look different?
-[ ] Later, in the career shift, in a career that has lives to spare: get a hole or lose the LEFT
-    arm, use a patch kit, then get air. Does the bleeding stop, and do you live?
+[ ] A20  Set "Gore" to reduced or off on one PC. Does only that PC look different?
+[ ] A21  Later, in the career shift, in a career that has lives to spare: get a hole or lose the
+    LEFT arm, use a patch kit, then get air. Does the bleeding stop, and do you live?
     While you were dying: could you tell from your screen how long you had, and what to do?
-[ ] Then look down at yourself, and at each other: a grey patch over both ends of a hole, and a
+[ ] A22  Then look down at yourself, and at each other: a grey patch over both ends of a hole, and a
     grey cap over a stump? Also on an arm that was cut below or above the elbow?
-[ ] Patch a hole, and die with it later. Is the patch still on the dead body, for both?
-[ ] Somebody burns to death, or freezes. Can you both tell from the body what it was? Does the
+[ ] A23  Patch a hole, and die with it later. Is the patch still on the dead body, for both?
+[ ] A24  Somebody burns to death, or freezes. Can you both tell from the body what it was? Does the
     frozen one stay stiff, also when you pull at it?
-[ ] In the career shift: two big parts on a tether, and somebody between them. Is it the same
+[ ] A25  In the career shift: two big parts on a tether, and somebody between them. Is it the same
     crushed suit for both? Then once with small or slow parts: does it look less bad?
     Too much, too little, or right?
-[ ] Watch whoever has a hole or a stump. Do they fold over it, and does a free hand go there?
-[ ] Is the dead body of this shift still there in the next one, on the same ship, just as it was?
-[ ] In a career, lose an arm and buy a new one at the kiosk. Does it go on at once, and does the
-    one who cut it off pay? With both arms gone, does the kiosk still open?
-[ ] Look at the blood close up: in the air, on a wall, on a suit. Any stutter when much flies?
+[ ] A26  Watch whoever has a hole or a stump. Do they fold over it, and does a free hand go there?
+[ ] A27  A hole in the front of the belly has a new move, with both hands on it. Does it look right
+    from the front and from the side? Then the same with a tool in the right hand.
+[ ] A28  Is the dead body of this shift still there in the next one, on the same ship, just as it
+    was?
+[ ] A29  In a career, lose an arm and buy a new one at the kiosk. Does it go on at once, and does
+    the one who cut it off pay? With both arms gone, does the kiosk still open?
+[ ] A30  Look at the blood close up: in the air, on a wall, on a suit. Any stutter when much flies?
 
 2. FIRE, ELECTRICITY AND AIR
-[ ] Host and guest look at the same burning part. Does it burn, and go out, for both?
-[ ] Host and guest look at the same live part. Is it live for both?
-[ ] The host gets close to a fire, then a guest does. Are both hurt about the same?
-[ ] The same with a live part.
-[ ] Everyone looks at the same room, before and after it loses its air. Same for all?
-[ ] Break a coolant tank or pipe. Is the same part leaking and frozen for both, and does the
+[ ] A31  Host and guest look at the same burning part. Does it burn, and go out, for both?
+[ ] A32  Host and guest look at the same live part. Is it live for both?
+[ ] A33  The host gets close to a fire, then a guest does. Are both hurt about the same?
+[ ] A34  The same with a live part.
+[ ] A35  Everyone looks at the same room, before and after it loses its air. Same for all?
+[ ] A36  Break a coolant tank or pipe. Is the same part leaking and frozen for both, and does the
     cold hurt a guest who floats into it?
 
 3. AIRLOCKS AND DOORS
-[ ] A guest presses an airlock switch. Does it cycle for everyone?
-[ ] The host presses one. Does it cycle for everyone?
-[ ] If you can: do this in a career whose host hasn't finished the training steps yet, as in
+[ ] A37  A guest presses an airlock switch. Does it cycle for everyone?
+[ ] A38  The host presses one. Does it cycle for everyone?
+[ ] A39  If you can: do this in a career whose host hasn't finished the training steps yet, as in
     the last session. That is when the airlock cycled for one player only.
 
 4. STICKERS
-[ ] Look at the LEFT side of the others' cutter and grapple. Are their stickers there?
-[ ] Someone changes a sticker in the Hab. Do the others see the new one next shift?
-[ ] One player joins in the middle of a shift. Do they see the stickers, and do the others
+[ ] A40  Look at the LEFT side of the others' cutter and grapple. Are their stickers there?
+[ ] A41  Someone changes a sticker in the Hab. Do the others see the new one next shift?
+[ ] A42  One player joins in the middle of a shift. Do they see the stickers, and do the others
     see theirs?
 
 5. SOUNDS
-[ ] Listen to the others' stinger, splitsaw and grapple from close by and from far away.
+[ ] A43  Listen to the others' stinger, splitsaw and grapple from close by and from far away.
     Too loud, too quiet, or does one keep playing after they stop?
-[ ] Get hurt close to the others, and then far from them. Do they hear you cry out? Too loud,
+[ ] A44  Get hurt close to the others, and then far from them. Do they hear you cry out? Too loud,
     too quiet, or right?
 
 6. THE BARGE
-[ ] Put a lot of parts on the barge. Does any guest's frame rate drop?
+[ ] A45  Put a lot of parts on the barge. Does any guest's frame rate drop?
 
 7. THE HAB, THE REPORT AND PAY (at the end of the shift)
-[ ] Use CO-OP in the game's menus for everything: host, invite, join, leave, with the mouse and
+[ ] A46  Use CO-OP in the game's menus for everything: host, invite, join, leave, with the mouse and
     with the keys. Did anything not do what it says?
-[ ] The host goes to the door that ends the shift. Are they asked first? Is it grey for a guest?
-[ ] A guest goes to the main menu in the middle of a shift and comes back with GO THERE.
+[ ] A47  The host goes to the door that ends the shift. Are they asked first? Is it grey for a
+    guest?
+[ ] A48  A guest goes to the main menu in the middle of a shift and comes back with GO THERE.
     Same ship, same state, and paid once?
-[ ] Is somebody at another point of the story? The host's story goes on for all. Later, alone:
+[ ] A49  In a message whose CONTINUE is grey while a scene plays: one press of N. Does the scene
+    stop, and does CONTINUE work after a second?
+[ ] A50  Is somebody at another point of the story? The host's story goes on for all. Later, alone:
     does your own career offer to skip what you did together?
-[ ] In a career, put a body into the furnace. Does it get pulled in, and does the team get $5?
-[ ] The shift breakdown begins with the players. Are the kills, deaths, pay, salvage and clone
+[ ] A51  In a career, put a body into the furnace. Does it get pulled in, and does the team get $5?
+[ ] A52  The shift breakdown begins with the players. Are the kills, deaths, pay, salvage and clone
     costs right, and the same for everyone? Can you scroll down to the rest of the list?
-[ ] On the job board in the Hab: does everyone see the same players as ready, and the same
+[ ] A53  On the job board in the Hab: does everyone see the same players as ready, and the same
     votes? Does it look as if it were the game's own?
-[ ] Does everyone's job board show the same ships as the host's? Pick one as a guest: does
+[ ] A54  Does everyone's job board show the same ships as the host's? Pick one as a guest: does
     everyone see the diamond on it?
-[ ] After leaving: are a guest's own ships back on their job board?
-[ ] Everyone presses READY on the job board. Does the shift start for all after the countdown?
+[ ] A55  After leaving: are a guest's own ships back on their job board?
+[ ] A56  Everyone presses READY on the job board. Does the shift start for all after the countdown?
     Try once with someone who takes it back (UNREADY).
-[ ] The host picks another ship, and only then do the others get ready. Is it that ship for all?
-[ ] The host starts the next shift (hold START SHIFT on the job board) while a guest is still
+[ ] A57  The host picks another ship, and only then do the others get ready. Is it that ship for
+    all?
+[ ] A58  The host starts the next shift (hold START SHIFT on the job board) while a guest is still
     on the end screen. Is the host asked first? Is the guest brought along, and paid?
-[ ] A guest leaves in the middle of a shift and opens their own career. Does their Hab pay
+[ ] A59  A guest leaves in the middle of a shift and opens their own career. Does their Hab pay
     what they had earned, once?
-[ ] Does everyone's shift end together with the host's?
-[ ] Does everyone's summary show this shift's numbers?
-[ ] Then play a second shift on the SAME ship. Does it pay that shift's numbers, not the
+[ ] A60  Does everyone's shift end together with the host's?
+[ ] A61  Does everyone's summary show this shift's numbers?
+[ ] A62  Then play a second shift on the SAME ship. Does it pay that shift's numbers, not the
     first one's again?
-[ ] Did guests' work orders and goals keep up with the host's?
+[ ] A63  Did guests' work orders and goals keep up with the host's?
 
 8. MOVEMENT
-[ ] Watch each other from close by: float, thrust each way, roll, switch tools, hold on, push off.
-    Does anything look odd, or does an arm go through the suit?
-[ ] One writes a message or pings while the other looks at their helmet. Does the visor's rim
+[ ] A64  Watch each other from close by: float, thrust each way, roll, switch tools, hold on, push
+    off. Does anything look odd, or does an arm go through the suit?
+[ ] A65  One writes a message or pings while the other looks at their helmet. Does the visor's rim
     light up?
-[ ] One player carries a part around while another watches from close by. Does it stay in
+[ ] A66  One player carries a part around while another watches from close by. Does it stay in
     their hands, or run ahead or behind? Swap roles: the host watches a guest too.
-[ ] Someone sets a long part spinning. Does it turn smoothly for the others?
-[ ] Someone cuts a big part to pieces while another part floats by. Does that one keep moving?
-[ ] Hold a part, or the key for a tether, and switch to another window and back. Does anything
+[ ] A67  Someone sets a long part spinning. Does it turn smoothly for the others?
+[ ] A68  Someone cuts a big part to pieces while another part floats by. Does that one keep moving?
+[ ] A69  Hold a part, or the key for a tether, and switch to another window and back. Does anything
     fly off, or does a key stay stuck?
-[ ] Two hold the same part. When one lets go, does the other get it without a jump?
-[ ] Throw and push each other, with and without charging. Is 10 m/s the right speed?
-[ ] Hold a player with the grapple and right click. Are they reeled in, and do they stop when
+[ ] A70  Two hold the same part. When one lets go, does the other get it without a jump?
+[ ] A71  Throw and push each other, with and without charging. Is 10 m/s the right speed?
+[ ] A72  Hold a player with the grapple and right click. Are they reeled in, and do they stop when
     you let go of it? Nobody may be thrown, and no tether placed.
     With nobody on the grapple, does right click still place tethers, on players too?
 

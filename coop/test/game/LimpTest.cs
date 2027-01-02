@@ -50,18 +50,19 @@ namespace ShipCoop
             yield return Ninth();
         }
 
-        // Bodies that fly at the player, chest first: whichever limbs touch them, each body is one hit. Free Play takes no health for it, but the game asks all the same whether it would hurt. That starts at 7.5 kg
+        // Bodies that fly at the player, each aimed by where its own chest is, as they lean in different ways: whichever limbs touch them, each body is one hit. Free Play takes no health for it, but the game asks all the same whether it would hurt. That starts at 7.5 kg
         // and 10 m/s, so an arm alone never does. What touches the player is heard from Unity itself: a hit that BodyMissile misses shows then, and so does a body that flew past.
         static IEnumerator Struck()
         {
             while (sCoop.Dead.All.Count > 0) sCoop.Dead.Remove(sCoop.Dead.All[0]);
-            const int Thrown = 4; const float Heavy = 7.5f, Fast = 10, Chest = 0.4f;   // Chest: how far below the eyes it is, in metres
+            const int Thrown = 4; const float Heavy = 7.5f, Fast = 10, Chest = 0.4f;   // Chest: how far below the eyes it is, in metres, more or less
             var me = BeamTest.Body(); var eyes = LynxCameraController.MainCameraTransform; var from = eyes.position; var ahead = eyes.forward; var felt = me.gameObject.AddComponent<Touches>().All; int hits = 0, twice = 0, never = 0, past = 0, more = 0;
             for (var i = 0; i < Thrown; i++)
             {
                 BeamTest.Aim(me, from, from + ahead); yield return new WaitForFixedUpdate(); yield return null;   // the one before pushed this player away and turned them
                 felt.Clear(); int had = BodyMissile.Counted, spared = BodyMissile.Spared;
-                var dead = Die(i % 4, me.worldCenterOfMass + ahead * 4 + Facing(i % 4) * Vector3.up * Chest, -ahead * 16, Vector3.zero); if (dead == null) { sSay("STRUCK: no body. RESULT FAIL"); break; }
+                var dead = Die(i % 4, me.worldCenterOfMass + ahead * 4 + Facing(i % 4) * Vector3.up * Chest, Vector3.zero, Vector3.zero); if (dead == null) { sSay("STRUCK: no body. RESULT FAIL"); break; }
+                var piece = dead.Pieces[0]; piece.Push((me.worldCenterOfMass - piece.Limb(Limbs.Chest).worldCenterOfMass).normalized * 16);
                 yield return Steps.Seconds(0.6f); sCoop.Dead.Remove(dead);
                 var counted = BodyMissile.Counted - had; var hard = felt.Count(t => t.Kg >= Heavy && t.Speed >= Fast); more += BodyMissile.Spared - spared;
                 if (counted > 0) hits++; if (counted > 1) twice++; if (counted == 0 && hard > 0) never++; if (felt.Count == 0) past++;

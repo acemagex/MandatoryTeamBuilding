@@ -26,10 +26,10 @@ namespace ShipCoop
         sealed class Hurting
         {
             public readonly BodyFeel Feel = new BodyFeel(); public readonly BodyMotion Motion = new BodyMotion(Person()); public readonly BodyPose Pose = new BodyPose(); public readonly WoundHold Hurts; public Stumps Stumps = new Stumps(); public bool Tool; public Grip Left; public float ClipHands; int mNumber;
-            public Hurting(Action<Action> runs = null) { Hurts = new WoundHold(Person(), new SixPoses(), PlainGirth(), runs); Step(); }
+            public Hurting(Action<Action> runs = null, IBodyMove stomach = null) { Hurts = new WoundHold(Person(), new SixPoses(), PlainGirth(), runs, null, stomach); Step(); }
             public Hurting Step(float seconds = 1 / 60f)
             {
-                Pose.Copy(Hanging()); Hurts.Step(Feel, seconds, false, Q4.None, Tool, Stumps, Motion, Pose); var now = new BodyInput { Seconds = seconds, Eyes = new P3(0, 1.7f, 0), View = Q4.None, Tool = Tool, LeftHand = Left, ClipHands = ClipHands };
+                Pose.Copy(Hanging()); Hurts.Step(Feel, seconds, false, Q4.None, Tool, Stumps, Motion, Pose, ClipHands); var now = new BodyInput { Seconds = seconds, Eyes = new P3(0, 1.7f, 0), View = Q4.None, Tool = Tool, LeftHand = Left, ClipHands = ClipHands };
                 Hurts.Into(ref now); Motion.Step(Feel, now, Pose); return this;
             }
             public Hurting For(float seconds) { for (var i = (int)Math.Round(seconds * 60); i > 0; i--) Step(); return this; }

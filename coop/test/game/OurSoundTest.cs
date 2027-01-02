@@ -49,9 +49,18 @@ namespace ShipCoop
             yield return Record("own", () => OurSounds.Own(Heard.Break));
             var own = Most; var bone = OurSounds.Last;
             Check("a bone of one's own is heard", own > nothing + 6 && OurSounds.Last.EndsWith("_own"), Db(own) + ", and " + Db(nothing) + " without it");
-            Set("settings_vol_sfx", 0.5f);
-            yield return Record("own-half", () => Again(bone));
-            Check("softer at half the volume for effects", Most < own - 3 && Most > own - 10, Db(Most));
+            // The game makes effects 6 dB softer at half the volume (the curve in Init.bnk, and BankTest hears it too). But it also turns one's own
+            // sounds down by 4 dB while somebody speaks, and may do so when speech is muted. So full volume is heard before the half and after it,
+            // and a half only counts between two that are equally loud.
+            double full = 0, half = 0, after = 0; var heard = "";
+            for (var tries = 0; tries < 6 && (tries == 0 || Math.Abs(full - after) >= 1); tries++)
+            {
+                yield return Record("own-full", () => Again(bone)); full = Most;
+                Set("settings_vol_sfx", 0.5f); yield return Record("own-half", () => Again(bone)); half = Most;
+                Set("settings_vol_sfx", 1); yield return Record("own-after", () => Again(bone)); after = Most;
+                heard += (heard == "" ? "" : "; ") + Db(full) + ", half " + Db(half) + ", full again " + Db(after);
+            }
+            Check("softer at half the volume for effects", Math.Abs(full - after) < 1 && Math.Abs(full - half - 6) < 1.5, heard);
             Set("settings_vol_sfx", 0);
             yield return Record("own-off", () => OurSounds.Own(Heard.Break));
             Check("silent without effects", Most < own - 20, Db(Most));

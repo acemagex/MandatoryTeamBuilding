@@ -1,4 +1,4 @@
-# Mandatory Team Building 0.55.0
+# Mandatory Team Building 0.56.0
 
 Co-op was called "Comp. HSSB Co-Op" or "ShipCoop" before. The file is still ShipCoop.dll, so settings and installs carry over.
 

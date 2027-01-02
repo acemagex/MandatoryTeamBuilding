@@ -1,5 +1,5 @@
 // Test only (at the end of share=8, with a stand-in that can be hurt): how somebody bends round a hole and holds a stump, and lets go after a kit (WoundHold.cs). Both wounds are real claims, so all of the
-// way is in it: the host's yes, the message, the figure, the search beside the game. Whether it looks right is for a person to see, in bodies-hurt-*.png. That it lies well for every cut is tested without the game.
+// way is in it: the host's yes, the message, the figure, the move for the belly or the search beside the game. Whether it looks right is for a person to see, in bodies-hurt-*.png. That it lies well for every cut is tested without the game.
 using System;
 using System.Collections;
 using System.IO;
@@ -13,8 +13,8 @@ namespace ShipCoop
     {
         const float Far = 2.4f, Lower = 0.45f;   // metres: to the stand-in, and how much higher than this player's its eyes are, so that all of it is in the picture
         const float Near = 0.27f;                // metres from the middle of the palm to the wound: the worst of the films with a tool in the other hand. Only for the stump
-        const float InFront = 0.2f;              // and to the hole in the belly: 15 cm in the film. A hand on the hip is 30 cm away
-        const float Pressed = 0.03f;             // metres that the palm may be in the suit or off it
+        const float InFront = 0.2f;              // and to the hole in the belly. A hand on the hip is 30 cm away
+        const float Pressed = 0.03f;             // metres that the palm may be in the suit or off it. Only for the stump
         const float Folded = 15;                 // degrees that the chest comes forward over the hips at least: 30 in the films. For a hole in the back it goes back by as many
 
         static Coop sCoop; static string sFolder; static Action<string> sSay; static Rigidbody sMe; static int sOther; static Vector3 sFrom, sLook; static Camera sCamera; static Light sLight;
@@ -43,7 +43,7 @@ namespace ShipCoop
                 foreach (var r in arms.Concat(signs)) r.forceRenderingOff = true; foreach (var s in screens) s.enabled = false; sSay("HURT, not in the pictures: " + string.Join(", ", signs.Select(r => r.name).Distinct().Take(12)));
                 yield return Hole(); yield return Stump();
                 // Two other figures take the stand-in's place, before the same camera.
-                HazardTest.Order(coop, 1, from - look * 6, 0); yield return For(12, () => (coop.BodyOf(other).position - from - look * Far).magnitude > 5); yield return RollTest.Run(coop, folder, say, sCamera, sLight, from, look, (seconds, each) => For(seconds, each));
+                HazardTest.Order(coop, 1, from - look * 6, 0); yield return For(12, () => (coop.BodyOf(other).position - from - look * Far).magnitude > 5); Func<float, Func<bool>, IEnumerator> hold = (seconds, each) => For(seconds, each); yield return RollTest.Run(coop, folder, say, sCamera, sLight, from, look, hold); yield return StomachTest.Run(coop, folder, say, sCamera, sLight, from, look, hold);
             }
             finally
             {
@@ -87,15 +87,16 @@ namespace ShipCoop
 
         static IEnumerator Hole()
         {
-            const int Bone = Bones.Spine1; Stands(); var along = -(sCoop.Kit.Body.SkinTurned[Bone].Back * P3.Ahead);
+            const int Bone = StomachTest.Bone; Stands();
             // From the spot on the suit, as a real shot does it. From the joint, which is inside, the pack on their back is nearer than the belly, and they got the hole there (SuitAim.Enters).
-            if (!sCoop.Kit.Girth.Surface(Bone, along * -0.2f, out var spot, out _)) { Check("a hole in the belly", false, "the map of the suit has no belly"); yield break; } var start = HitRules.Before(spot, along);
+            if (!StomachTest.Spot(sCoop.Kit, out var spot, out var along)) { Check("a hole in the belly", false, "the map of the suit has no belly"); yield break; } var start = HitRules.Before(spot, along);
             var at = Them.Enters(Bone, start, along); var inside = -P3.Dot(at, along); var straight = Folds(); if (!Claims("a hole in the belly", HitDoes.Hole, HitTool.Stinger, Bone, start, along, 60001)) yield break; var began = Time.time;
-            yield return For(2, () => Them.Hurts.Flinch.On); var reacts = Them.Hurts.Flinch.On ? Time.time - began : -1; yield return For(0.3f); Shot("hole-1"); yield return For(3, There); var came = There() ? Time.time - began : -1; yield return For(0.4f); Shot("hole-2");
-            float worst = 0, off = 0, deep = 0, bent = -180; var frames = 0; yield return For(1.2f, () => { if (Palm(Bone, at, out var o, out var d)) { frames++; off = Mathf.Max(off, o); if (Mathf.Abs(d) > Mathf.Abs(worst)) worst = d; } bent = Mathf.Max(bent, Folds() - straight); return false; }); deep = worst; Shot("hole-3");
+            yield return For(2, () => Them.Hurts.Flinch.On); var reacts = Them.Hurts.Flinch.On ? Time.time - began : -1; var whole = Them.Hurts.Flinch.Whole; yield return For(0.2f); Shot("hole-1"); yield return For(3, There); var came = There() ? Time.time - began - reacts : -1; yield return For(0.4f); Shot("hole-2");
+            // Where the palm lies is the clip's, in the middle of the belly. So the test asks whether it is there, and not how near the hole.
+            float off = 0, bent = -180; int frames = 0, moved = 0; yield return For(1.2f, () => { if (Palm(Bone, at, out var o, out _)) { frames++; off = Mathf.Max(off, o); if (!There()) moved++; } bent = Mathf.Max(bent, Folds() - straight); return false; }); Shot("hole-3");
             yield return For(8, () => Them.Hurts.Flinch.Hand(false) == null); Shot("hole-4"); yield return For(5, () => !Them.Hurts.Flinch.On); var over = Time.time - began;
-            Check("a hole in the belly", reacts >= 0 && came > 0 && came < 2.5f && frames > 10 && off < InFront && Mathf.Abs(deep) < Pressed && inside > 0.1f && bent > Folded && !Them.Hurts.Flinch.On && over < 10,
-                "it is " + Cm(inside) + " ahead of the joint; reacts after " + reacts.ToString("F2") + " s, and folds " + bent.ToString("F0") + " degrees forward over the hips; the left hand is there after " + came.ToString("F2") + " s, at most " + Cm(off) + " from the hole and " + Cm(deep) + " in the suit, in " + frames + " frames; all over after " + over.ToString("F1") + " s");
+            Check("a hole in the belly", reacts >= 0 && whole && came > 0 && came < 0.8f && frames > 10 && moved == 0 && off < InFront && inside > 0.1f && bent > Folded && !Them.Hurts.Flinch.On && over < 7,
+                "it is " + Cm(inside) + " ahead of the joint; reacts after " + reacts.ToString("F2") + " s with " + (whole ? "the whole move" : "the six poses") + ", and folds " + bent.ToString("F0") + " degrees forward over the hips; the left hand is there " + came.ToString("F2") + " s later, at most " + Cm(off) + " from the hole, in " + frames + " frames and off its place in " + moved + "; all over after " + over.ToString("F1") + " s");
             HazardTest.Order(sCoop, 16, Vector3.zero, 0); yield return For(0.5f);
         }
 
@@ -113,11 +114,11 @@ namespace ShipCoop
         // What this player sees of their own body when it does that. Only the look of it: nothing hurts them.
         static IEnumerator OwnView()
         {
-            var own = sCoop.Own.Body; if (own == null) { Check("the own view", false, "there is no own body"); yield break; } var body = sCoop.Kit.Body; const int Bone = Bones.Spine1; Func<Vector3> down = () => sFrom + sLook - Eyes.up * 1.2f;
+            var own = sCoop.Own.Body; if (own == null) { Check("the own view", false, "there is no own body"); yield break; } if (!StomachTest.Spot(sCoop.Kit, out var hole, out var along)) yield break; Func<Vector3> down = () => sFrom + sLook - Eyes.up * 1.2f;
             foreach (var ahead in new[] { true, false })
             {
                 Func<Vector3> at = ahead ? () => sFrom + sLook : (Func<Vector3>)null; var floor = down(); if (at == null) at = () => floor; yield return For(1, null, at);
-                own.Flinches(Bone, body.SkinTurned[Bone].Back * new P3(0, 0.05f, 0.15f), body.SkinTurned[Bone].Back * -P3.Ahead); yield return For(1.6f, null, at); Shot(ahead ? "own-ahead" : "own-down"); yield return For(9, () => !own.Hurts.Flinch.On, at);
+                own.Flinches(StomachTest.Bone, hole, along); yield return For(1.6f, null, at); Shot(ahead ? "own-ahead" : "own-down"); yield return For(9, () => !own.Hurts.Flinch.On, at);
             }
             sSay("HURT, the own view: judged by bodies-hurt-own-ahead.png, where nothing of the body may be in the way, and -own-down.png");
         }
