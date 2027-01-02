@@ -26,6 +26,7 @@ namespace ShipCoop
         public int Wraps;                // how many of the four fingers have closed round something, a limb or an edge. The others lie flat
         public P3 Palm(bool right) { return At + Turn * new P3(right ? 0.085f : -0.085f, -0.036f, 0); }   // the middle of the palm's skin, as the bone sees it
         public bool Open;                // it lies on a stump: beyond it there is nothing left that the hand has to go round
+        public bool Straight;            // from where it hangs beside him nothing is in its way, so on its way there it isn't kept clear of the body
         public float Costs, Gains; public bool Beside;   // parts of that: for a heel that is up, and what it is better by because the fingers have something to hold. And whether another hand was there first
     }
 
