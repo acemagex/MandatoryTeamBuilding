@@ -16,7 +16,7 @@ The offline tests can't see the game: whether a patch still catches what it shou
 - **A run that fails by its own fault** gets one mend. If it fails so again, it waits until somebody works on its feature.
 - **The short round in one go,** in [a place beside others](running-the-game.md): `test\game-run.ps1 E,F,N,M,I,L,S -Only 12,16,24,119,61,58,43,50,51,76 -Place`. No run in it is played only for its recording: N 61 and I 43 take E 12's ship when there is none of their own, and S 76 takes L 50's career. On 31 December 2026, with 0.55.0 on a second PC, all of it passed. F 24 gave no result at first, as its host left before the ship had begun to load. The guest's test says when now, and with that it passed the same day.
 
-**Last played before 0.56.0,** on 1 January 2027 on a second PC, each once, all of them passed: C 6, E 12, F 23, H 31 and 32, J 44, P 63 and 65, Q 66 and 67, R 71 and 72, S 73 and 74, V 88 and 210, W 89 to 92, X 117 and 118, Misses 190 and 191, Hull 226, Goals 228, FromHab 237, Leaving 240 and 241, Story 290, StorySkip 294, StoryShared 296, CrewSkip 299. X 116 failed by its own test (below).
+**Last played before 0.56.0,** on 1 January 2027 on a second PC, each once, all of them passed: C 6, E 12, F 23, H 31 and 32, J 44 and 45, P 63 and 65, Q 66 and 67, R 71 and 72, S 73 and 74, V 88 and 210, W 89 to 92, X 117 and 118, Misses 190 and 191, Away 222, Hull 226, Goals 228, FromHab 237, Leaving 240 and 241, Story 290, StorySkip 294, StoryShared 296, CrewSkip 299. X 116 failed by its own test (below).
 
 **All there is** is pieces A, B, C, E to M, P to T, V and W: 83 runs, about 4 hours. Not in it:
 
