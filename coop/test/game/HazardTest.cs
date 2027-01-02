@@ -173,11 +173,15 @@ namespace ShipCoop
         internal static void Do(string name, Entity e) { using (var commands = new EntityCommandBuffer(Unity.Collections.Allocator.TempJob)) { AccessTools.Method(typeof(ElementalSystemBase), name, new[] { typeof(Entity), typeof(Entity), typeof(EntityCommandBuffer) }).Invoke(Elements, new object[] { e, Entity.Null, commands }); commands.Playback(Manager); } }
         internal static void Undo(string name, Entity e) { try { using (var commands = new EntityCommandBuffer(Unity.Collections.Allocator.TempJob)) { AccessTools.Method(typeof(ElementalSystemBase), name, new[] { typeof(Entity), typeof(EntityCommandBuffer) }).Invoke(Elements, new object[] { e, commands }); commands.Playback(Manager); } } catch (Exception) { } }
 
-        // All parts that have the component, nearest first, each with a place next to it.
+        // What comes out of this tank when it bursts goes further than that. In meters, from its skin.
+        static bool Reaches(StructurePart part, float far) { var tank = Manager.GetComponentData<ExplosiveComponent>(part.Entity); return tank.ElementalBounds > far && tank.ElementalStrength > 0; }
+
+        // All parts that have the component, nearest first, each with a place next to it. What can explode only when that is asked for: then those whose cold or heat comes past that place, and coolant before anything else.
         static List<KeyValuePair<StructurePart, Vector3>> Candidates(Type kind, Vector3 near, float gap, int most)
         {
             var found = new List<KeyValuePair<StructurePart, Vector3>>();
-            foreach (var part in Cutting.All().Select(p => p.Value).Where(p => EntityBlueprintComponent.IsValid(p.EntityBlueprintComponent) && Manager.HasComponent(p.Entity, ComponentType.ReadOnly(kind)) && !Manager.HasComponent<ExplosiveComponent>(p.Entity)).OrderBy(p => Vector3.Distance(p.transform.position, near)).Take(40))
+            foreach (var part in Cutting.All().Select(p => p.Value).Where(p => EntityBlueprintComponent.IsValid(p.EntityBlueprintComponent) && Manager.HasComponent(p.Entity, ComponentType.ReadOnly(kind)) && Manager.HasComponent<ExplosiveComponent>(p.Entity) == (kind == typeof(ExplosiveComponent)) && (kind != typeof(ExplosiveComponent) || Reaches(p, gap + 0.2f)))
+                .OrderBy(p => kind == typeof(ExplosiveComponent) && Manager.GetComponentData<ExplosiveComponent>(p.Entity).ExplosiveType != ElementalType.Coolant).ThenBy(p => Vector3.Distance(p.transform.position, near)).Take(40))
             {
                 var spot = Beside(part, gap);
                 if (spot.HasValue) found.Add(new KeyValuePair<StructurePart, Vector3>(part, spot.Value));
@@ -187,11 +191,11 @@ namespace ShipCoop
         }
 
         // One elemental hazard: set a part going next to the player and see what it does to them. Not every part passes it on,
-        // so up to five parts are tried.
-        static IEnumerator Element(string what, Type kind, string add, string remove, Type onPlayer, string icon, bool onPart, Rigidbody body, Action<string> say)
+        // so up to five parts are tried. byHost: the host says that the part goes, or none any more when it is null. Then two parts are enough.
+        static IEnumerator Element(string what, Type kind, string add, string remove, Type onPlayer, string icon, bool onPart, Rigidbody body, Action<string> say, Action<StructurePart> byHost = null)
         {
-            var parts = Candidates(kind, body.position, 0.8f, 5);
-            if (parts.Count == 0) { say(what + ": no such part in this ship. RESULT SKIP"); yield break; }
+            var parts = Candidates(kind, body.position, 0.8f, byHost == null ? 5 : 2);
+            if (parts.Count == 0) { say(what + ": no such part in this ship" + (byHost == null ? "" : " that a host could have giving it off: not tested as a guest") + ". RESULT SKIP"); yield break; }
             var tried = new List<string>();
             foreach (var one in parts)
             {
@@ -202,7 +206,8 @@ namespace ShipCoop
                 var before = Health(); var air = Oxygen();
                 try
                 {
-                    using (var commands = new EntityCommandBuffer(Unity.Collections.Allocator.TempJob))
+                    if (byHost != null) byHost(part);
+                    else using (var commands = new EntityCommandBuffer(Unity.Collections.Allocator.TempJob))
                     {
                         AccessTools.Method(typeof(ElementalSystemBase), add, new[] { typeof(Entity), typeof(Entity), typeof(EntityCommandBuffer) }).Invoke(Elements, new object[] { onPart ? part.Entity : Player(), Entity.Null, commands });
                         commands.Playback(Manager);
@@ -221,11 +226,12 @@ namespace ShipCoop
                 }
                 var hud = Hud();
                 var states = States(Player());
-                Undo(remove, part.Entity); Undo(remove, Player());
+                if (byHost != null) byHost(null); else Undo(remove, part.Entity);
+                Undo(remove, Player());
                 body.position = at + Vector3.up * 6;
                 yield return Steps.Seconds(1);
                 if (!caught && tried.Count < parts.Count - 1) { tried.Add(name); continue; }
-                say(what + (onPart ? " next to " : " on the player, by ") + name + (tried.Count > 0 ? " (didn't pass it on: " + string.Join(", ", tried.ToArray()) + ")" : "") + ": the player caught it " + caught + ", health " + before.ToString("F0") + " down to " + lowest.ToString("F0") +
+                say(what + (onPart ? " next to " : " on the player, by ") + name + (byHost == null ? "" : ", by the host's word") + (tried.Count > 0 ? " (didn't pass it on: " + string.Join(", ", tried.ToArray()) + ")" : "") + ": the player caught it " + caught + ", health " + before.ToString("F0") + " down to " + lowest.ToString("F0") +
                     ", oxygen " + air.ToString("F0") + " to " + Oxygen().ToString("F0") + ", player then: " + states + ", effects: " + Effects() + Verdict(caught && lowest < before));
                 say(what + " on the HUD: " + hud + Verdict(hud.Contains(icon)));
                 Noticed(what, say, false, false, false, what == "Fire" ? HurtCause.Fire : what == "Cold" ? HurtCause.Cold : HurtCause.Current);
@@ -870,7 +876,12 @@ namespace ShipCoop
             sTold.Clear();
             yield return Element("Fire", typeof(FlammableComponent), "AddBurningComponent", "RemoveBurningComponent", typeof(BurningComponent), "Burning", false, body, say);   // forcing fire onto parts crashed the game in its fire spreading, so straight onto the player
             yield return Element("Electricity", typeof(ElectrifiableComponent), "AddElectrifiedComponent", "RemoveElectrifiedComponent", typeof(ElectrifiedComponent), "Electrified", false, body, say);
-            yield return Element("Cold", typeof(FreezableComponent), "AddFreezingComponent", "RemoveFrozenComponent", typeof(FrozenComponent), "Frozen", true, body, say);
+            if (host) yield return Element("Cold", typeof(FreezableComponent), "AddFreezingComponent", "RemoveFrozenComponent", typeof(FrozenComponent), "Frozen", true, body, say);
+            // Which parts give off cold is the host's to say (Cold.FollowChills): what a guest's own PC makes cold is warm again within half a second. So the stand-in says it, and of a tank that can burst, as a guest's PC takes it for no other part.
+            else yield return Element("Cold", typeof(ExplosiveComponent), null, "RemoveFrozenComponent", typeof(FrozenComponent), "Frozen", true, body, say, part =>
+            {
+                var its = part == null ? 0 : Cutting.NameEver(part); Order(coop, 36, new Vector3(its >> 48, its >> 32 & 0xffff, its >> 16 & 0xffff), its & 0xffff);
+            });
             say("What the others were told of this player: " + string.Join(", ", sTold.OrderBy(e => e).Select(e => e.ToString()).ToArray()) + Verdict(sTold.Contains(ShipCoop.Element.Fire) && sTold.Contains(ShipCoop.Element.Current)));   // not every ship has something cold
 
             // A knock: flying fast into the ship.

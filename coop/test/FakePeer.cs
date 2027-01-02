@@ -113,7 +113,7 @@ namespace ShipCoop
             var lastRopes = 0.0;
             var ropesSeen = -1;
             var hooksSeen = Rope.None;
-            Pose seen = new Pose { Qw = 1 }, before = seen; ushort poseNumber = 0; byte took = 0; double flying = 0; var flight = new Vec(); int throws = 0; ushort tethers = 0; var tetherAgain = 0.0;
+            Pose seen = new Pose { Qw = 1 }, before = seen; ushort poseNumber = 0; byte took = 0; double flying = 0; var flight = new Vec(); int throws = 0; ushort tethers = 0; var tetherAgain = 0.0; var chilled = 0UL; byte[] lastCold = null;
             // Orders from the test inside the game, as pings on a part that can't exist: where to stand, and what to do there.
             const ulong Order = ulong.MaxValue;
             var told = false;
@@ -390,6 +390,14 @@ namespace ShipCoop
                         {
                             if (host) { Dials.List.Turn(Dials.Tether.Strength, mark.At.Normal.Y); session.Send(Msg.Rules, Dials.List.Set().ToBytes(Dials.List)); Say("has turned one. " + Dials.List.Values()); }
                             continue;
+                        }
+                        // 36: a part gives off cold by the host's word, or none any more when it is 0. Its name comes in four numbers of 16 bits, as a float holds 24. All else that is cold stays as the recording has it.
+                        if ((int)mark.At.Normal.X == 36)
+                        {
+                            chilled = (ulong)mark.At.Point.X << 48 | (ulong)mark.At.Point.Y << 32 | (ulong)mark.At.Point.Z << 16 | (ulong)mark.At.Normal.Y;
+                            var chills = lastCold == null ? null : ColdNow.From(lastCold); if (chills == null || chills.Visit != mark.Visit) chills = new ColdNow { Visit = mark.Visit };
+                            if (chilled != 0) chills.Chills = new[] { chilled };
+                            if (host) session.Send(Msg.Cold, chills.ToBytes()); Say("order 36, cold comes from " + (chilled == 0 ? "what was recorded" : chilled.ToString("x"))); continue;
                         }
                         // 33: a step of the host's story is over, the one with the number Y.
                         if ((int)mark.At.Normal.X == 33)
@@ -710,6 +718,7 @@ namespace ShipCoop
                         if (steps.Count == 4) { Say("leaves out change " + lastStep); continue; }
                     }
                     if (r.Type == Msg.Shift) { var news = ShiftNews.From(r.Body); foreach (var p in news.Players) if (p.Player == real) { p.Name = realName; if (realDied != null) { p.Deaths = realDied.Times; p.Kills = realDied.Kills; p.Accidents = realDied.Times - realDied.Excused; p.OwnCost = p.Accidents * realDied.Price; p.KillCost = p.Kills * realDied.Price; } } r.Body = news.ToBytes(); }   // recorded with the name this stand-in had then
+                    if (r.Type == Msg.Cold) { lastCold = r.Body; if (chilled != 0) { var chills = ColdNow.From(r.Body); chills.Chills = new[] { chilled }; r.Body = chills.ToBytes(); } }
                     if (r.Loose) { var said = Travel.From(r.Body); said.Number = ++row; session.SendLoose(r.Type, said.ToBytes()); }   // in one row with what this one says itself
                     else session.Send(r.Type, r.Body);
                     if (r == lastNews) { lastNews = null; failAt = 0; break; }   // before anything else of the recording, however late this is
