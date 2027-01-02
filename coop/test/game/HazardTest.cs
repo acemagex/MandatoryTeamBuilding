@@ -415,18 +415,20 @@ namespace ShipCoop
 
             cuts = Harm.Cuts; yield return CutOff(coop, other, Bones.RightElbow, 204); yield return CutOff(coop, other, Bones.LeftElbow, 205); Kit(); Heal(); yield return Steps.Seconds(0.5f); none = Harm.Cuts >= cuts + 2 && OwnWounds.Mine.Lost(OpenWounds.ToolArm) && OwnWounds.Mine.Lost(OpenWounds.OtherArm);
             var dead = Blocked; var buttons = Resources.FindObjectsOfTypeAll<InteractableObject>().Where(b => b.gameObject.scene.IsValid() && b.gameObject.activeInHierarchy).ToArray(); var kiosks = buttons.Where(LostArms.IsKiosk).ToArray(); var button = kiosks.FirstOrDefault(b => b.transform.parent == shop.transform.parent || shop.transform.IsChildOf(b.transform.parent));
-            bool seen = false, opened = false; var was = sBody.position;
+            bool seen = false, opened = false; var was = sBody.position; int looks = 0, lost = 0;
             if (button != null)
             {
                 var collider = button.GetComponentInChildren<Collider>(); var at = collider == null ? button.transform.position : collider.bounds.center; var face = button.transform;
-                foreach (var way in new[] { -face.forward, face.forward, face.right, -face.right, face.up, -face.up }) { for (var end = Time.time + 0.6f; Time.time < end && !seen; ) { BeamTest.Aim(sBody, at + way * 1.5f, at); yield return null; seen = LostArms.AtKiosk(); } if (seen) { was = at + way * 1.5f; break; } }
+                // In front of it first, where a player stands. Pressed against its narrow side, physics pushed the player out again with every step, and the look left the button: the game then waits until the key is let go.
+                const float Away = 1.1f;   // from the button to the eyes, in metres. The game reaches 1.25
+                foreach (var way in new[] { face.right, -face.right, -face.forward, face.forward, face.up, -face.up }) { for (var end = Time.time + 0.6f; Time.time < end && !seen; ) { BeamTest.Aim(sBody, at + way * Away, at); yield return null; seen = LostArms.AtKiosk(); } if (seen) { was = at + way * Away; break; } }
                 for (var end = Time.time + 0.3f; Time.time < end; ) { BeamTest.Aim(sBody, was, at); yield return null; }
-                if (seen && !Blocked) { BeamTest.Ready(); BeamTest.Press((int)GameplayActions.GameplayActionSet.Interact); for (var end = Time.time + 2; Time.time < end && !shop.IsVendingMachineUIControllerActive; ) { BeamTest.Aim(sBody, was, at); yield return null; } BeamTest.Release(); }   // a test's press goes around the game's block, so that is asked for
+                if (seen && !Blocked) { BeamTest.Ready(); BeamTest.Press((int)GameplayActions.GameplayActionSet.Interact); for (var end = Time.time + 2; Time.time < end && !shop.IsVendingMachineUIControllerActive; ) { BeamTest.Aim(sBody, was, at); yield return null; looks++; if (!shop.IsVendingMachineUIControllerActive && !LostArms.AtKiosk()) lost++; } BeamTest.Release(); }   // a test's press goes around the game's block, so that is asked for
                 opened = shop.IsVendingMachineUIControllerActive; Shot("NoHands"); yield return Steps.Seconds(0.5f);
                 if (opened) yield return ByKeys(coop, other, shop, was, at, say);
             }
             shop.Deactivate(); Main.EventSystem.Post(GameStateChangedEvent.GetEvent(GameSession.GameState.Gameplay)); yield return Until(2, () => GameSession.CurrentGameState == GameSession.GameState.Gameplay); Kit(); Heal(); Harm.TestFocus = null;
-            say("Without hands: both new arms came off " + none + ", the key for buttons is dead in the open " + dead + ", " + kiosks.Length + " of " + buttons.Length + " buttons here are a kiosk's, seen " + seen + ", and its key opens it " + opened + Verdict(none && dead && kiosks.Length >= 1 && kiosks.Length < buttons.Length && seen && opened));
+            say("Without hands: both new arms came off " + none + ", the key for buttons is dead in the open " + dead + ", " + kiosks.Length + " of " + buttons.Length + " buttons here are a kiosk's, seen " + seen + ", and its key opens it " + opened + " (the look left the button in " + lost + " of " + looks + " frames while it was held)" + Verdict(none && dead && kiosks.Length >= 1 && kiosks.Length < buttons.Length && seen && opened));
         }
 
         // Still without a hand, and with real keys: down the list to the new limb and out again with a gamepad, in again and down and buying it with the keyboard. Then the tool arm goes once more, as the next death has to bring it back.
