@@ -184,7 +184,10 @@ namespace ShipCoop
         static IEnumerator OwnShot()
         {
             int stings = Harm.Stings, puffs = Gusts.Blown; var pushed = Gusts.Pushed; const int Arm = Bones.LeftShoulder; yield return Shoots("shoot", Arm, () => Harm.Stings > stings); var way = sCoop.Own.Body.Bone(Arm).rotation * -BodyMeshes.V(HandPlay.Ahead(sCoop, Arm)); var from = sMe.position; float at = Time.time, lasts = Dials.Wounds.AirLasts;
-            yield return Pushed(); var first = sMe.velocity; var said = ""; for (var i = 1; i <= 4; i++) { yield return Steps.Seconds(0.25f); said += (i > 1 ? ", " : "") + Cm(sMe.velocity.magnitude); }
+            yield return Pushed(); var first = sMe.velocity; var said = "";
+            // The air takes them along the beam for many metres, and the game holds back whoever has something heavy close ahead. So they fly beside that, where nothing is.
+            var home = from; var free = Free(from, way.normalized); if (free.HasValue) { from = free.Value; sMe.transform.position = from; } sHeld = 0; sAhead = null;
+            for (var i = 1; i <= 4; i++) { yield return Flies(from, Time.time + 0.25f); said += (i > 1 ? ", " : "") + Cm(sMe.velocity.magnitude); }
             sSay("OWN HOLE: " + Warned + Passed(InTime)); sSay("OWN HOLE: hits " + (Harm.Stings - stings) + ", this player gets " + Cm(first.magnitude) + " of " + Cm(Dials.Wounds.Nudge) + ", " + Vector3.Angle(first, way).ToString("F0") + "\u00b0 off the beam; after each quarter of a second " + said + "; moved " + (Vector3.Distance(from, sMe.position) * 100).ToString("F1") + " cm in that second; the clip that plays: " + (sCoop.Own.Body.Clips.Added ?? "none")
                 + Passed(Harm.Stings == stings + 1 && first.magnitude > Dials.Wounds.Nudge * 0.7f && first.magnitude < Dials.Wounds.Nudge * 1.2f + 0.06f && Vector3.Angle(first, way) < 20));
             var spin = sMe.angularVelocity; var strong = Gusts.Blown - puffs; var seen = Gusts.Seen(LynxCameraController.MainCamera); yield return Shot("own-air-first"); yield return Flies(from, at + lasts * 0.6f); var thin = Gusts.Blown; var since = Time.time; yield return Flies(from, at + lasts * 0.9f); var each = (Gusts.Blown - thin) / (Time.time - since); yield return Shot("own-air");
@@ -194,15 +197,40 @@ namespace ShipCoop
             var game = UnityEngine.Object.FindObjectOfType<PlayerMotion>(); float slow = new Private<PlayerMotion, float>("m_MinVelocity").Of(game), brakes = new Private<PlayerMotion, float>("m_AutoBrakingForce").Of(game), waits = new Private<PlayerMotion, float>("m_AutoBreakDelay").Of(game);
             float hole = Dials.Wounds.AirHole * lasts * 3 / 7, had = Vector3.Dot(first, way.normalized), ends = had + hole;
             yield return Flies(from, at + lasts + waits - 0.3f); var kept = sMe.velocity.magnitude; yield return Flies(from, at + lasts + waits + 1.5f); float braked = sMe.velocity.magnitude, should = brakes > 0 ? Mathf.Max(slow, kept - 1.5f * brakes) : kept;
-            sSay("OWN PUSH by the air: " + push.ToString("F2") + " m/s given of " + hole.ToString("F2") + "; at the end " + (had + all).ToString("F2") + " m/s along the beam of " + ends.ToString("F2") + ", and " + aside.ToString("F2") + " aside; turning " + turned.ToString("F2") + " rad/s more; puffs after the end " + late
+            sSay("OWN PUSH by the air: " + push.ToString("F2") + " m/s given of " + hole.ToString("F2") + "; at the end " + (had + all).ToString("F2") + " m/s along the beam of " + ends.ToString("F2") + ", and " + aside.ToString("F2") + " aside; turning " + turned.ToString("F2") + " rad/s more; puffs after the end " + late + "; " + (free.HasValue ? "flown " + Vector3.Distance(home, from).ToString("F0") + " m from there, where nothing was ahead" : "no free place was found near there") + ", and the game held them back in " + sHeld + " frames" + (sHeld == 0 ? "" : ", first because of " + sAhead)
                 + Passed(Mathf.Abs(push - hole) < 0.1f * hole && Mathf.Abs(had + all - ends) < 0.1f * ends && aside < 0.3f && turned < 0.05f && late == 0));
             sSay("OWN PUSH and the game's brake: " + kept.ToString("F2") + " m/s until the brake may begin, " + waits.ToString("F1") + " s after the air is gone, and 1.5 s later " + braked.ToString("F2") + " of " + should.ToString("F2") + ", as it takes " + brakes.ToString("F2") + " m/s\u00b2 down to " + slow.ToString("F2")
                 + Passed(kept > slow * 1.2f && Mathf.Abs(kept - (had + all)) < 0.1f * kept && Mathf.Abs(braked - should) < 0.3f));
+            sMe.transform.position = home;
             sSay("OWN BREATH: gone " + Dying.Now.Breathless.ToString("F2") + ", " + (Time.time - at - lasts).ToString("F1") + " s after the last of the air, and not while it leaked" + Passed(Dying.Now.Breathless > 0.5f));
         }
 
         // Until that time of the game's, and never far from there: the air alone takes this player about 50 m. Being put back changes nothing of how fast they are.
-        static IEnumerator Flies(Vector3 from, float until) { while (Time.time < until) { yield return null; if (Vector3.Distance(sMe.position, from) > 3) sMe.transform.position = from; } }
+        static IEnumerator Flies(Vector3 from, float until)
+        {
+            var game = UnityEngine.Object.FindObjectOfType<PlayerMotion>(); var ahead = new Private<PlayerMotion, bool>("mSquishyCollideActivated"); var layers = new Private<PlayerMotion, LayerMask>("m_SquishyCollideLayerMask");   // the game looks along their way, 0.75 m ahead
+            while (Time.time < until)
+            {
+                yield return null;
+                if (ahead.Of(game))
+                {
+                    sHeld++; if (sAhead == null) sAhead = !Physics.Raycast(sMe.position, sMe.velocity, out var hit, 1, layers.Of(game), QueryTriggerInteraction.Ignore) ? "something that is gone by now" : hit.rigidbody == null ? hit.collider.name + ", which is fixed" : hit.rigidbody.name + ", " + hit.rigidbody.mass.ToString("F0") + " kg";
+                }
+                if (Vector3.Distance(sMe.position, from) > 3) sMe.transform.position = from;
+            }
+        }
+        static int sHeld; static string sAhead;   // frames in which the game held this player back, and what was ahead in the first of them
+
+        // The nearest place beside that one from where nothing stands or floats within a metre of the next 5 m that way.
+        static Vector3? Free(Vector3 from, Vector3 way)
+        {
+            var turned = Quaternion.LookRotation(way);
+            for (var far = 4; far <= 20; far += 4) foreach (var aside in new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right })
+            {
+                var place = from + turned * aside * far; if (!Physics.CheckCapsule(place, place + way * 5, 1, Physics.AllLayers, QueryTriggerInteraction.Ignore)) return place;
+            }
+            return null;
+        }
 
         static IEnumerator Head()
         {
