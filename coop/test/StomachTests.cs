@@ -15,6 +15,7 @@ namespace ShipCoop
             Test("trunk and hands go as in the clip, so no hand is deeper in the suit than there, and the legs go on as they play", StomachFollows);
             Test("no finger stands in the air, with both hands on him or with one", StomachFingers);
             Test("nothing snaps, not even when another hole comes before it or after it", StomachSmooth);
+            Test("a hand that hangs beside him comes straight, and one from elsewhere goes round him", StomachStraight);
             Test("hit again in the belly he stays folded, and any other hole gets the poses", StomachAgain);
             Test("after it everything is as before, at 30 and at 144 frames a second too", StomachEnds);
             Test("without the clip, or with one that can't be right, a hole in the belly gets the six poses", StomachWithout);
@@ -118,6 +119,19 @@ namespace ShipCoop
                 if (most >= (play.Value == null ? 12.5f : after < 1 ? 20 : 16)) snaps.Add(say);
             }
             Check(snaps.Count == 0, string.Join("; ", snaps));
+        }
+
+        // On the map of somebody so thick that the hands would lie well in him. From rest they come as without any map. Pushed out on their way and let go again as they arrive, the elbow would snap.
+        static void StomachStraight()
+        {
+            var plain = PlainSuit(); var line = Person().SkinAt[Bones.Spine1].Z; var thick = new Girth(Person(), new BodyShape { At = plain.At.Select((p, i) => Girth.Of(plain.Skin.Bone[i * 4]) == Bones.Pelvis ? new P3(p.X * 1.5f, p.Y, line + (p.Z - line) * 1.5f) : p).ToArray(), Out = plain.Out, Tri = plain.Tri, Skin = plain.Skin });
+            float Apart(Blow? before)
+            {
+                var two = new[] { thick, null }.Select(map => { var h = new Reacting(StomachClip()); h.For(1); if (before != null) { h.Hit(before.Value); h.For(2); } h.Motion.Girth = map; h.Hit(InBelly(Palms, Middle)); Check(h.Flinch.Whole, "it plays"); return h; }).ToArray(); var most = 0f;
+                for (var i = 0; i < 150; i++) { foreach (var h in two) h.Step(); foreach (var bone in new[] { Bones.LeftElbow, Bones.LeftHand, Bones.RightElbow, Bones.RightHand }) most = Math.Max(most, (two[0].Motion.Joints.At(bone) - two[1].Motion.Joints.At(bone)).Length); }
+                return most;
+            }
+            var rest = Apart(null); Check(rest < 0.0005f, "from rest an arm is pushed aside by " + rest + " m"); var thigh = Apart(InLimb(Bones.LeftHip, 0.4f, P3.Ahead)); Check(thigh > 0.01f, "from the thigh it goes round him, by " + thigh + " m");
         }
 
         static void StomachAgain()

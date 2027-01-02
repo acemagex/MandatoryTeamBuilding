@@ -475,7 +475,7 @@ namespace ShipCoop
                 var bend = h.Hand ? h.Points.Length > 0 ? Joints.Turned(Bones.Pelvis) * h.Points : Joints.Turned(Bones.Spine3) * new P3(h.Right ? 0.45f : -0.45f, -1, -0.3f) : Joints.Turned(Bones.Pelvis) * new P3(h.Right ? 0.2f : -0.2f, 0.2f, 1);
                 if (h.Led > 0) bend = P3.Mix(bend.Unit, h.Elbow.Unit, h.Led);
                 if (h.Closed > 0) bend = Swings(h, h.At - mMoved * (1 - h.Led), bend, seconds); else h.Side = Joints.Turned(Bones.Spine3).Back * bend;   // kept, as from here it goes on to the first place that the hand lies on
-                var ways = Ways(h, i == mHolds.Length && !(last == 0 ? now.RightPress : now.LeftPress).Open, seconds); if (ways) Before(h);   // beyond a stump there is no arm to go round
+                var press = h == mHolds[0] ? now.RightPress : h == mHolds[1] ? now.LeftPress : null; var ways = Ways(h, i == mHolds.Length && !press.Open, press != null && press.Straight, seconds); if (ways) Before(h);   // beyond a stump there is no arm to go round
                 Put(h.First, h.At - mMoved * (1 - h.Led), bend, h.Eased, h.Wrist != null ? 0 : h.Stands, h.Turn, ref h.Round);   // what is on the body itself has moved along
                 if (ways) Around(h); if (h.Hand) Bends(h);
                 if (h.Hand && h.Closed > 0) for (var k = 0; k < Bones.Fingers; k++) { var joint = h.First + 3 + k; Joints.Pose.Turn[joint] = Q4.Mix(Joints.Pose.Turn[joint], Q4.Mix(Q4.None, h.Fingers[k], h.Shut), h.Eased * h.Closed); }
@@ -666,9 +666,10 @@ namespace ShipCoop
         P3 Spot(Hold h, int i) { P3 wrist = Joints.At(h.First + 2), elbow = Joints.At(h.First + 1); return i == 0 ? wrist + (wrist - elbow).Unit * 0.09f : i == 1 ? wrist : P3.Mix(elbow, wrist, i == 2 ? 0.6f : 0.2f); }
         void Before(Hold h) { for (var i = 0; i < Spots; i++) for (var k = 0; k < 3; k++) mWas[i * 3 + k] = Girth.Depth(Joints, sAround[k], Spot(h, i)); }
 
-        bool Ways(Hold h, bool onto, float seconds)
+        // straight: as Press.Straight. Kept clear, such a hand was pushed away from where it will lie and let go again as it arrived, all within 0.1 s: where the forearm lies close to him by 5 cm, and the elbow snapped. Not once it comes from elsewhere after all, or a clip wants it.
+        bool Ways(Hold h, bool onto, bool straight, float seconds)
         {
-            if (!h.Hand || h.Led <= 0 || Girth == null) { h.Wide = h.Over = 0; return false; }
+            if (!h.Hand || h.Led <= 0 || Girth == null || (straight && h.Left <= 0 && h.Free >= 1)) { h.Wide = h.Over = 0; return false; }
             h.Wide = Math.Min(Toward(h.Wide, 1, seconds / Widens), 1 - Flinch.Smooth((h.Eased * (1 - h.Left) - 0.75f) / 0.25f)); h.Over = Toward(h.Over, onto ? 1 : 0, seconds / Widens); return h.Wide > 0;
         }
 
