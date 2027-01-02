@@ -877,8 +877,8 @@ namespace ShipCoop
             yield return Element("Fire", typeof(FlammableComponent), "AddBurningComponent", "RemoveBurningComponent", typeof(BurningComponent), "Burning", false, body, say);   // forcing fire onto parts crashed the game in its fire spreading, so straight onto the player
             yield return Element("Electricity", typeof(ElectrifiableComponent), "AddElectrifiedComponent", "RemoveElectrifiedComponent", typeof(ElectrifiedComponent), "Electrified", false, body, say);
             if (host) yield return Element("Cold", typeof(FreezableComponent), "AddFreezingComponent", "RemoveFrozenComponent", typeof(FrozenComponent), "Frozen", true, body, say);
-            // Which parts give off cold is the host's to say (Cold.FollowChills): what a guest's own PC makes cold is warm again within half a second. So the stand-in says it, and of a tank that can burst, as a guest's PC takes it for no other part.
-            else yield return Element("Cold", typeof(ExplosiveComponent), null, "RemoveFrozenComponent", typeof(FrozenComponent), "Frozen", true, body, say, part =>
+            // Which parts give off cold is the host's to say (Cold.FollowChills): what a guest's own PC makes cold is warm again within half a second. So the stand-in says it, and of a tank that can burst, as a guest's PC takes it for no other part. The name of the game's own way is here only for the check of the names: byHost goes instead of it.
+            else yield return Element("Cold", typeof(ExplosiveComponent), "AddFreezingComponent", "RemoveFrozenComponent", typeof(FrozenComponent), "Frozen", true, body, say, part =>
             {
                 var its = part == null ? 0 : Cutting.NameEver(part); Order(coop, 36, new Vector3(its >> 48, its >> 32 & 0xffff, its >> 16 & 0xffff), its & 0xffff);
             });
