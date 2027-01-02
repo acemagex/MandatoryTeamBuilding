@@ -664,14 +664,14 @@ namespace ShipCoop
                     Verdict(usual > 3 && twice > usual * 1.8f && twice < usual * 2.2f && after < 0.5f));
                 yield return Strength(coop, 100, open);
             }
-            var wasTethered = false; var nearest = 99f; var started = -1f; var took = 0f; var start = 0f;
+            var wasTethered = false; var nearest = 99f; var started = -1f; var took = 0f; var start = 0f; var next = 0f;
             for (var until = Time.time + 14; Time.time < until && t.Broken == broken; )
             {
                 if (c.Tethered && !wasTethered) { wasTethered = true; started = Time.time; start = Vector3.Distance(body.position, standAt); }
                 if (wasTethered) nearest = Mathf.Min(nearest, Vector3.Distance(body.position, standAt));
-                // Taps, about five a second, once it has pulled for a moment.
+                // Five taps a second, once it has pulled for a moment. By the clock: counted in frames it was 12 a second at 140 frames, and 5 at 60.
                 var s = started;
-                Catching.TestTap = () => s >= 0 && Time.time - s > 1.5f && Time.frameCount % 12 == 0;
+                Catching.TestTap = () => { if (s < 0 || Time.time - s < 1.5f || Time.realtimeSinceStartup < next) return false; next = Time.realtimeSinceStartup + 0.2f; return true; };
                 yield return null;
             }
             Catching.TestTap = null;

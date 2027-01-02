@@ -113,7 +113,7 @@ namespace ShipCoop
             var lastRopes = 0.0;
             var ropesSeen = -1;
             var hooksSeen = Rope.None;
-            Pose seen = new Pose { Qw = 1 }, before = seen; ushort poseNumber = 0; byte took = 0; double flying = 0; var flight = new Vec(); int throws = 0; ushort tethers = 0;
+            Pose seen = new Pose { Qw = 1 }, before = seen; ushort poseNumber = 0; byte took = 0; double flying = 0; var flight = new Vec(); int throws = 0; ushort tethers = 0; var tetherAgain = 0.0;
             // Orders from the test inside the game, as pings on a part that can't exist: where to stand, and what to do there.
             const ulong Order = ulong.MaxValue;
             var told = false;
@@ -466,12 +466,13 @@ namespace ShipCoop
                             continue;
                         }
                         if (order == 0) session.Send(Msg.Ropes, new Ropes { Visit = mark.Visit }.ToBytes());
+                        if (order == 11) session.Send(Msg.Leash, new Leash { Visit = mark.Visit, Owner = (byte)session.Me, Victim = (byte)real, OtherPlayer = (byte)session.Me, Number = tethers }.ToBytes());   // whatever comes next, this tether is over
                         order = (int)mark.At.Normal.X; stand = mark.At.Point; aside = mark.At.Normal.Y; shotAt = 0; orderAt = Session.Now; launched = false;   // 1: stand there, 2: also break free after 3 s, 3: hold them and reel them in, 34: only hold them, 4: an explosion there,
                         // 14: stand there and glide to and fro, a metre to each side, 13: stand there and say that this one is like Y (PlayerState.Packed: burning, short of air and so on),
                         // 8: hold the real player, then throw them up their way after 1.5 s, 9: stand there and push them after 1 s,
                         // 5: the stinger at that point, Y metres to the real player's right of it, 6: a splitsaw cut there, 7: say the real player killed this one, 0: back to normal
                         Say("order " + order);
-                        if (order == 11) { session.Send(Msg.Leash, new Leash { Visit = mark.Visit, Owner = (byte)session.Me, Victim = (byte)real, OtherPlayer = (byte)session.Me, On = true, Number = ++tethers }.ToBytes()); Say("tethered player " + real + " to this one"); }   // 11: tether the real player to this one
+                        if (order == 11) { session.Send(Msg.Leash, new Leash { Visit = mark.Visit, Owner = (byte)session.Me, Victim = (byte)real, OtherPlayer = (byte)session.Me, On = true, Number = ++tethers }.ToBytes()); tetherAgain = Session.Now + 2; Say("tethered player " + real + " to this one"); }   // 11: tether the real player to this one
                         if (order == 10) { session.Send(Msg.Chat, new Chat { Text = "Copy that. Heading to the barge with the reactor." }.ToBytes()); Say("said something"); order = 0; }
                     if (order == 7 && dummy != null) { dies(dummy.Die(HurtCause.Impact, (byte)real, Session.Now)); order = 0; }
                     if (order == 7) { died++; lives++; for (var twice = 0; twice < 2; twice++) session.Send(Msg.Killed, new Killed { Visit = mark.Visit, Shift = diedIn, Life = session.Me * 1000000 + lives, Killer = (byte)real, Cause = HurtCause.Impact, Last = HurtCause.Impact, When = session.At(Session.Now) }.ToBytes()); Say("killed by player " + real); order = 0; }
@@ -933,6 +934,8 @@ namespace ShipCoop
                             }
                             if (order == 8) order = 1;
                         }
+                        // Said again every 2 s, as a real player's PC does (Tethering.Again): a tether that isn't heard of for 7 s is dropped, and then nobody can break free of it.
+                        if (order == 11 && Session.Now > tetherAgain) { tetherAgain = Session.Now + 2; session.Send(Msg.Leash, new Leash { Visit = p.Visit, Owner = (byte)session.Me, Victim = (byte)real, OtherPlayer = (byte)session.Me, On = true, Number = tethers }.ToBytes()); }
                         if (order == 3 || order == 8 || order == 34) { mine.Rope = Rope.Hooked; mine.Victim = (byte)(real + 1); mine.Reels = order != 34; mine.Hook = new RopeEnd { Point = new Vec(p.X, p.Y, p.Z) }; }
                     }
                     if (dummy != null)
