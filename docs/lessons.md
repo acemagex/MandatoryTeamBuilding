@@ -495,6 +495,11 @@ Things that went wrong once and could again. One entry each: the rule, why, the 
 
 - **A time limit in an offline test counts the calculation's own time, not the clock's.** All groups run at once, so on GitHub's four processors the clock also counts the others. The crushed plates failed there three times on 31 December 2026, at 1508 to 1580 ms with a limit of 1500, and one of those was on `main`, where nobody looked. Use the time of the process, and the best of three. (2026-12-31)
 
+- **A test that counts frames tests the PC.** One tapped a key in every 12th frame: 12 taps a second at 140 frames a second, and 5 at 60. Somebody came free after 2.3 s on a fast PC and needed 3.4 s on a slower one, which was too late for what came next. Count time. (2027-01-02)
+- **A stand-in has to repeat whatever a player's PC repeats.** A tether is told again every 2 s, and dropped when nobody has heard of it for 7 s. The stand-in told it once, so after 7 s there was nothing left to break free of, and a test that had passed by a second failed on a slower PC. (2027-01-02)
+- **After a change to a rule, search for the tests that rely on the old one.** Since 27 December 2026 only the host says which parts give off cold, and since 30 December a hand goes on a wound. Two tests in the game still went by the old rules, and nobody noticed for days, as they weren't played in that time. (2027-01-02)
+- **The game holds back whoever flies toward something heavy less than 0.75 m ahead,** by three times their speed each second. A push that is measured there is lost, and it looks like the game's brake. `PlayerMotion.mSquishyCollideActivated` says when. Measure pushes where nothing is ahead. (2027-01-02)
+
 ## Free sounds and other assets
 
 - **Read the text of the page too, not only its licence.** Of about 55 sounds marked CC0, one also asked to be named, one spoke of a further agreement, two were mixed from other people's sounds, and one was put there by somebody else than its maker. (2026-12-23)
