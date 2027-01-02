@@ -10,25 +10,22 @@ namespace ShipCoop
     public sealed class StomachHit
     {
         public const string Name = "hit_stomach";   // of the clip
-        public const float Near = 0.12f;            // metres from a hole to the nearest hand that comes, counted from its line: from the middle of the palm to the end of the middle finger. That is all of the belly between the belt and the chest plate. Further off it no longer looks as if he held it
+        public const float Near = 0.12f;            // metres from a hole to the nearest hand that comes, counted from its line: from the middle of the palm to the end of the middle finger. With both hands that is nearly all of the belly between the belt and the chest plate, and with the left one alone a good half. Further off it no longer looks as if he held it
         public const float Folded = 0.9f;           // seconds into it: he is folded, and both palms lie on him
         const float Still = 1.33f;                  // in the middle of the time that they lie still
         const float Fades = 0.5f;                   // seconds before and after the clip's end in which it goes over to what plays
         // How long a hand takes to it, against any other hole. In the clip they are in front of him from the start, so 0.35 s. One that may just be at another hole, or on its way back, takes its time, and most of all from a leg, or its elbow would snap.
-        // And it goes straight to where it will lie once he is folded. In the clip a hand comes from well in front of him: one that went after it there, by way of where it was, was pushed 7 cm into the belly.
+        // And it goes straight to where it will lie once he is folded. In the clip a hand comes from well in front of him. One that went after it there, by way of where it was, was pushed aside by that on its way, and came nearer to him than where it lies in the end.
         public const float Quick = 0.47f, FromLeg = 1.6f;
         // When each hand leaves the clip and goes back to what plays: as it lets go of the belly there. In the clip it goes on to hang beside him, on the left nearly 3 cm into the pouch. In the game it floats up in front of him, so from there it would go through the pouch once more, and with a second hole the elbow would go round behind him.
         const float LeavesRight = 2.9f, LeavesLeft = 3.1f;
         static readonly P3 sPalm = new P3(0.085f, -0.036f, 0);   // the middle of the palm's skin, from the right wrist
 
         readonly IBodyMove mMove; readonly Joints mJoints; readonly BodyPose mPose = new BodyPose(); readonly float[] mTakes = { 1, 1 }; readonly bool[] mComes = new bool[2]; readonly Press[] mHands = { new Press { Until = LeavesRight }, new Press { Until = LeavesLeft } };   // the right one first. mComes: from somewhere else, and not from rest
-        readonly float[] mUp;   // In the clip the left index and middle finger lie on the right hand, bent back by 60 degrees. Without that they stood in the air. So then they lie on the suit beside the ring finger, this many degrees above it
 
-        // girth: of the whole suit, or null. By that the left hand's fingers are laid down when it is alone.
-        public StomachHit(Skeleton body, IBodyMove move, Girth girth = null)
+        public StomachHit(Skeleton body, IBodyMove move)
         {
             mMove = move; mJoints = new Joints(body); foreach (var h in mHands) { h.Bone = Bones.Pelvis; h.Since = 0; h.Fingers = new Q4[Bones.Fingers]; }
-            At(Folded); mUp = Presses.Beside(girth, mJoints, false); mHands[1].Alone = new Q4[Bones.Fingers];
         }
 
         public float Leaves => mMove.Seconds - Fades;
@@ -72,7 +69,6 @@ namespace ShipCoop
                 int hand = i == 0 ? Bones.RightHand : Bones.LeftHand, first = hand - 2; var stands = mJoints.Turned(hand);
                 h.At = hips * (mJoints.At(hand) - mJoints.At(Bones.Pelvis)); h.Turn = (hips * stands).Unit; h.Wrist = mPose.Turn[hand]; h.Elbow = chest * (mJoints.At(first + 1) - mJoints.At(first)).Unit; h.Takes = seconds > h.Until - 0.2f ? 1 : mTakes[i];   // back again it takes its time
                 for (var k = 0; k < Bones.Fingers; k++) h.Fingers[k] = mPose.Turn[hand + 1 + k];
-                if (h.Alone != null) for (var k = 0; k < Bones.Fingers; k++) { var like = k < 6 ? h.Fingers[Presses.Ring + k % 3] : h.Fingers[k]; h.Alone[k] = k < 6 && k % 3 == 0 ? Presses.Lifted(false, mUp[k / 3]) * like : like; }
             }
         }
 

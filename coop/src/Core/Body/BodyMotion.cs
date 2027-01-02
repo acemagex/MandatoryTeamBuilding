@@ -365,7 +365,7 @@ namespace ShipCoop
 
         // What a hand or foot goes with once it is there: with the world, or with this body itself.
         enum Goes { World, Chest, Hips }
-        struct Goal { public bool On; public int Number; public P3 At; public bool Turned; public Q4 Turn; public Goes Goes; public P3 Elbow; public float Ease; public Q4[] Fingers, Alone; public bool Shuts; public Q4? Wrist; public P3 Lifts; }   // seen from the body. Alone: how the fingers bend when the other hand isn't at the same place. Lifts: so far away from the place it is on its way there and back, so that the fingers don't go through what they are round
+        struct Goal { public bool On; public int Number; public P3 At; public bool Turned; public Q4 Turn; public Goes Goes; public P3 Elbow; public float Ease; public Q4[] Fingers; public bool Shuts; public Q4? Wrist; public P3 Lifts; }   // seen from the body. Lifts: so far away from the place it is on its way there and back, so that the fingers don't go through what they are round
 
         public BodyMotion(Skeleton body)
         {
@@ -729,7 +729,7 @@ namespace ShipCoop
             if (now.Stump.Bone > 0 && now.Stump.Right == right) { var goal = Lay(now.Stump); goal.Ease = feel.StumpEase; return goal; }
             var press = right ? now.RightPress : now.LeftPress; if (press == null) return Seen(grip);
             // Goes.Chest on a thigh, too: the place was looked for without leaning, so the hand gets there.
-            var turned = Joints.Turned(press.Bone); return new Goal { On = !press.Lets, Number = -1000 - press.Number, At = Joints.At(press.Bone) + turned * (press.At + press.Up), Turned = !press.Loose, Turn = turned * press.Turn, Goes = Goes.Chest, Elbow = Joints.Turned(Bones.Spine3) * (press.Elbow + press.Out), Ease = feel.HoleHand * press.Takes, Fingers = press.Eased ?? press.Fingers, Alone = press.Alone, Wrist = press.Wrist, Lifts = press.Open ? turned * press.Turn * P3.Up * LiftsOff : new P3() };
+            var turned = Joints.Turned(press.Bone); return new Goal { On = !press.Lets, Number = -1000 - press.Number, At = Joints.At(press.Bone) + turned * (press.At + press.Up), Turned = !press.Loose, Turn = turned * press.Turn, Goes = Goes.Chest, Elbow = Joints.Turned(Bones.Spine3) * (press.Elbow + press.Out), Ease = feel.HoleHand * press.Takes, Fingers = press.Eased ?? press.Fingers, Wrist = press.Wrist, Lifts = press.Open ? turned * press.Turn * P3.Up * LiftsOff : new P3() };
         }
 
         // The palm lies flat on the stump, the fingers point away from the elbow's spot. From the pose as the clip has it, as no clip can know where a limb was cut.
@@ -767,7 +767,7 @@ namespace ShipCoop
                 if (h.Slow) by = seconds / Math.Max(0.01f, h.Ease);
                 h.Stands = Toward(h.Stands, stands, by); h.Led = Toward(h.Led, led, by);   // not faster than the hand comes, as leaning ends with it
                 h.Number = goal.Number; h.Goes = goal.Goes; h.Wrist = goal.Wrist; h.Hangs = !goal.Turned; if (goal.Goes == Goes.World) h.Points = goal.Elbow;
-                if (goal.Fingers != null) { var both = goal.Alone == null ? 1 : With(h, mHolds[1 - which], goal.Number); for (var k = 0; k < Bones.Fingers; k++) { var bends = both < 1 ? Q4.Mix(goal.Alone[k], goal.Fingers[k], both) : goal.Fingers[k]; h.Fingers[k] = h.Closed <= 0 ? bends : Q4.Mix(h.Fingers[k], bends, 1 - (float)Math.Exp(-seconds / 0.12f)); } }
+                if (goal.Fingers != null) for (var k = 0; k < Bones.Fingers; k++) h.Fingers[k] = h.Closed <= 0 ? goal.Fingers[k] : Q4.Mix(h.Fingers[k], goal.Fingers[k], 1 - (float)Math.Exp(-seconds / 0.12f));
                 h.Closed = Toward(h.Closed, goal.Fingers != null ? 1 : 0, by); h.Shut = Toward(h.Shut, !goal.Shuts || (h.Much > 0.85f && h.Left < 0.1f) ? 1 : 0, seconds / Closes);
                 Stays(h, goal);
             }
@@ -775,12 +775,6 @@ namespace ShipCoop
             if (!goal.On && h.Goes == Goes.World) h.Shut = Toward(h.Shut, 0, seconds / Closes);   // first they let go
             h.On = goal.On;
             h.Much = Toward(h.Much, goal.On ? 1 : 0, seconds / Math.Max(0.01f, h.Goes != Goes.World ? h.Ease : feel.GripEase));
-        }
-
-        // How far the other hand is there at the same place, 0 to 1. It counts against this one, so two that come together are there together: 1 all the way. 0: it has something else to do.
-        static float With(Hold h, Hold other, int number)
-        {
-            if (other.Number != number) return 0; float own = h.Eased * (1 - h.Left), its = other.Eased * (1 - other.Left); return own <= its ? 1 : its / own;
         }
 
         // Where the hand would be now if it came from nowhere else. The way from another place is counted from here, or it would jump by all that it lifts.

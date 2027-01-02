@@ -31,10 +31,10 @@ namespace ShipCoop
         Blow mShot; float mShotAt = float.MaxValue;   // a hole that came while he holds a stump
         readonly StomachHit mStomach; bool mWhole; readonly bool[] mLeads = new bool[2];   // the whole move for the belly, or null without its clip. mWhole: it plays, and not the poses. mLeads: the hand has set out for something since he was calm, the right one first
 
-        // poses: null when the clip isn't there. Then nothing ever moves. stomach: the whole move for the belly. Without it a hole there gets the poses, too. girth: of the whole suit, for that move alone.
-        public Flinch(Skeleton body, IBodyMove poses, IBodyMove stomach = null, Girth girth = null)
+        // poses: null when the clip isn't there. Then nothing ever moves. stomach: the whole move for the belly. Without it a hole there gets the poses, too.
+        public Flinch(Skeleton body, IBodyMove poses, IBodyMove stomach = null)
         {
-            mBody = body; mJoints = new Joints(body); if (poses == null) return; if (stomach != null) mStomach = new StomachHit(body, stomach, girth); mKeys = new P3[sWhen.Length][]; var pose = new BodyPose();
+            mBody = body; mJoints = new Joints(body); if (poses == null) return; if (stomach != null) mStomach = new StomachHit(body, stomach); mKeys = new P3[sWhen.Length][]; var pose = new BodyPose();
             for (var k = 0; k < sWhen.Length; k++) { poses.At(k / 30f, pose); mKeys[k] = new P3[Joint]; for (var i = 0; i < Joint; i++) mKeys[k][i] = Log(pose.Turn[sMoved[i]]); }
         }
 

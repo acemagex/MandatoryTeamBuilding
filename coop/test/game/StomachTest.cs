@@ -13,7 +13,7 @@ namespace ShipCoop
     {
         const float Before = 1.5f, Lasts = 5.5f;          // seconds that they only float at first, and that follow the hit
         const float Ahead = 3, Apart = 1.2f;              // metres: from this player's eyes, and from head to head
-        const float There = 0.6f, Stays = 2.6f, Off = 0.01f, Over = 5, Gap = 0.065f;   // seconds after the hit from and to which the hands lie still; metres that a wrist may be from its place then; seconds after which all of it is over; and metres between the tips of two fingers beside each other, for a left hand that lies there alone
+        const float There = 0.6f, Stays = 2.6f, Off = 0.01f, Over = 5, Gap = 0.065f;   // seconds after the hit from and to which the hands lie still; metres that a wrist may be from its place then; seconds after which all of it is over; and metres between the tips of two fingers beside each other: more, and one of them stands in the air
         static readonly float[] sShots = { 0.1f, 0.3f, 0.9f, 1.9f, 3.1f, 3.6f, 5 };
 
         sealed class One
@@ -43,8 +43,8 @@ namespace ShipCoop
                 {
                     if (o.Figure.Body == null) { say("STOMACH, " + o.Name + ": the body went wrong, the log says how. RESULT FAIL"); continue; }
                     var wants = o.Tool == Tool.None ? 2 : 1;
-                    say("STOMACH, " + o.Name + ": " + (o.Whole ? "the whole move plays" : "the poses play") + ", folded forward by " + o.Folds.ToString("F0") + " degrees, " + o.Hands + " of " + wants + " hands lie there all the time, at most " + (o.Off * 100).ToString("F1") + " cm off, the left hand's fingertips at most " + (o.Gap * 100).ToString("F1") + " cm apart" + (wants == 2 ? " (two lie on the other hand)" : "") + ", over after " + o.Ends.ToString("F1")
-                        + " s. A frame of it takes " + Ms(o.Moves, o.Moved) + " ms, and " + Ms(o.Floats, o.Floated) + " before it. RESULT " + (o.Whole && o.Folds > 25 && o.Hands == wants && o.Off < Off && (wants == 2 || o.Gap < Gap) && o.Ends > 0 && o.Ends < Over ? "PASS" : "FAIL"));
+                    say("STOMACH, " + o.Name + ": " + (o.Whole ? "the whole move plays" : "the poses play") + ", folded forward by " + o.Folds.ToString("F0") + " degrees, " + o.Hands + " of " + wants + " hands lie there all the time, at most " + (o.Off * 100).ToString("F1") + " cm off, the tips of two fingers at most " + (o.Gap * 100).ToString("F1") + " cm apart, over after " + o.Ends.ToString("F1")
+                        + " s. A frame of it takes " + Ms(o.Moves, o.Moved) + " ms, and " + Ms(o.Floats, o.Floated) + " before it. RESULT " + (o.Whole && o.Folds > 25 && o.Hands == wants && o.Off < Off && o.Gap < Gap && o.Ends > 0 && o.Ends < Over ? "PASS" : "FAIL"));
                 }
             }
             finally { foreach (var o in all) if (o.Figure != null) UnityEngine.Object.Destroy(o.Figure.Root); }
@@ -68,8 +68,8 @@ namespace ShipCoop
             if (a.Body == null) return; var flinch = a.Body.Hurts.Flinch; var j = a.Body.Motion.Joints; var up = j.Turned(Bones.Pelvis).Back * (j.Turned(Bones.Spine3) * P3.Up); var folds = Mathf.Atan2(up.Z, up.Y) * Mathf.Rad2Deg;
             if (!o.Hit) { o.Rests = folds; return; } o.Whole |= flinch.Whole; o.Folds = Mathf.Max(o.Folds, folds - o.Rests); if (!flinch.On && o.Ends < 0) o.Ends = time;
             if (time < There || time > Stays) return; var hands = 0;
-            foreach (var right in new[] { true, false }) { var press = flinch.Hand(right); if (press == null || press.Lets || (right && o.Tool != Tool.None)) continue; hands++; var hand = right ? Bones.RightHand : Bones.LeftHand; o.Off = Mathf.Max(o.Off, (j.At(hand) - j.At(press.Bone) - j.Turned(press.Bone) * press.At).Length); }
-            o.Hands = Mathf.Min(o.Hands, hands); o.Gap = Mathf.Max(o.Gap, Presses.Gap(j.Body, j.Pose, false));
+            foreach (var right in new[] { true, false }) { var press = flinch.Hand(right); if (press == null || press.Lets || (right && o.Tool != Tool.None)) continue; hands++; var hand = right ? Bones.RightHand : Bones.LeftHand; o.Off = Mathf.Max(o.Off, (j.At(hand) - j.At(press.Bone) - j.Turned(press.Bone) * press.At).Length); o.Gap = Mathf.Max(o.Gap, Presses.Gap(j.Body, j.Pose, right)); }
+            o.Hands = Mathf.Min(o.Hands, hands);
         }
     }
 }

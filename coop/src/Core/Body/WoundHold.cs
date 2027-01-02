@@ -20,7 +20,7 @@ namespace ShipCoop
         sealed class Search { public int Of; public Press[] Hands; public StumpHold Held; public Exception Wrong; public double Took; public volatile bool Ready; }
 
         // poses: the clip named Flinch.Poses. stomach: the one named StomachHit.Name; without it a hole in the belly gets the poses, too. girth: of the whole suit. Without the poses or the girth nothing here ever moves. runs: takes a search to another thread; null: at once, on this one. wrong: is told once when a search goes wrong. From then on he only bends.
-        public WoundHold(Skeleton body, IBodyMove poses, Girth girth, Action<Action> runs = null, Action<Exception> wrong = null, IBodyMove stomach = null) { Flinch = new Flinch(body, poses, stomach, girth); mGirth = girth; mRuns = runs; mWrong = wrong; }
+        public WoundHold(Skeleton body, IBodyMove poses, Girth girth, Action<Action> runs = null, Action<Exception> wrong = null, IBodyMove stomach = null) { Flinch = new Flinch(body, poses, stomach); mGirth = girth; mRuns = runs; mWrong = wrong; }
 
         public bool Can => mGirth != null && Flinch.Knows;
 

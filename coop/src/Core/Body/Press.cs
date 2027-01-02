@@ -17,7 +17,6 @@ namespace ShipCoop
         public Q4 Wrist = Q4.None;       // how the hand stands then as its forearm sees it: that's how it turns on its way, like any wrist
         public P3 Elbow;                 // which way the elbow points from the shoulder, as the upper chest sees it
         public Q4[] Fingers;             // how each finger's joints bend. Null: as they are
-        public Q4[] Alone;               // and how they do while the other hand isn't there with it. Null: just the same
         public float Since = 0.15f, Until;   // seconds after the hit, by the reaction's clock: when the hand goes there, and when it leaves
         public float Takes = 1;          // how much longer its way takes than any other's
         public bool Lets;                // by now the hand is on its way back
@@ -415,29 +414,15 @@ namespace ShipCoop
             float In(P3 at) { if (near == null) return girth.Depth(stands, part, at) + (other ? Gloved : Finger); var most = -1f; foreach (var p in near) most = Math.Max(most, girth.Depth(stands, p, at, true)); return most + Gloved; }
             float Share(float by, int k) { return other && by < 0 ? sBack[k] : sShare[k]; }
         }
-        // A hand that lies on the trunk alone, in a pose that was made for two: index and middle finger bend as the ring finger does, and come up at the knuckle until they are no deeper in the suit than that one. Says by how many degrees, the index finger first.
-        // girth: null when nobody knows the suit. Then they only lie like the ring finger.
-        public const int Ring = 9; const float Steeper = 15;   // the ring finger's first joint among the 15 of a hand. And so many degrees a finger may stand above the one beside it, or their tips would be more than 6 cm apart
-        public static float[] Beside(Girth girth, Joints stands, bool right)
-        {
-            var up = new float[2]; if (girth == null) return up; var hand = right ? Bones.RightHand : Bones.LeftHand; var bends = stands.Pose.Turn; Q4 first = bends[hand + 1 + Ring], second = bends[hand + 2 + Ring], third = bends[hand + 3 + Ring];
-            float Deep(int which, float lifted) => Bent(stands.Body, hand, which, Lifted(right, lifted) * first, second, third).Max(p => girth.Depth(stands, Bones.Pelvis, stands.At(hand) + stands.Turned(hand) * p));
-            var allowed = Math.Max(-Finger, Deep(Ring / 3, 0)); var beside = 0f; for (var finger = 1; finger >= 0; finger--) { var by = 0f; while (by < beside + Steeper && Deep(finger, by) > allowed) by++; up[finger] = beside = by; }
-            return up;
-        }
-        public static Q4 Lifted(bool right, float by) => Q4.About(P3.Ahead * (right ? 1 : -1), by);
-
-        // How far apart the tips of two fingers are that lie beside each other, at most, and without the thumb. Above 6 cm one of them stands off. For tests.
+        // How far apart the tips of two fingers are that lie beside each other, at most, and without the thumb. In a flat hand that is up to 6 cm, and with a finger that stands in the air about 9. For tests.
         public static float Gap(Skeleton body, BodyPose pose, bool right)
         {
-            var hand = right ? Bones.RightHand : Bones.LeftHand; P3 Tip(int finger) { var joint = hand + 1 + finger * 3; return Bent(body, hand, finger, pose.Turn[joint], pose.Turn[joint + 1], pose.Turn[joint + 2])[2]; }
-            P3 middle = Tip(1), ring = Tip(Ring / 3); return Math.Max((Tip(0) - middle).Length, Math.Max((middle - ring).Length, (ring - Tip(2)).Length));
-        }
+            var hand = right ? Bones.RightHand : Bones.LeftHand; P3 index = Tip(0), middle = Tip(1), pinky = Tip(2), ring = Tip(3); return Math.Max((index - middle).Length, Math.Max((middle - ring).Length, (ring - pinky).Length));
 
-        // Where a finger's last two joints and its tip are when it bends like this, as the hand sees them. finger: 0 to 3 for index, middle, pinky and ring.
-        static P3[] Bent(Skeleton body, int hand, int finger, Q4 first, Q4 second, Q4 third)
-        {
-            var joint = hand + 1 + finger * 3; var one = body.From[joint] + first * body.From[joint + 1]; var turn = first * second; var two = one + turn * body.From[joint + 2]; return new[] { one, two, two + turn * third * body.From[joint + 2] * 0.8f };
+            P3 Tip(int finger)
+            {
+                var joint = hand + 1 + finger * 3; var turn = pose.Turn[joint]; var at = body.From[joint] + turn * body.From[joint + 1]; turn = turn * pose.Turn[joint + 1]; return at + turn * body.From[joint + 2] + turn * pose.Turn[joint + 2] * body.From[joint + 2] * 0.8f;
+            }
         }
 
         const float Lifts = 0.015f;   // so many metres, of its last two joints together, a straight finger may stay off the suit
